@@ -47,7 +47,7 @@ export default function SignupPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password, firstName: readPendingFirstName() }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
 
     if (!res.ok) {
       setError(data.error ?? "Une erreur est survenue.");
