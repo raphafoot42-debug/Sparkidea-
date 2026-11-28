@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import { AffitorTracker } from "@/components/AffitorTracker";
+import { Footer } from "@/components/Footer";
 
 export const metadata: Metadata = {
   title: "Spark Idea — Ton idée, ta destinée",
@@ -31,6 +32,7 @@ export default async function RootLayout({
       <body>
         <AffitorTracker />
         {children}
+        <Footer />
       </body>
     </html>
   );

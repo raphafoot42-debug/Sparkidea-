@@ -6,17 +6,19 @@ import { buildDailyDigestEmail } from "@/lib/email/daily-digest";
 export const dynamic = "force-dynamic";
 
 // Appelé une fois par jour par le cron Vercel (voir vercel.json).
-// Si CRON_SECRET est défini dans Vercel, la route vérifie le header envoyé  
-// automatiquement par Vercel Cron. Si CRON_SECRET n'est pas défini, la
-// vérification est simplement ignorée (moins sûr, mais fonctionnel sans
-// configuration supplémentaire).
+// CRON_SECRET est OBLIGATOIRE : sans lui, n'importe qui pourrait déclencher
+// l'envoi d'emails à tous les utilisateurs. Vercel Cron envoie
+// automatiquement « Authorization: Bearer <CRON_SECRET> » quand la variable
+// est définie dans le projet.
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = req.headers.get("authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!cronSecret) {
+    console.error("[cron/daily-email] CRON_SECRET absent : envoi bloqué par sécurité.");
+    return NextResponse.json({ error: "CRON_SECRET non configuré." }, { status: 503 });
+  }
+  const authHeader = req.headers.get("authorization");
+  if (authHeader !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const users = await db.user.findMany({
