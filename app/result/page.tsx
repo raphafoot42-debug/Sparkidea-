@@ -13,6 +13,9 @@ export default function ResultPage() {
   const [verdict, setVerdict] = useState("");
   const [rawInput, setRawInput] = useState("");
   const [verdictOpen, setVerdictOpen] = useState(true);
+  // Vue « Mon plan » : la même analyse présentée en liste lisible (ce qu'un
+  // créateur veut pouvoir lire et suivre), en plus de la carte mentale.
+  const [listView, setListView] = useState(false);
 
   useEffect(() => {
     const raw = sessionStorage.getItem("spark_pending_schema");
@@ -63,6 +66,17 @@ export default function ResultPage() {
         freeMode
         onVoirPlus={handleVoirPlus}
       />
+
+      <button
+        type="button"
+        onClick={() => setListView(true)}
+        className="btn-secondary"
+        style={{ position: "fixed", left: 16, bottom: 92, zIndex: 16, borderRadius: 999, fontSize: 12.5 }}
+      >
+        ☰ Voir mon plan en liste
+      </button>
+
+      {listView && <PlanListView schema={schema} onClose={() => setListView(false)} onUnlock={handleVoirPlus} />}
 
       {/* Verdict honnête et personnalisé (voir generateVerdict), affiché dès
           que le schéma arrive — AVANT l'inscription, à la demande de
@@ -127,6 +141,11 @@ export default function ResultPage() {
             </div>
           )}
           {verdictOpen && (
+            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 8, lineHeight: 1.5 }}>
+              Les montants sont des estimations : vérifie-les avec des devis et un expert-comptable avant de t&apos;engager.
+            </div>
+          )}
+          {verdictOpen && (
             <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 12 }}>
               <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--line)", fontWeight: 600, marginBottom: 6 }}>
                 Le forfait qu&apos;on te conseille : {recommendation.planName}
@@ -163,4 +182,96 @@ function scoreColor(score: number): string {
   if (score >= 7) return "var(--success)";
   if (score >= 4.5) return "#f59e0b";
   return "var(--danger)";
+}
+
+// Vue « Mon plan » : l'analyse présentée comme un plan qu'on lit de haut en
+// bas — d'abord ce qu'il faut faire, puis les opportunités, puis les points
+// de vigilance. Les fiches verrouillées (résultat gratuit) montrent leur
+// première étape et un rappel de ce qui est déjà prêt derrière.
+const TYPE_ORDER: Record<string, number> = { todo: 0, win: 1, risk: 2 };
+const TYPE_LABEL: Record<string, string> = { todo: "À faire", win: "Opportunité", risk: "Point de vigilance" };
+const TYPE_COLOR: Record<string, string> = { todo: "var(--line)", win: "var(--success)", risk: "var(--danger)" };
+
+function PlanListView({
+  schema,
+  onClose,
+  onUnlock,
+}: {
+  schema: SchemaResult;
+  onClose: () => void;
+  onUnlock: () => void;
+}) {
+  const nodes = [...schema.nodes].sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9));
+  const lockedCount = nodes.filter((n) => n.locked).length;
+  let todoIndex = 0;
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 70,
+        background: "var(--bg)",
+        overflowY: "auto",
+        padding: "24px 20px 60px",
+      }}
+    >
+      <div style={{ maxWidth: 720, margin: "0 auto" }}>
+        <button type="button" onClick={onClose} className="btn-secondary" style={{ marginBottom: 22 }}>
+          ← Revenir à la carte
+        </button>
+        <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
+          Mon plan
+        </div>
+        <h1 style={{ fontSize: 26, fontWeight: 700, marginBottom: 6 }}>{schema.projectTitle}</h1>
+        <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 24 }}>
+          Note globale : {String(schema.overallScore).replace(".", ",")}/10 · {nodes.length} fiches
+        </div>
+
+        {nodes.map((n) => {
+          const isTodo = n.type === "todo";
+          if (isTodo) todoIndex += 1;
+          return (
+            <div key={n.id} className="panel" style={{ padding: "18px 20px", marginBottom: 12, borderLeft: `3px solid ${TYPE_COLOR[n.type] ?? "var(--border)"}` }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: TYPE_COLOR[n.type] ?? "var(--muted)", marginBottom: 6 }}>
+                {isTodo ? `Étape ${todoIndex} · ` : ""}
+                {TYPE_LABEL[n.type] ?? ""}
+              </div>
+              <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>{n.label}</h2>
+              <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 10 }}>{n.comment}</p>
+              {n.detail && (
+                <p style={{ fontSize: 14, color: "#e2e8f0", lineHeight: 1.7, whiteSpace: "pre-line" }}>{n.detail}</p>
+              )}
+              {n.locked && (
+                <div style={{ fontSize: 12.5, color: "var(--line)", marginTop: 10 }}>
+                  🔒{" "}
+                  {n.lockedSteps && n.lockedSteps > 0
+                    ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} de plus déjà prête${n.lockedSteps > 1 ? "s" : ""}`
+                    : "La suite est déjà prête"}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {lockedCount > 0 && (
+          <div className="panel" style={{ padding: "20px 22px", marginTop: 18, textAlign: "center" }}>
+            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Ton plan complet est déjà prêt</div>
+            <div style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 14 }}>
+              Toutes les étapes détaillées de tes {lockedCount} fiches, ta carte mentale, des actions chaque jour et une IA
+              qui connaît ton projet. Essai gratuit de 7 jours, sans carte bancaire.
+            </div>
+            <button type="button" onClick={onUnlock} className="btn-primary">
+              Débloquer mon plan complet →
+            </button>
+          </div>
+        )}
+
+        <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 18, lineHeight: 1.6 }}>
+          Les montants sont des estimations construites à partir de tes réponses : vérifie-les avec des devis et un
+          expert-comptable avant de t&apos;engager.
+        </p>
+      </div>
+    </div>
+  );
 }

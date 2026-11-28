@@ -83,6 +83,23 @@ export default function HomePage() {
   // Réponse refusée car pas assez claire (voir checkAnswerClarity côté
   // serveur) — affichée sous la question, la même question reste posée.
   const [clarityError, setClarityError] = useState<string | null>(null);
+  // Analyse gratuite déjà utilisée sur cet appareil (réponse 429) : on garde
+  // le texte tapé et on propose directement de créer un compte.
+  const [needsAccount, setNeedsAccount] = useState(false);
+
+  // Temps écoulé pendant une attente : au-delà de quelques secondes, c'est la
+  // génération du plan complet (environ une minute). On affiche alors une
+  // progression qui explique ce qui se prépare, au lieu d'un écran figé.
+  const [waitSeconds, setWaitSeconds] = useState(0);
+  useEffect(() => {
+    if (!loading) {
+      setWaitSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => setWaitSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   async function callGenerate(history: QaTurn[], pendingAnswer?: QaTurn) {
     const res = await fetch("/api/generate", {
@@ -90,11 +107,16 @@ export default function HomePage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idea, name, qaHistory: history, pendingAnswer }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
 
     if (!res.ok) {
       setError(data.error ?? "Une erreur est survenue.");
       setLoading(false);
+      if (res.status === 429) {
+        setNeedsAccount(true);
+        // On réaffiche le champ avec le texte déjà tapé, rien n'est perdu.
+        if (history.length === 0) setStarted(false);
+      }
       return;
     }
 
@@ -225,7 +247,7 @@ export default function HomePage() {
             marginBottom: 22,
           }}
         >
-          Spark Idea
+          Créer son entreprise en France
         </div>
 
         <h1
@@ -234,10 +256,10 @@ export default function HomePage() {
             fontWeight: 600,
             textAlign: "center",
             lineHeight: 1.15,
-            maxWidth: 760,
+            maxWidth: 820,
           }}
         >
-          Ton idée,{" "}
+          Sache si ton projet tient la route,{" "}
           <span
             style={{
               background: "linear-gradient(90deg, var(--line), var(--line2))",
@@ -246,7 +268,7 @@ export default function HomePage() {
               color: "transparent",
             }}
           >
-            ta destinée.
+            et quoi faire lundi matin.
           </span>
         </h1>
 
@@ -256,12 +278,12 @@ export default function HomePage() {
             fontSize: 15.5,
             color: "var(--muted)",
             textAlign: "center",
-            maxWidth: 500,
+            maxWidth: 600,
             lineHeight: 1.6,
           }}
         >
-          Décris ton idée de projet, réponds à quelques questions, obtiens un
-          plan précis pour la lancer — gratuit, sans inscription.
+          Décris ton projet, réponds à quelques questions : en quelques minutes, tu reçois un avis honnête, les
+          premières étapes de ton plan et ce qu&apos;il faut chiffrer avant de te lancer. Gratuit, sans inscription.
         </p>
 
         {heroImageUrl && (
@@ -287,7 +309,7 @@ export default function HomePage() {
         )}
 
         <div style={{ display: "flex", gap: 26, marginTop: 34, flexWrap: "wrap", justifyContent: "center" }}>
-          {["Décris ton idée", "Reçois ton plan", "Passe à l'action"].map((s, i) => (
+          {["Décris ton projet", "Réponds à quelques questions", "Reçois ton avis et ton plan"].map((s, i) => (
             <div key={s} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--muted)" }}>
               <span
                 style={{
@@ -339,7 +361,7 @@ export default function HomePage() {
               <textarea
                 value={idea}
                 onChange={(e) => setIdea(e.target.value)}
-                placeholder="Ex : une appli qui aide les artisans à faire leurs devis en 2 minutes..."
+                placeholder="Ex : ouvrir un magasin de matériel de plongée à Saint-Étienne, ou donner des cours de maths à mon compte…"
                 rows={2}
                 style={{
                   width: "100%",
@@ -438,11 +460,7 @@ export default function HomePage() {
                 </div>
               )}
 
-              {loading && (
-                <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                  {qaHistory.length === 0 ? "Analyse en cours..." : "Un instant..."}
-                </div>
-              )}
+              {loading && <GenerationProgress seconds={waitSeconds} firstCall={qaHistory.length === 0 && !currentQuestion} />}
             </div>
           )}
 
@@ -478,6 +496,13 @@ export default function HomePage() {
           `}</style>
 
           {error && <div className="error-text" style={{ textAlign: "center" }}>{error}</div>}
+          {needsAccount && (
+            <div style={{ textAlign: "center", marginTop: 12 }}>
+              <Link href="/signup" className="btn-primary" style={{ display: "inline-block" }}>
+                Créer mon compte et continuer →
+              </Link>
+            </div>
+          )}
           {!started && (
             <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", marginTop: 12 }}>
               Aucune carte bancaire nécessaire pour voir ton plan
@@ -485,6 +510,119 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* Exemple RÉEL : extrait d'une analyse générée par Spark Idea le
+          28/11/2026 lors d'un test du parcours (projet fictif « Thomas »,
+          réponses tapées à la main). Les textes sont ceux produits par l'IA,
+          sans retouche de fond. Ne jamais remplacer par un exemple inventé. */}
+      <section
+        style={{
+          position: "relative",
+          zIndex: 2,
+          padding: "8vh 24px 6vh",
+          borderTop: "1px solid rgba(255,255,255,0.08)",
+        }}
+      >
+        <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
+          Exemple réel
+        </div>
+        <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 10 }}>
+          Voici ce que tu reçois en quelques minutes
+        </h2>
+        <p style={{ textAlign: "center", fontSize: 13.5, color: "var(--muted)", maxWidth: 620, margin: "0 auto 28px", lineHeight: 1.6 }}>
+          Thomas, plongeur depuis 8 ans, veut ouvrir un magasin de matériel de plongée à Saint-Étienne avec 30 000 €
+          d&apos;économies. Après 6 questions, Spark Idea lui a répondu ceci.
+        </p>
+
+        <div style={{ maxWidth: 940, margin: "0 auto", display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center" }}>
+          <div className="panel" style={{ flex: "1 1 300px", maxWidth: 440, padding: "20px 22px", borderColor: "rgba(245,158,11,0.5)" }}>
+            <div style={{ fontSize: 10.5, letterSpacing: "0.08em", textTransform: "uppercase", color: "#f59e0b", fontWeight: 600, marginBottom: 10 }}>
+              Avis Spark Idea · 5,4/10
+            </div>
+            <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "#cbd5e1" }}>
+              « Ton projet tient sur une logique solide : combiner vente, gonflage, révision de détendeurs et location en
+              périphérie de Saint-Étienne, là où les clubs s&apos;entraînent. Mais quelques réalités méritent d&apos;être
+              posées clairement. Avec 30 000 euros d&apos;apport, tu devras emprunter une part significative pour couvrir
+              le local, le compresseur, le stock initial et le fonds de roulement… »
+            </p>
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)", fontSize: 12.5, color: "var(--line)" }}>
+              Forfait conseillé : Pro, pour préparer le dossier à présenter à la banque.
+            </div>
+          </div>
+
+          <div className="panel" style={{ flex: "1 1 300px", maxWidth: 440, padding: "20px 22px" }}>
+            <div style={{ fontSize: 10.5, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 12 }}>
+              Son plan d&apos;action
+            </div>
+            <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+              {[
+                "Valider la demande locale avant tout",
+                "Chiffrer précisément le budget réel",
+                "Obtenir les agréments obligatoires",
+                "Les clubs locaux : ton levier principal",
+                "Zéro expérience commerce : un angle mort réel",
+              ].map((t) => (
+                <li key={t} style={{ fontSize: 13.5, color: "#e2e8f0", paddingLeft: 18, position: "relative" }}>
+                  <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>→</span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <div style={{ fontSize: 12.5, color: "#cbd5e1", lineHeight: 1.6, padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.04)" }}>
+              <strong>Étape 1 du budget :</strong> local en périphérie (100-150 m² avec réserve, ventilation pour le
+              compresseur) : compte 3 à 6 mois de loyer d&apos;avance + dépôt de garantie, soit 4 000 à 8 000 € rien que
+              pour l&apos;entrée dans les lieux.
+            </div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>
+              🔒 + 4 étapes détaillées par fiche avec l&apos;essai gratuit
+            </div>
+          </div>
+        </div>
+        <p style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", marginTop: 16 }}>
+          Extrait d&apos;une analyse réelle générée par Spark Idea pour un projet de test. Les montants sont des
+          estimations à vérifier avec des devis et un expert-comptable.
+        </p>
+      </section>
+
+      {/* Pour qui : la cible prioritaire (créateurs d'une première
+          entreprise en France), dite clairement pour que le visiteur se
+          reconnaisse tout de suite. */}
+      <section
+        style={{
+          position: "relative",
+          zIndex: 2,
+          padding: "6vh 24px 6vh",
+          borderTop: "1px solid rgba(255,255,255,0.08)",
+        }}
+      >
+        <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
+          Pour qui
+        </div>
+        <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 26 }}>
+          Fait pour toi si…
+        </h2>
+        <div style={{ maxWidth: 940, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+          {[
+            {
+              title: "Tu veux quitter ton job pour te lancer",
+              text: "Rupture conventionnelle, chômage, aides à la création : tu veux savoir si ton projet peut te faire vivre avant de sauter le pas.",
+            },
+            {
+              title: "Tu as un projet près de chez toi",
+              text: "Un commerce, un atelier, des cours, un service : tu veux savoir où t'installer, combien prévoir et par où commencer.",
+            },
+            {
+              title: "Tu veux tester une idée avant d'y mettre ton argent",
+              text: "Un avis franc sur ce qui tient et ce qui coince, avant de signer un bail ou de demander un prêt.",
+            },
+          ].map((item) => (
+            <div key={item.title} className="panel" style={{ padding: "18px 20px" }}>
+              <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 8 }}>{item.title}</div>
+              <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>{item.text}</div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Séquence "comment ça marche" — montre la transformation du projet
           plutôt que de la décrire en texte seul. Illustrations stylisées
@@ -834,7 +972,15 @@ export default function HomePage() {
             },
             {
               q: "Puis-je changer ou arrêter mon abonnement ?",
-              a: "Oui, tu peux résilier depuis les réglages de ton compte : l'accès s'arrête immédiatement. En mensuel, il n'y a aucun engagement. En annuel, tu paies une fois pour 12 mois à un tarif plus avantageux, et si tu résilies tu es remboursé du temps non utilisé, moins un mois de forfait.",
+              a: "Oui, tu peux résilier depuis les réglages de ton compte : l'accès s'arrête immédiatement. En mensuel, il n'y a aucun engagement et le mois en cours n'est pas remboursé. En annuel, tu paies une fois pour 12 mois à un tarif plus avantageux ; si tu résilies, on te rembourse ce que tu as payé, moins un mois de forfait (ou moins le temps déjà utilisé, s'il est plus long).",
+            },
+            {
+              q: "D'où viennent les chiffres de mon plan ?",
+              a: "Ce sont des estimations construites à partir de tes réponses et de repères généraux du secteur. Elles te donnent un ordre de grandeur pour préparer ton projet ; avant de t'engager (bail, prêt, achats), vérifie-les avec des devis et un expert-comptable.",
+            },
+            {
+              q: "Est-ce que mes idées restent privées ?",
+              a: "Oui. Ton projet n'est visible que par toi, sauf si tu crées toi-même un lien de partage. Il sert uniquement à générer ton analyse et ton plan. Le détail est expliqué dans la page Confidentialité.",
             },
             {
               q: "Spark Idea me garantit-il le succès ?",
@@ -850,6 +996,61 @@ export default function HomePage() {
       </div>
 
 
+    </div>
+  );
+}
+
+// Progression affichée pendant une attente. Les premières secondes : simple
+// « analyse en cours » (une question arrive en général en moins de 10 s).
+// Au-delà, c'est la génération du plan complet (environ une minute) : on
+// montre une barre qui avance et ce qui se prépare, pour que le visiteur
+// sache que ça travaille et ne ferme pas l'onglet.
+const GENERATION_STEPS = [
+  "Je relis tes réponses…",
+  "J'évalue ton marché et ta cible…",
+  "Je repère la concurrence et ce qui peut te démarquer…",
+  "Je chiffre les grands postes de ton budget…",
+  "Je liste tes premières démarches…",
+  "Je construis ton plan d'action…",
+  "Je rédige mon avis honnête sur ton projet…",
+];
+
+function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall: boolean }) {
+  if (seconds < 8) {
+    return (
+      <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+        {firstCall ? "Je lis ton projet…" : "Un instant…"}
+      </div>
+    );
+  }
+  const stepIndex = Math.min(GENERATION_STEPS.length - 1, Math.floor((seconds - 8) / 9));
+  // Avance vite au début puis ralentit, sans jamais atteindre 100 % avant
+  // la fin réelle.
+  const percent = Math.min(95, Math.round(100 * (1 - Math.exp(-seconds / 45))));
+  return (
+    <div>
+      <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Je prépare ton analyse complète</div>
+      <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
+        Environ une minute. Ne ferme pas cette page.
+      </div>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden", marginBottom: 10 }}
+      >
+        <div
+          style={{
+            height: "100%",
+            width: `${percent}%`,
+            borderRadius: 999,
+            background: "linear-gradient(90deg, var(--line), var(--line2))",
+            transition: "width 0.9s ease",
+          }}
+        />
+      </div>
+      <div style={{ fontSize: 13, color: "#cbd5e1" }}>{GENERATION_STEPS[stepIndex]}</div>
     </div>
   );
 }
