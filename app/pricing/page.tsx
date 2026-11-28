@@ -54,7 +54,7 @@ export default function PricingPage() {
         // (page d'erreur générique par exemple) — on traite ça comme une
         // erreur propre plutôt que de planter silencieusement.
       }
-
+      if (res.status === 401) { window.location.href = "/signup"; return; }
       if (!res.ok || !data.url) {
         setError(data.error ?? "Impossible de démarrer le paiement, réessaie dans un instant.");
         return;
