@@ -151,7 +151,7 @@ RÈGLES STRICTES :
    - un label court (moins de 10 mots)
    - un "comment" d'1-2 phrases, écrit à la deuxième personne ("tu"), concret et actionnable — jamais générique (c'est ce qui s'affiche directement sur le schéma)
    - un "detail" plus long (3 à 5 phrases ou étapes numérotées), qui approfondit ce point précis avec des méthodes concrètes et actionnables — c'est ce qui s'affiche quand l'utilisateur clique sur "Voir plus". Toujours à la deuxième personne, jamais générique, jamais une simple reformulation du "comment".
-5. "projectTitle" est un nom court et mémorable pour le projet (2-3 mots maximum), pas juste une reformulation de la phrase de l'utilisateur.
+5. "projectTitle" est un nom court et mémorable pour le projet (2-3 mots entiers, 30 caractères maximum, jamais coupé au milieu d'un mot, avec espaces et accents normaux), pas juste une reformulation de la phrase de l'utilisateur.
 6. Reste factuel et honnête, y compris sur les points faibles — ne survends jamais une idée pour faire plaisir.
 
 ${FEW_SHOT_EXAMPLE}
@@ -174,7 +174,7 @@ import { MAX_CLARIFYING_QUESTIONS } from "@/lib/qa-constants";
 export { MAX_CLARIFYING_QUESTIONS } from "@/lib/qa-constants";
 
 const ClarifyResultSchema = z.union([
-  z.object({ done: z.literal(false), question: z.string().max(300) }),
+  z.object({ done: z.literal(false), question: z.string().max(600) }),
   z.object({ done: z.literal(true) }),
 ]);
 
