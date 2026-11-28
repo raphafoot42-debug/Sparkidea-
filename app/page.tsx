@@ -848,21 +848,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <Link
-        href="/admin/login"
-        style={{
-          position: "fixed",
-          bottom: 18,
-          right: 22,
-          zIndex: 10,
-          fontSize: 11,
-          color: "rgba(255,255,255,0.28)",
-          textDecoration: "none",
-          padding: "4px 8px",
-        }}
-      >
-        admin
-      </Link>
+
     </div>
   );
 }
