@@ -61,7 +61,7 @@ export default function WelcomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           pending
-            ? { rawInput: pending.rawInput, schemaData: pending.schema }
+            ? { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null }
             : { rawInput: "", schemaData: null }
         ),
       });

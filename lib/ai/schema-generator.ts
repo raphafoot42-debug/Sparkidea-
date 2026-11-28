@@ -63,6 +63,10 @@ export const NodeSchema = z.object({
   // Pexels configurée ou si la recherche échoue, pour ne jamais bloquer
   // la génération du schéma à cause d'une image.
   imageUrl: z.string().optional(),
+  // Verrouillage du résultat gratuit (voir lib/redact.ts) : jamais produit par
+  // l'IA, ajouté par le serveur sur les fiches dont la suite est réservée.
+  locked: z.boolean().optional(),
+  lockedSteps: z.number().optional(),
 });
 
 const SchemaResultSchema = z.object({

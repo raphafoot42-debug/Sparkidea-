@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { restoreFullSchema } from "@/lib/redact";
 
 // Appelée une seule fois, depuis /welcome, juste avant d'entrer dans le
 // dashboard en essai gratuit (voir lib/trial.ts). Contrairement au paiement
@@ -13,6 +14,7 @@ import { db } from "@/lib/db";
 const BodySchema = z.object({
   rawInput: z.string().min(1),
   schemaData: z.unknown(),
+  sealed: z.string().nullable().optional(),
 });
 
 export async function POST(req: NextRequest) { 
@@ -39,13 +41,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ideaId: null });
   }
 
-  const schema = parsed.data.schemaData as { projectTitle?: string };
+  // Le résultat gratuit était verrouillé (voir lib/redact.ts) : on rouvre
+  // l'enveloppe scellée pour enregistrer le projet COMPLET de l'abonné.
+  const fullSchemaData = restoreFullSchema(parsed.data.schemaData, parsed.data.sealed);
+  const schema = fullSchemaData as { projectTitle?: string };
   const idea = await db.idea.create({
     data: {
       userId: user.id,
       title: typeof schema?.projectTitle === "string" ? schema.projectTitle : "Mon projet",
       rawInput: parsed.data.rawInput,
-      schemaData: JSON.stringify(parsed.data.schemaData),
+      schemaData: JSON.stringify(fullSchemaData),
     },
   });
 

@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
 import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
+import { restoreFullSchema } from "@/lib/redact";
 import { CUSTOM_MAX_EUROS, CUSTOM_MIN_EUROS, summarizeCustomPlan } from "@/lib/custom-plan";
 
 // Paiement de l'abonnement « Choisis ton prix ».
@@ -18,6 +19,7 @@ const BodySchema = z.object({
     .object({
       rawInput: z.string(),
       schemaData: z.unknown(),
+      sealed: z.string().nullable().optional(),
     })
     .optional(),
 });
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest) {
           token,
           userId: user.id,
           rawInput: pendingIdea.rawInput,
-          schemaData: JSON.stringify(pendingIdea.schemaData),
+          schemaData: JSON.stringify(restoreFullSchema(pendingIdea.schemaData, pendingIdea.sealed)),
         },
       });
     }

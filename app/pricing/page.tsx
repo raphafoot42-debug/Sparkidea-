@@ -42,7 +42,7 @@ export default function PricingPage() {
         body: JSON.stringify({
           plan,
           interval,
-          ...(pending ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema } } : {}),
+          ...(pending ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
         }),
       });
 

@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { MindMap } from "@/components/MindMap";
 import { AnimatedScore } from "@/components/AnimatedScore";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
+import { recommendPlan } from "@/lib/recommend-plan";
 
 export default function ResultPage() {
-  const router = useRouter(); 
+  const router = useRouter();
   const [schema, setSchema] = useState<SchemaResult | null>(null);
   const [verdict, setVerdict] = useState("");
+  const [rawInput, setRawInput] = useState("");
   const [verdictOpen, setVerdictOpen] = useState(true);
 
   useEffect(() => {
@@ -21,7 +23,13 @@ export default function ResultPage() {
     const parsed = JSON.parse(raw);
     setSchema(parsed.schema);
     if (parsed.verdict) setVerdict(parsed.verdict);
+    if (typeof parsed.rawInput === "string") setRawInput(parsed.rawInput);
+    // Sur un écran étroit, le panneau d'avis démarre replié pour ne pas
+    // cacher la carte mentale ni le panneau « Analyse en direct ».
+    if (window.innerWidth < 1000) setVerdictOpen(false);
   }, [router]);
+
+  const recommendation = recommendPlan({ rawInput, overallScore: schema?.overallScore });
 
   function handleSchemaChange(updated: SchemaResult) {
     setSchema(updated);
@@ -61,7 +69,9 @@ export default function ResultPage() {
           Raphaël, pas plus tard sur /welcome. Repliable pour ne pas gêner
           la lecture du schéma en dessous, à gauche pour ne pas chevaucher
           le panneau "Analyse en direct" de MindMap (fixé à droite). */}
-      {verdict && (
+      {/* Panneau « Avis Spark Idea » : verdict honnête + forfait conseillé
+          pour CE projet (lib/recommend-plan.ts, règles explicables). */}
+      {(
         <div
           className="panel"
           style={{
@@ -69,7 +79,9 @@ export default function ResultPage() {
             top: 16,
             left: 16,
             zIndex: 15,
-            width: verdictOpen ? "min(340px, calc(100vw - 32px))" : "auto",
+            width: verdictOpen ? "min(360px, calc(100vw - 32px))" : "auto",
+            maxHeight: "calc(100vh - 110px)",
+            overflowY: verdictOpen ? "auto" : "visible",
             padding: 14,
             borderColor: scoreColor(schema.overallScore),
           }}
@@ -104,14 +116,39 @@ export default function ResultPage() {
                   fontWeight: 600,
                 }}
               >
-                Notre avis honnête — <AnimatedScore value={schema.overallScore} />/10
+                Avis Spark Idea — <AnimatedScore value={schema.overallScore} />/10
               </span>
             </div>
             <span style={{ fontSize: 11, color: "var(--muted)" }}>{verdictOpen ? "▲" : "▼"}</span>
           </div>
-          {verdictOpen && (
-            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: "#cbd5e1", maxHeight: 220, overflowY: "auto", whiteSpace: "pre-wrap" }}>
+          {verdictOpen && verdict && (
+            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: "#cbd5e1", maxHeight: 200, overflowY: "auto", whiteSpace: "pre-wrap" }}>
               {verdict}
+            </div>
+          )}
+          {verdictOpen && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 12 }}>
+              <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--line)", fontWeight: 600, marginBottom: 6 }}>
+                Le forfait qu&apos;on te conseille : {recommendation.planName}
+              </div>
+              <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "#cbd5e1", marginBottom: 8 }}>{recommendation.why}</div>
+              <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
+                {recommendation.gains.map((g) => (
+                  <li key={g} style={{ fontSize: 12, color: "#cbd5e1", lineHeight: 1.45, paddingLeft: 16, position: "relative" }}>
+                    <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>✓</span>
+                    {g}
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={handleVoirPlus} className="btn-primary" style={{ width: "100%" }}>
+                Commencer mon essai gratuit (7 jours) →
+              </button>
+              <div style={{ fontSize: 11, color: "var(--muted)", textAlign: "center", marginTop: 6 }}>
+                Sans carte bancaire.{" "}
+                <a href="/pricing" style={{ color: "var(--line)" }}>
+                  Comparer les forfaits
+                </a>
+              </div>
             </div>
           )}
         </div>

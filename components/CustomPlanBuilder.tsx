@@ -69,7 +69,7 @@ export function CustomPlanBuilder() {
     setLoading(true);
     setError(null);
     try {
-      let pending: { rawInput?: string; schema?: unknown } | null = null;
+      let pending: { rawInput?: string; schema?: unknown; sealed?: string | null } | null = null;
       try {
         const raw = sessionStorage.getItem("spark_pending_schema");
         pending = raw ? JSON.parse(raw) : null;
@@ -83,7 +83,7 @@ export function CustomPlanBuilder() {
         body: JSON.stringify({
           amount,
           interval,
-          ...(pending?.rawInput ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema } } : {}),
+          ...(pending?.rawInput ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
         }),
       });
 

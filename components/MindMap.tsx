@@ -799,7 +799,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
 
               <div
                 style={{
-                  display: "inline-block",
+                  display: "block",
                   fontSize: 10.5,
                   textTransform: "uppercase",
                   letterSpacing: "0.08em",
@@ -822,6 +822,36 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line" }}>
                 {n.detail || n.comment}
               </p>
+
+              {/* Fiche verrouillée (résultat gratuit, voir lib/redact.ts) : la
+                  suite existe déjà, elle est scellée côté serveur et sera
+                  débloquée à l'inscription — on le montre clairement. */}
+              {n.locked && (
+                <div
+                  className="panel"
+                  style={{
+                    marginTop: 22,
+                    padding: "18px 20px",
+                    borderColor: "rgba(34,211,238,0.4)",
+                    background: "linear-gradient(180deg, rgba(34,211,238,0.06), rgba(168,85,247,0.06))",
+                  }}
+                >
+                  <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 6 }}>
+                    🔒 {n.lockedSteps && n.lockedSteps > 0
+                      ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} de plus sont déjà prêtes pour ton projet`
+                      : "La suite de cette fiche est déjà prête pour ton projet"}
+                  </div>
+                  <div style={{ fontSize: 13.5, color: "#cbd5e1", lineHeight: 1.6, marginBottom: 14 }}>
+                    Le plan complet, adapté à tes réponses : quoi faire, dans quel ordre et avec qui. Débloque-le avec ton
+                    essai gratuit de 7 jours, sans carte bancaire.
+                  </div>
+                  {onVoirPlus && (
+                    <button type="button" onClick={onVoirPlus} className="btn-primary">
+                      Débloquer mon plan complet →
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         );

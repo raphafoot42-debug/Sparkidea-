@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
 import { stripe, getPriceId } from "@/lib/stripe";
 import { db } from "@/lib/db";
+import { restoreFullSchema } from "@/lib/redact";
 
 const BodySchema = z.object({
   plan: z.enum(["STARTER", "PRO", "STUDIO"]),
@@ -17,6 +18,7 @@ const BodySchema = z.object({
     .object({
       rawInput: z.string(),
       schemaData: z.unknown(),
+      sealed: z.string().nullable().optional(),
     })
     .optional(),
 });
@@ -75,7 +77,7 @@ export async function POST(req: NextRequest) {
         token,
         userId: user.id,
         rawInput: pendingIdea.rawInput,
-        schemaData: JSON.stringify(pendingIdea.schemaData),
+        schemaData: JSON.stringify(restoreFullSchema(pendingIdea.schemaData, pendingIdea.sealed)),
       },
     });
   }

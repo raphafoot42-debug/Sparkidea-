@@ -14,6 +14,7 @@ import {
   isDeviceLocked,
   registerDeviceUsage,
 } from "@/lib/device-lock";
+import { redactFreeSchema } from "@/lib/redact";
 
 const BodySchema = z.object({
   idea: z.string().min(6, "Décris un peu plus ton idée.").max(500),
@@ -141,7 +142,10 @@ export async function POST(req: NextRequest) {
       console.error("[api/generate] Erreur génération du verdict (non bloquant) :", err);
     }
 
-    const response = NextResponse.json({ type: "schema", schema, verdict });
+    // Gratuit : seule la 1re étape de chaque fiche part en clair, le reste
+    // est scellé (voir lib/redact.ts) et rendu à l'inscription ou au paiement.
+    const { schema: freeSchema, sealed } = redactFreeSchema(schema);
+    const response = NextResponse.json({ type: "schema", schema: freeSchema, verdict, sealed });
     if (isFirstCall) {
       await registerDeviceUsageSafely(deviceId);
     }

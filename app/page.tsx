@@ -124,6 +124,7 @@ export default function HomePage() {
         rawInput: idea,
         name,
         verdict: (data.verdict as string) ?? "",
+        sealed: (data.sealed as string | null) ?? null,
       })
     );
     router.push("/result");
