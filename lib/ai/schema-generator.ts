@@ -253,11 +253,25 @@ Idée de départ : "${ideaText}"
 Historique des questions déjà posées et réponses reçues :
 ${historyText}
 
+D'ABORD, identifie le type de projet : commerce physique (magasin, local), restauration, service ou cours (indépendant, prestations), vente en ligne / application, ou autre. Adapte tes questions à ce type.
+
+SUJETS À COUVRIR, uniquement s'ils sont utiles pour CE projet et pas déjà connus (réservoir dans lequel tu pioches, pas une liste à dérouler) :
+- quoi exactement et pour qui (la cible précise) ;
+- où : ville et zone, ou 100 % en ligne ;
+- budget : apport personnel, emprunt envisagé ;
+- quand : date de lancement visée, à temps plein ou à côté d'un emploi ;
+- expérience dans ce métier et en gestion d'entreprise ;
+- seul ou avec un associé ;
+- revenu visé par mois et dans quel délai ;
+- selon le type : surface, loyer maximum, stock, services annexes (commerce) ; en ligne, à domicile ou dans un local, heures disponibles, salarié du public ou du privé (service, cours) ; produit déjà prêt ou à construire, canal pour trouver les clients (en ligne, appli) ; diplômes et normes d'hygiène (restauration).
+
 RÈGLES :
-1. Si tu as déjà assez d'infos pour remplir sérieusement les 6 critères (problème résolu, cible, concurrence, différenciation, complexité, modèle de revenu), réponds : {"done": true}
-2. Sinon, pose UNE SEULE question ciblée (la plus utile parmi ce qui manque), à la deuxième personne ("tu"), courte et concrète — jamais une question générique du style "parle-moi de ton projet". Privilégie les questions OUVERTES qui poussent à développer (pas de simple oui/non) : demande le "comment", le "pourquoi", ou un exemple concret plutôt qu'un choix binaire — c'est ce qui donne à l'IA la matière pour un schéma vraiment précis. Réponds : {"done": false, "question": "..."}
-3. Après ${MAX_CLARIFYING_QUESTIONS} questions déjà posées, tu DOIS répondre {"done": true} même si tout n'est pas parfaitement clair — mieux vaut avancer avec ce qu'on a.
-4. Réponds UNIQUEMENT en JSON valide, sans texte avant/après, sans balises markdown.`;
+1. Si tu as déjà assez d'infos pour remplir sérieusement les 6 critères (problème résolu, cible, concurrence, différenciation, complexité, modèle de revenu) et pour donner un plan concret, réponds : {"done": true}. Arrête-toi dès que c'est suffisant : 3 à 5 questions suffisent souvent.
+2. Sinon, pose UNE SEULE question, la plus utile parmi ce qui manque, à la deuxième personne ("tu"), concrète et ouverte (le "comment", le "combien", un exemple), en 220 caractères maximum. Réponds : {"done": false, "question": "..."}
+3. Ne repose JAMAIS une question sur un sujet déjà abordé dans l'historique, même reformulée, même si la réponse était floue ou incomplète : tu fais avec ce que tu as et tu passes au sujet suivant.
+4. Ne demande jamais au client ce qu'un outil d'analyse peut chercher lui-même (nombre de concurrents dans sa ville, taille du marché, prix moyens) : demande-lui ce que lui seul sait (son budget, son expérience, ses contraintes, ses envies).
+5. Après ${MAX_CLARIFYING_QUESTIONS} questions déjà posées, tu DOIS répondre {"done": true} même si tout n'est pas parfaitement clair — mieux vaut avancer avec ce qu'on a.
+6. Réponds UNIQUEMENT en JSON valide, sans texte avant/après, sans balises markdown.`;
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",

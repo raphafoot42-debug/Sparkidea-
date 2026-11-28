@@ -368,7 +368,7 @@ export default function HomePage() {
             <div className="panel" style={{ padding: 20, borderRadius: 16 }}>
               {(currentQuestion || loading) && (
                 <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
-                  Question {Math.min(qaHistory.length + 1, MAX_CLARIFYING_QUESTIONS)} / {MAX_CLARIFYING_QUESTIONS}
+                  Question {Math.min(qaHistory.length + 1, MAX_CLARIFYING_QUESTIONS)}
                 </div>
               )}
               {qaHistory.map((t, i) => (

@@ -51,7 +51,8 @@ function unseal(sealed: string): SealedDetails | null {
 
 // Coupe le détail juste avant l'étape « 2) » : on garde l'introduction et la
 // première étape. Sans étapes numérotées, on garde ~40 % du texte (180 à 320
-// caractères), coupé proprement à la fin d'un mot.
+// caractères), coupé de préférence à la fin d'une phrase, sinon à la fin
+// d'un mot avec « … ».
 function teaserOf(detail: string): { teaser: string; hiddenSteps: number } {
   const stepMatches = detail.match(/\s\d{1,2}\)\s/g) ?? [];
   const second = detail.search(/\s2\)\s/);
@@ -60,6 +61,12 @@ function teaserOf(detail: string): { teaser: string; hiddenSteps: number } {
   }
   const target = Math.min(320, Math.max(180, Math.floor(detail.length * 0.4)));
   if (detail.length <= target + 40) return { teaser: detail, hiddenSteps: 0 };
+  const sentenceEnd = Math.max(
+    detail.lastIndexOf(". ", target + 60),
+    detail.lastIndexOf("! ", target + 60),
+    detail.lastIndexOf("? ", target + 60)
+  );
+  if (sentenceEnd >= 100) return { teaser: detail.slice(0, sentenceEnd + 1).trim(), hiddenSteps: 0 };
   const cut = detail.lastIndexOf(" ", target);
   return { teaser: detail.slice(0, cut > 0 ? cut : target).trim() + "…", hiddenSteps: 0 };
 }
