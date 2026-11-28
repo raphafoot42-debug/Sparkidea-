@@ -4,36 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 
-const TESTIMONIALS = [
-  {
-    initials: "CR",
-    name: "Camille R.",
-    plan: "forfait momentum",
-    color: "#5DCAA5",
-    // Catégorie utilisée pour faire remonter le témoignage le plus pertinent
-    // en fonction du point faible détecté dans le schéma du client — voir
-    // pickPriorityCategory ci-dessous.
-    category: "general" as const,
-    text: "Je tournais en rond depuis des mois. Les points d'avancement m'ont obligée à avancer chaque semaine au lieu de juste y penser. J'ai mes 50 premiers clients.",
-  },
-  {
-    initials: "YB",
-    name: "Yanis B.",
-    plan: "forfait élite",
-    color: "#AFA9EC",
-    category: "marketing" as const,
-    text: "L'onglet analyse m'a fait comprendre que je passais trop de temps sur le technique, pas assez sur le marketing. Réajusté en une semaine, résultat direct.",
-  },
-  {
-    initials: "ST",
-    name: "Sarah T.",
-    plan: "forfait découverte",
-    color: "#F0997B",
-    category: "concurrence" as const,
-    text: "J'ai pris le petit forfait juste pour tester si mon idée tenait debout. Le schéma a pointé un truc que j'avais zappé face à la concurrence. Ça m'a évité de perdre du temps.",
-  },
-];
-
+const TESTIMONIALS: { initials: string; name: string; plan: string; color: string; category: "general" | "marketing" | "concurrence"; text: string }[] = [];
 // Fait remonter en premier le témoignage le plus pertinent par rapport au
 // critère le plus faible du schéma du client — sinon, ordre par défaut.
 function pickPriorityCategory(criteria: Record<string, { score: number }> | null): "marketing" | "concurrence" | "general" {
@@ -195,7 +166,7 @@ export default function WelcomePage() {
             marginBottom: 14,
           }}
         >
-          Ils ont testé Spark Idea
+          {orderedTestimonials.length > 0 ? "Ils ont testé Spark Idea" : null}
         </div>
         <div
           style={{
