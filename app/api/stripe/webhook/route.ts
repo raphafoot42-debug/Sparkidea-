@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-      const { userId, plan, pendingCheckoutToken } = session.metadata ?? {};
+      const { userId, plan, pendingCheckoutToken, interval, customMonthlyAmount } = session.metadata ?? {};
 
       if (!userId || !plan) break;
 
@@ -44,12 +44,18 @@ export async function POST(req: NextRequest) {
       const subscriptionId =
         typeof session.subscription === "string" ? session.subscription : null;
 
+      // Sur mesure : montant mensuel en centimes (métadonnée posée par
+      // /api/stripe/checkout-custom). Forfait fixe : null.
+      const customCents = customMonthlyAmount ? Number.parseInt(customMonthlyAmount, 10) : NaN;
+
       await db.user.update({
         where: { id: userId },
         data: {
           plan: validPlan,
           subscriptionStatus: "ACTIVE",
           stripeSubscriptionId: subscriptionId,
+          billingInterval: interval === "yearly" ? "yearly" : "monthly",
+          customMonthlyAmount: Number.isFinite(customCents) && customCents > 0 ? customCents : null,
         },
       });
 

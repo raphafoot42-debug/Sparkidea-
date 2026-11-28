@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   PLAN_CATALOG,
   PLAN_PRICES,
@@ -163,6 +164,25 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
           );
         })}
       </div>
+
+      <Link
+        href="/sur-mesure"
+        className="panel"
+        style={{
+          marginTop: 26,
+          padding: "14px 20px",
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "4px 10px",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 13.5,
+          textAlign: "center",
+        }}
+      >
+        <span style={{ color: "var(--muted)" }}>Aucun forfait ne te correspond ?</span>
+        <span style={{ color: "var(--line)", fontWeight: 600 }}>Compose ton abonnement, au prix que tu choisis →</span>
+      </Link>
     </div>
   );
 }

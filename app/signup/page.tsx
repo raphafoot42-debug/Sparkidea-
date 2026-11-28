@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
+import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -53,6 +54,17 @@ export default function SignupPage() {
       setError(data.error ?? "Une erreur est survenue.");
       setLoading(false);
       return;
+    }
+
+    // La personne venait de composer son abonnement sur /sur-mesure : on la
+    // ramène au paiement avec son montant, au lieu du parcours d'essai.
+    try {
+      if (localStorage.getItem(PENDING_CUSTOM_KEY)) {
+        router.push("/sur-mesure");
+        return;
+      }
+    } catch {
+      // Stockage indisponible : parcours normal.
     }
 
     // Essai gratuit déjà utilisé sur cet appareil ou ce réseau (voir

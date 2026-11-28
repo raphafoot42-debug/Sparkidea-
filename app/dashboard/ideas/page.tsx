@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { MAX_IDEAS, toPlanKey } from "@/lib/plan-limits";
+import { maxIdeasFor } from "@/lib/entitlements";
 import { computeGlobalProgress } from "@/lib/progress";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
@@ -20,7 +21,7 @@ export default async function IdeasPage() {
   // FIX : ce fichier avait sa propre limite locale, désynchronisée de
   // lib/plan-limits.ts (10/5 au lieu des vraies limites 1/5/15) — corrigé
   // pour lire la même source que le reste de l'app.
-  const maxIdeas = MAX_IDEAS[toPlanKey(user.plan)];
+  const maxIdeas = maxIdeasFor(user);
 
   const progressByIdea = Object.fromEntries(
     await Promise.all(ideas.map(async (idea) => [idea.id, await computeGlobalProgress(idea.id)] as const))

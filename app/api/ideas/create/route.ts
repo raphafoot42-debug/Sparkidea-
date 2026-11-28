@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateSchema } from "@/lib/ai/schema-generator";
 import { MAX_IDEAS, toPlanKey } from "@/lib/plan-limits";
+import { maxIdeasFor } from "@/lib/entitlements";
 import { hasDashboardAccess } from "@/lib/trial";
 
 // Contrairement à /api/generate (étape gratuite, anonyme, anti-abus par
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest) {
   // Cap selon le forfait : on supprime les plus anciennes en trop, sans
   // bloquer la création du nouveau projet.
   try {
-    const maxForPlan = MAX_IDEAS[toPlanKey(user.plan)];
+    const maxForPlan = maxIdeasFor(user);
     const allIdeas = await db.idea.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },

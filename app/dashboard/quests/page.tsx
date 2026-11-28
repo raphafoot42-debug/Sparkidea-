@@ -11,6 +11,7 @@ import { QuestChatClient } from "@/components/QuestChatClient";
 import { ensureQuestBatch } from "@/lib/quests";
 import { computeTechnicalProgress } from "@/lib/progress";
 import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
+import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth } from "@/lib/usage";
 import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
@@ -79,7 +80,7 @@ export default async function QuestsPage({
   // Pendant l'essai, le vrai plafond est celui de l'essai (compteur partagé
   // User.trialMessagesUsed), pas celui d'un forfait payant.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : QUEST_CHAT_MESSAGE_LIMITS[toPlanKey(user.plan)];
+  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : messageLimitFor(user);
   const aiUsedThisMonth = isTrial
     ? user.trialMessagesUsed
     : await countAiMessagesThisMonth(user.id);

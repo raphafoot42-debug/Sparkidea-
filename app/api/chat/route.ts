@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { answerChatMessage, type SchemaResult } from "@/lib/ai/schema-generator";
 import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
+import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
 import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
 
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
   } else {
     const planKey = toPlanKey(user.plan);
-    const limit = QUEST_CHAT_MESSAGE_LIMITS[planKey];
+    const limit = messageLimitFor(user);
 
     // Compteur unique tous chats confondus (schéma + quêtes), voir lib/usage.ts.
     const usedThisMonth = await countAiMessagesThisMonth(user.id);
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
   // Réservation atomique du message AVANT l'appel IA (voir lib/usage.ts) :
   // empêche de dépasser le quota avec des requêtes envoyées en parallèle.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const monthlyLimit = QUEST_CHAT_MESSAGE_LIMITS[toPlanKey(user.plan)];
+  const monthlyLimit = messageLimitFor(user);
   const reservation = await reserveAiMessage({
     userId: user.id,
     isTrial,

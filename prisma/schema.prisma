@@ -67,6 +67,12 @@ model User {
   theme             String              @default("dark")   // "dark" | "light"
   language          String              @default("fr")     // "fr" | "en" | "ja" | "ru"
 
+  // Abonnement sur mesure (« Choisis ton prix », voir lib/custom-plan.ts) :
+  // montant MENSUEL choisi, en centimes. null = forfait fixe.
+  customMonthlyAmount Int?
+  // "monthly" | "yearly" (enregistré par le webhook Stripe).
+  billingInterval     String?
+
   ideas             Idea[]
   messages          UsageLog[]
 
