@@ -110,7 +110,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  Le plus populaire
+                  Recommandé
                 </div>
               )}
 
