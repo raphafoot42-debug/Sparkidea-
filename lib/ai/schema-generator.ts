@@ -51,12 +51,12 @@ export const CRITERIA = [
 export const NodeSchema = z.object({
   id: z.string(),
   type: z.enum(["todo", "risk", "win"]),
-  label: z.string().max(80),
-  comment: z.string().max(400),
+  label: z.string().max(120),
+  comment: z.string().max(700),
   // Contenu du panneau "Voir plus" : explication détaillée, méthodes et
   // étapes concrètes pour ce point précis. Plus long que "comment", qui
   // reste la version courte affichée directement sur le schéma.
-  detail: z.string().max(1200),
+  detail: z.string().max(2500),
   // Image d'illustration récupérée après coup via Pexels (voir
   // lib/images.ts) — jamais générée par l'IA elle-même, ajoutée en plus
   // une fois le schéma produit. Optionnelle : absente si pas de clé
@@ -75,7 +75,7 @@ const SchemaResultSchema = z.object({
     z.string(),
     z.object({
       score: z.number().min(1).max(5),
-      note: z.string().max(200),
+      note: z.string().max(500),
     })
   ),
   overallScore: z.number().min(1).max(10),
@@ -149,7 +149,7 @@ ${criteriaList}
 
 RÈGLES STRICTES :
 1. Réponds UNIQUEMENT en JSON valide, sans aucun texte avant ou après, sans balises markdown (pas de \`\`\`json).
-2. Chaque critère reçoit un score de 1 à 5 et une note courte (une phrase, factuelle, pas de blabla).
+2. Chaque critère reçoit un score de 1 à 5 et une note courte (une phrase, factuelle, pas de blabla, 200 caractères maximum).
 3. "overallScore" est TA synthèse sur 10, cohérente avec les 6 scores individuels (ne l'invente pas au hasard).
 4. "nodes" contient entre 3 et 6 points concrets à afficher sur le schéma visuel de l'utilisateur : mélange de type "todo" (étapes à faire), "risk" (points de vigilance), et éventuellement "win" (opportunités). Chaque nœud a :
    - un label court (moins de 10 mots)
@@ -349,7 +349,7 @@ Rédige un verdict honnête et personnalisé (120 à 180 mots, texte brut, pas d
 export async function generateSchema(ideaText: string): Promise<SchemaResult> {
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
-    max_tokens: 4000,
+    max_tokens: 6000,
     system: buildSystemPrompt(),
     messages: [{ role: "user", content: ideaText }],
   });
@@ -357,6 +357,11 @@ export async function generateSchema(ideaText: string): Promise<SchemaResult> {
   const textBlock = message.content.find((b) => b.type === "text");
   if (!textBlock || textBlock.type !== "text") {
     throw new Error("Réponse IA vide ou dans un format inattendu.");
+  }
+  if (message.stop_reason === "max_tokens") {
+    // Réponse coupée faute de place : le JSON sera incomplet. Repérable
+    // dans les logs Vercel par ce message précis.
+    console.error("[generateSchema] Réponse coupée (max_tokens atteint).");
   }
 
   let parsed: unknown;
