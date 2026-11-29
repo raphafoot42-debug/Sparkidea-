@@ -19,6 +19,8 @@ import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth } from "@/lib/usage";
 import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
+import { MarketPanel } from "@/components/MarketPanel";
+import type { WithMarket } from "@/lib/market-types";
 
 export default async function DashboardPage({
   searchParams,
@@ -157,7 +159,8 @@ export default async function DashboardPage({
           }}
         >
           <span style={{ fontSize: 12, color: "var(--muted)" }}>Schéma complet du projet</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+            <MarketPanel market={(schema as SchemaResult & WithMarket).market} buttonStyle={{ fontSize: 12, padding: "5px 12px" }} />
             <ShareButton />
             {canExportPdf(user) ? (
               <ExportPdfButton schema={schema} />

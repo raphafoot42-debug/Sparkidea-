@@ -1,5 +1,11 @@
 import crypto from "crypto";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
+import type { MarketScan } from "@/lib/market-types";
+
+// Clé réservée dans l'enveloppe pour la liste complète de la concurrence
+// réelle (lib/competitors.ts). Les ids de fiches sont du type « n1 », pas de
+// collision possible.
+const MARKET_KEY = "__market";
 
 // Verrouillage du résultat GRATUIT, côté serveur uniquement.
 //
@@ -71,7 +77,24 @@ function teaserOf(detail: string): { teaser: string; hiddenSteps: number } {
   return { teaser: detail.slice(0, cut > 0 ? cut : target).trim() + "…", hiddenSteps: 0 };
 }
 
-export function redactFreeSchema(schema: SchemaResult): { schema: SchemaResult; sealed: string | null } {
+// Version gratuite de la concurrence : les totaux réels de chaque groupe,
+// mais UN seul exemple (le dernier de la première liste, donc pas forcément
+// le plus proche ni le plus pertinent). Le reste part dans l'enveloppe.
+function freeMarket(market: MarketScan): MarketScan {
+  return {
+    ...market,
+    locked: true,
+    groups: market.groups.map((g, i) => ({
+      ...g,
+      items: i === 0 && g.items.length > 0 ? [g.items[g.items.length - 1]] : [],
+    })),
+  };
+}
+
+export function redactFreeSchema(
+  schema: SchemaResult,
+  market: MarketScan | null = null
+): { schema: SchemaResult & { market?: MarketScan }; sealed: string | null } {
   const full: SealedDetails = {};
   const nodes = schema.nodes.map((node) => {
     const { teaser, hiddenSteps } = teaserOf(node.detail || "");
@@ -79,11 +102,14 @@ export function redactFreeSchema(schema: SchemaResult): { schema: SchemaResult; 
     full[node.id] = node.detail;
     return { ...node, detail: teaser, locked: true, lockedSteps: hiddenSteps };
   });
+  if (market) full[MARKET_KEY] = JSON.stringify(market);
   const sealed = Object.keys(full).length > 0 ? seal(full) : null;
   // Sans clé de chiffrement (SESSION_SECRET absent), on ne verrouille pas :
   // mieux vaut un gratuit trop généreux qu'un client qui perd son plan.
-  if (Object.keys(full).length > 0 && !sealed) return { schema, sealed: null };
-  return { schema: { ...schema, nodes }, sealed };
+  if (Object.keys(full).length > 0 && !sealed) {
+    return { schema: market ? { ...schema, market } : schema, sealed: null };
+  }
+  return { schema: { ...schema, nodes, ...(market ? { market: freeMarket(market) } : {}) }, sealed };
 }
 
 // À l'inscription ou au paiement : remet le détail complet dans chaque fiche
@@ -94,8 +120,21 @@ export function restoreFullSchema(schemaData: unknown, sealed: unknown): unknown
   const schema = schemaData as SchemaResult;
   if (!Array.isArray(schema.nodes)) return schemaData;
   const details = typeof sealed === "string" && sealed ? unseal(sealed) : null;
+  // Concurrence : liste complète si l'enveloppe la contient, sinon on garde la
+  // version reçue en retirant le marquage « verrouillé ».
+  let market = (schemaData as { market?: MarketScan }).market;
+  const sealedMarket = details?.[MARKET_KEY];
+  if (typeof sealedMarket === "string") {
+    try {
+      market = JSON.parse(sealedMarket) as MarketScan;
+    } catch {
+      // Enveloppe abîmée : on garde la version reçue.
+    }
+  }
+  if (market) market = { ...market, locked: false };
   return {
     ...schema,
+    ...(market ? { market } : {}),
     nodes: schema.nodes.map((node) => {
       const { locked: _locked, lockedSteps: _lockedSteps, ...rest } = node as typeof node & {
         locked?: boolean;

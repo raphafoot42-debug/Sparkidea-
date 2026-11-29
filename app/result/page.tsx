@@ -6,6 +6,8 @@ import { MindMap } from "@/components/MindMap";
 import { AnimatedScore } from "@/components/AnimatedScore";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { recommendPlan } from "@/lib/recommend-plan";
+import { MarketPanel } from "@/components/MarketPanel";
+import type { WithMarket } from "@/lib/market-types";
 
 export default function ResultPage() {
   const router = useRouter();
@@ -75,6 +77,12 @@ export default function ResultPage() {
       >
         ☰ Voir mon plan en liste
       </button>
+
+      <MarketPanel
+        market={(schema as SchemaResult & WithMarket).market}
+        onUnlock={handleVoirPlus}
+        buttonStyle={{ position: "fixed", left: 16, bottom: 136, zIndex: 16, maxWidth: "calc(100vw - 32px)" }}
+      />
 
       {listView && <PlanListView schema={schema} onClose={() => setListView(false)} onUnlock={handleVoirPlus} />}
 
