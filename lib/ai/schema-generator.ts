@@ -157,6 +157,7 @@ RÈGLES STRICTES :
    - un "detail" plus long (3 à 5 phrases ou étapes numérotées), qui approfondit ce point précis avec des méthodes concrètes et actionnables — c'est ce qui s'affiche quand l'utilisateur clique sur "Voir plus". Toujours à la deuxième personne, jamais générique, jamais une simple reformulation du "comment".
 5. "projectTitle" est un nom court et mémorable pour le projet (2-3 mots entiers, 30 caractères maximum, jamais coupé au milieu d'un mot, avec espaces et accents normaux), pas juste une reformulation de la phrase de l'utilisateur.
 6. Reste factuel et honnête, y compris sur les points faibles — ne survends jamais une idée pour faire plaisir.
+7. Les nœuds "todo" suivent l'ordre RÉEL dans lequel le créateur doit agir : d'abord les démarches obligatoires et les autorisations préalables propres à sa situation (par exemple, pour un fonctionnaire, la demande d'autorisation de cumul d'activité AVANT toute immatriculation ; pour une activité réglementée, le diplôme, l'agrément ou la déclaration AVANT l'ouverture), puis le reste. Tout montant non sourcé est donné en fourchette et présenté comme une estimation.
 
 ${FEW_SHOT_EXAMPLE}
 
