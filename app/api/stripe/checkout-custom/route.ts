@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
             unit_amount: summary.chargeCents,
             recurring: { interval: interval === "yearly" ? "year" : "month" },
             product_data: {
-              name: `Spark Idea — Sur mesure ${amount} €/mois (${periodLabel})`,
+              name: `Spark Idea — Sur mesure ${summary.tierName} · ${amount} €/mois (${periodLabel})`,
               description: `Niveau ${summary.levelName} · ${summary.messagesPerMonth} messages IA par mois · ${summary.maxIdeas} projet(s)`,
             },
           },

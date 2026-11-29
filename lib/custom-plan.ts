@@ -76,6 +76,7 @@ export type CustomPlanSummary = {
   interval: BillingInterval;
   level: PlanKey;
   levelName: string;
+  tierName: string;
   messagesPerMonth: number;
   maxIdeas: number;
   pdfExport: boolean;
@@ -91,6 +92,7 @@ export function summarizeCustomPlan(euros: number, interval: BillingInterval): C
     interval,
     level,
     levelName: PLAN_CATALOG[level].name,
+    tierName: tierFor(euros).name,
     messagesPerMonth: customMessagesPerMonth(euros),
     maxIdeas: customMaxIdeas(euros),
     pdfExport: HAS_PDF_EXPORT[level],
@@ -100,13 +102,104 @@ export function summarizeCustomPlan(euros: number, interval: BillingInterval): C
   };
 }
 
-// Conseil honnête : si le palier suivant est à 15 € ou moins, on le signale.
-export function nextTierHint(euros: number): { targetEuros: number; deltaEuros: number; levelName: string } | null {
-  const next = TIER_THRESHOLDS.find((t) => t.minEuros > euros);
+// ---------------------------------------------------------------------------
+// Échelle des paliers « Choisis ton prix » (décidé avec Raphaël le 29/11) :
+// plus le montant est élevé, plus le client débloque de choses, et au-delà
+// du forfait Élite (97 €) il obtient des avantages qu'AUCUN forfait fixe n'a.
+// Chaque palier ajoute ses avantages à ceux des paliers précédents.
+//
+// ⚠️ Les avantages marqués `human: true` sont des engagements humains de
+// Raphaël (support, visio) : ils ne sont pas automatisés, il doit les tenir.
+// ---------------------------------------------------------------------------
+export type CustomTier = {
+  minEuros: number;
+  name: string;
+  tagline: string;
+  perks: { text: string; human?: boolean }[];
+};
+
+export const CUSTOM_TIERS: CustomTier[] = [
+  {
+    minEuros: 19,
+    name: "Starter",
+    tagline: "Lancer et tester un projet",
+    perks: [
+      { text: "Ton plan complet et ta carte mentale, débloqués" },
+      { text: "Des quêtes concrètes chaque jour, marketing et technique" },
+      { text: "Ton IA personnelle qui connaît ton projet" },
+    ],
+  },
+  {
+    minEuros: 49,
+    name: "Pro",
+    tagline: "Monter un dossier sérieux",
+    perks: [
+      { text: "Export PDF de ton dossier complet, à montrer à ta banque ou à un associé" },
+      { text: "Jusqu'à 5 projets pour comparer plusieurs pistes" },
+    ],
+  },
+  {
+    minEuros: 97,
+    name: "Élite",
+    tagline: "Mener plusieurs projets dans la durée",
+    perks: [
+      { text: "Suivi dans le temps et historique des versions de chaque projet" },
+      { text: "Jusqu'à 15 projets actifs" },
+      { text: "Accès prioritaire aux nouvelles fonctionnalités" },
+    ],
+  },
+  {
+    minEuros: 150,
+    name: "Élite+",
+    tagline: "Ne jamais rester bloqué",
+    perks: [
+      { text: "Support prioritaire par email : réponse sous 48 h ouvrées", human: true },
+      { text: "Plus de messages et de projets que le forfait Élite, proportionnels à ton montant" },
+    ],
+  },
+  {
+    minEuros: 250,
+    name: "Accompagnement",
+    tagline: "Avancer avec quelqu'un à tes côtés",
+    perks: [{ text: "Un point visio de 30 min chaque mois avec le fondateur de Spark Idea", human: true }],
+  },
+];
+
+export function tierIndexFor(euros: number): number {
+  let index = 0;
+  CUSTOM_TIERS.forEach((tier, i) => {
+    if (euros >= tier.minEuros) index = i;
+  });
+  return index;
+}
+
+export function tierFor(euros: number): CustomTier {
+  return CUSTOM_TIERS[tierIndexFor(euros)];
+}
+
+// Ce que le montant apporte EN PLUS du forfait Élite à 97 € (affiché dès
+// que le client dépasse 97 €), pour qu'il voie concrètement la différence.
+export function extrasBeyondElite(euros: number): string[] {
+  if (euros <= 97) return [];
+  const extras: string[] = [];
+  const moreMessages = customMessagesPerMonth(euros) - QUEST_CHAT_MESSAGE_LIMITS.STUDIO;
+  const moreIdeas = customMaxIdeas(euros) - MAX_IDEAS.STUDIO;
+  if (moreMessages > 0) extras.push(`+${moreMessages.toLocaleString("fr-FR")} messages IA par mois`);
+  if (moreIdeas > 0) extras.push(`+${moreIdeas} projet${moreIdeas > 1 ? "s" : ""} actif${moreIdeas > 1 ? "s" : ""}`);
+  CUSTOM_TIERS.filter((t) => t.minEuros > 97 && euros >= t.minEuros).forEach((t) =>
+    t.perks.filter((p) => !p.text.startsWith("Plus de messages")).forEach((p) => extras.push(p.text))
+  );
+  return extras;
+}
+
+// Conseil honnête : si le palier suivant est à 15 € ou moins (ou à 30 € au-
+// delà d'Élite, où les écarts sont plus grands), on le signale.
+export function nextTierHint(euros: number): { targetEuros: number; deltaEuros: number; levelName: string; adds: string } | null {
+  const next = CUSTOM_TIERS.find((t) => t.minEuros > euros);
   if (!next) return null;
   const delta = next.minEuros - euros;
-  if (delta > 15) return null;
-  return { targetEuros: next.minEuros, deltaEuros: delta, levelName: PLAN_CATALOG[next.key].name };
+  if (delta > (euros >= 97 ? 30 : 15)) return null;
+  return { targetEuros: next.minEuros, deltaEuros: delta, levelName: next.name, adds: next.perks.map((p) => p.text).join(" · ") };
 }
 
 // Aux montants exacts des forfaits fixes, le forfait fixe annuel est plus

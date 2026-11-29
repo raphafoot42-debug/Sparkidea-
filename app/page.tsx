@@ -259,7 +259,7 @@ export default function HomePage() {
             maxWidth: 820,
           }}
         >
-          Sache si ton projet tient la route,{" "}
+          Ton idée,{" "}
           <span
             style={{
               background: "linear-gradient(90deg, var(--line), var(--line2))",
@@ -268,7 +268,7 @@ export default function HomePage() {
               color: "transparent",
             }}
           >
-            et quoi faire lundi matin.
+            ta destinée.
           </span>
         </h1>
 

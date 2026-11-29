@@ -7,10 +7,13 @@ import {
   CUSTOM_DEFAULT_EUROS,
   CUSTOM_MAX_EUROS,
   CUSTOM_MIN_EUROS,
+  CUSTOM_TIERS,
   clampCustomAmount,
+  extrasBeyondElite,
   matchingFixedPlan,
   nextTierHint,
   summarizeCustomPlan,
+  tierIndexFor,
 } from "@/lib/custom-plan";
 import { PLAN_CATALOG, formatEuro, type BillingInterval } from "@/lib/plan-limits";
 
@@ -64,6 +67,8 @@ export function CustomPlanBuilder() {
   const hint = nextTierHint(amount);
   const fixedMatch = matchingFixedPlan(amount);
   const yearly = interval === "yearly";
+  const currentTier = tierIndexFor(amount);
+  const beyondElite = extrasBeyondElite(amount);
 
   async function handlePay() {
     setLoading(true);
@@ -111,7 +116,7 @@ export function CustomPlanBuilder() {
   }
 
   const features: { label: string; value: string; on: boolean }[] = [
-    { label: "Niveau de détail du plan", value: summary.levelName, on: true },
+    { label: "Fonctions incluses", value: `Forfait ${summary.levelName}`, on: true },
     { label: "Messages avec ton IA personnelle", value: `${summary.messagesPerMonth.toLocaleString("fr-FR")} / mois`, on: true },
     { label: "Projets actifs", value: String(summary.maxIdeas), on: true },
     { label: "Export PDF du dossier", value: summary.pdfExport ? "Inclus" : "À partir de 49 €", on: summary.pdfExport },
@@ -206,9 +211,8 @@ export function CustomPlanBuilder() {
               lineHeight: 1.55,
             }}
           >
-            💡 Avec <strong>{hint.deltaEuros} € de plus</strong> ({hint.targetEuros} €), tu passes au niveau{" "}
-            <strong>{hint.levelName}</strong>
-            {hint.targetEuros === 49 ? " : plan détaillé, 5 projets et export PDF." : " : suivi dans le temps, 15 projets et 2 000 messages."}{" "}
+            💡 Avec <strong>{hint.deltaEuros} € de plus</strong> ({hint.targetEuros} €), tu passes au palier{" "}
+            <strong>{hint.levelName}</strong> : {hint.adds}.{" "}
             <button
               type="button"
               onClick={() => setAmount(hint.targetEuros)}
@@ -231,7 +235,12 @@ export function CustomPlanBuilder() {
 
       {/* Colonne récapitulatif */}
       <div className="panel" style={{ flex: "1 1 320px", maxWidth: 420, padding: "26px 24px", display: "flex", flexDirection: "column" }}>
-        <div style={{ fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>
+        <div style={{ fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
+          Ton palier
+        </div>
+        <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 2 }}>{CUSTOM_TIERS[currentTier].name}</div>
+        <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>{CUSTOM_TIERS[currentTier].tagline}</div>
+        <div style={{ fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
           Ce que tu débloques
         </div>
         <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 12, marginBottom: 22 }}>
@@ -245,6 +254,30 @@ export function CustomPlanBuilder() {
             </li>
           ))}
         </ul>
+
+        {beyondElite.length > 0 && (
+          <div
+            style={{
+              marginBottom: 20,
+              padding: "12px 14px",
+              borderRadius: 10,
+              border: "1px solid rgba(168,85,247,0.45)",
+              background: "rgba(168,85,247,0.07)",
+            }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--line2)", marginBottom: 8 }}>
+              En plus du forfait Élite à 97 €
+            </div>
+            <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+              {beyondElite.map((x) => (
+                <li key={x} style={{ fontSize: 12.5, color: "#e2e8f0", paddingLeft: 16, position: "relative", lineHeight: 1.45 }}>
+                  <span style={{ position: "absolute", left: 0, color: "var(--line2)" }}>+</span>
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: 16, marginTop: "auto" }}>
           <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 4 }}>
@@ -290,6 +323,62 @@ export function CustomPlanBuilder() {
               Conditions générales de vente
             </Link>
           </p>
+        </div>
+      </div>
+
+      {/* Échelle des paliers : le client voit d'un coup d'œil ce que chaque
+          palier ajoute, où il se trouve, et ce qu'il débloquerait en
+          montant. Cliquer sur un palier règle le montant dessus. */}
+      <div className="panel" style={{ flex: "1 1 100%", padding: "24px 22px" }}>
+        <div style={{ fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>
+          Les paliers
+        </div>
+        <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 18 }}>
+          Plus tu investis, plus Spark Idea en fait pour toi. Chaque palier garde tout ce qu&apos;il y a avant lui.
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+          {CUSTOM_TIERS.map((tier, i) => {
+            const reached = i <= currentTier;
+            const isCurrent = i === currentTier;
+            return (
+              <button
+                key={tier.name}
+                type="button"
+                onClick={() => setAmount(tier.minEuros)}
+                style={{
+                  textAlign: "left",
+                  cursor: "pointer",
+                  padding: "14px 14px 16px",
+                  borderRadius: 12,
+                  border: isCurrent ? "1.5px solid var(--line)" : "1px solid var(--border)",
+                  background: isCurrent ? "rgba(34,211,238,0.07)" : "transparent",
+                  color: "var(--text)",
+                  opacity: reached ? 1 : 0.6,
+                  fontFamily: "inherit",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 700 }}>{tier.name}</span>
+                  <span style={{ fontSize: 12, color: reached ? "var(--line)" : "var(--muted)", whiteSpace: "nowrap" }}>
+                    {reached ? "✓ " : "🔒 "}dès {tier.minEuros} €
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>{tier.tagline}</div>
+                <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+                  {tier.perks.map((p) => (
+                    <li key={p.text} style={{ fontSize: 12, color: "#cbd5e1", lineHeight: 1.45, paddingLeft: 12, position: "relative" }}>
+                      <span style={{ position: "absolute", left: 0, color: reached ? "var(--line)" : "var(--muted)" }}>•</span>
+                      {p.text}
+                      {p.human && <span style={{ color: "var(--muted)" }}> (assuré par le fondateur)</span>}
+                    </li>
+                  ))}
+                </ul>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14, lineHeight: 1.55 }}>
+          Les messages IA et le nombre de projets augmentent aussi avec ton montant, même entre deux paliers.
         </div>
       </div>
     </div>
