@@ -69,20 +69,36 @@ export default function ResultPage() {
         onVoirPlus={handleVoirPlus}
       />
 
-      <button
-        type="button"
-        onClick={() => setListView(true)}
-        className="btn-secondary"
-        style={{ position: "fixed", left: 16, bottom: 92, zIndex: 16, borderRadius: 999, fontSize: 12.5 }}
+      {/* Raccourcis rangés sur UNE ligne juste au-dessus de la barre du bas,
+          pour ne pas empiéter sur la carte (surtout sur téléphone). */}
+      <div
+        style={{
+          position: "fixed",
+          left: 12,
+          right: 12,
+          bottom: 84,
+          zIndex: 16,
+          display: "flex",
+          gap: 8,
+          justifyContent: "center",
+          pointerEvents: "none",
+        }}
       >
-        ☰ Voir mon plan en liste
-      </button>
-
-      <MarketPanel
-        market={(schema as SchemaResult & WithMarket).market}
-        onUnlock={handleVoirPlus}
-        buttonStyle={{ position: "fixed", left: 16, bottom: 136, zIndex: 16, maxWidth: "calc(100vw - 32px)" }}
-      />
+        <button
+          type="button"
+          onClick={() => setListView(true)}
+          className="btn-secondary"
+          style={{ borderRadius: 999, fontSize: 12.5, whiteSpace: "nowrap", pointerEvents: "auto" }}
+        >
+          ☰ Mon plan en liste
+        </button>
+        <MarketPanel
+          market={(schema as SchemaResult & WithMarket).market}
+          onUnlock={handleVoirPlus}
+          compact
+          buttonStyle={{ whiteSpace: "nowrap", pointerEvents: "auto" }}
+        />
+      </div>
 
       {listView && <PlanListView schema={schema} onClose={() => setListView(false)} onUnlock={handleVoirPlus} />}
 

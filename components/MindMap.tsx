@@ -148,6 +148,8 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
   // cause du bug où les lignes de connexion sautaient ou se
   // désalignaient des nœuds sur téléphone).
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
+  // Écran étroit (téléphone) : les panneaux flottants se rangent autrement.
+  const narrow = viewport.w > 0 && viewport.w < 700;
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -557,7 +559,17 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           du projet plutôt qu'un chat flou où on ne sait pas quoi taper. */}
       <div
         className="panel"
-        style={{ position: "fixed", top: 16, right: 16, zIndex: 15, width: 280, padding: 14 }}
+        style={{
+          position: "fixed",
+          // Sur téléphone (carte étroite), en mode gratuit : sous la pastille « Avis
+          // Spark Idea » de /result au lieu de passer dessus, et jamais plus large
+          // que l'écran.
+          top: freeMode && narrow ? 66 : 16,
+          right: 16,
+          zIndex: 15,
+          width: narrow ? "calc(100vw - 32px)" : 280,
+          padding: 14,
+        }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)", marginBottom: 8 }}>
           <span
@@ -598,7 +610,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
             left: "50%",
             transform: "translateX(-50%)",
             zIndex: 15,
-            width: "min(560px, 70vw)",
+            width: "min(560px, calc(100vw - 24px))",
             maxHeight: 260,
             overflowY: "auto",
             padding: 14,
@@ -685,7 +697,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           left: "50%",
           transform: "translateX(-50%)",
           zIndex: 15,
-          width: "min(560px, 70vw)",
+          width: "min(560px, calc(100vw - 24px))",
           padding: 6,
           display: "flex",
           alignItems: "center",
@@ -714,6 +726,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           placeholder={recording ? "Je t'écoute..." : freeChatLocked ? "Crée ton compte pour continuer →" : "Parle à l'IA de ton projet..."}
           style={{
             flex: 1,
+            minWidth: 0,
             background: "transparent",
             border: "none",
             outline: "none",

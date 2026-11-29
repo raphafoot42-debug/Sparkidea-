@@ -209,16 +209,24 @@ export default function HomePage() {
         }}
       />
 
+      {/* Barre du haut : fond légèrement opaque et flou, pour que le logo et
+          « Connexion » ne passent plus par-dessus le texte quand on fait défiler
+          (gênant surtout sur téléphone). */}
       <div
         style={{
           position: "fixed",
-          top: 20,
-          left: 24,
-          right: 24,
+          top: 0,
+          left: 0,
+          right: 0,
           zIndex: 10,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
+          padding: "12px 20px",
+          background: "rgba(6, 8, 15, 0.78)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
         }}
       >
         <div style={{ fontSize: 13, fontWeight: 600 }}>◆ Spark Idea</div>
@@ -919,30 +927,10 @@ export default function HomePage() {
       </div>
       */}
 
-      {/* Preuve sociale — vraies conversations clients, partagées avec
-          autorisation. Avant, la landing n'avait aucun témoignage : le
-          seul se trouvait après l'inscription (/welcome), jamais avant. */}
-      <div
-        style={{
-          position: "relative",
-          zIndex: 2,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          textAlign: "center",
-          padding: "10vh 24px",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-        }}
-      >
-        <div style={{ fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 16 }}>
-          Ils l&apos;ont testé
-        </div>
-        <img
-          src="/testimonials-dm.jpg"
-          alt="Conversations réelles de clients Spark Idea, partagées avec leur autorisation"
-          style={{ width: "100%", maxWidth: 900, borderRadius: 16, border: "1px solid var(--border)" }}
-        />
-      </div>
+      {/* Section « Ils l'ont testé » retirée le 29/11 : l'image (format typique
+          d'une image générée par IA) affirmait « Conversations réelles » sans que
+          ce soit vérifiable. À remettre UNIQUEMENT avec de vraies captures, avec
+          l'accord écrit des personnes (fichier public/testimonials-dm.jpg). */}
 
       {/* Questions fréquentes — réponses alignées sur le fonctionnement réel
           (lib/trial.ts et lib/plan-limits.ts), rien de promis en plus. */}

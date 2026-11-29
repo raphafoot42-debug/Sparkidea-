@@ -23,10 +23,13 @@ export function MarketPanel({
   market,
   onUnlock,
   buttonStyle,
+  compact = false,
 }: {
   market: MarketScan | null | undefined;
   onUnlock?: () => void;
   buttonStyle?: CSSProperties;
+  // Libellé court (« 🔎 Concurrence · 36 »), pour les barres étroites.
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   if (!market || market.groups.length === 0) return null;
@@ -42,7 +45,9 @@ export function MarketPanel({
         className="btn-secondary"
         style={{ borderRadius: 999, fontSize: 12.5, ...buttonStyle }}
       >
-        🔎 Concurrence réelle · {plural(firstTotal, "entreprise", "entreprises")} à {market.city}
+        {compact
+          ? `🔎 Concurrence · ${firstTotal.toLocaleString("fr-FR")}`
+          : `🔎 Concurrence réelle · ${plural(firstTotal, "entreprise", "entreprises")} à ${market.city}`}
       </button>
 
       {open && (
@@ -117,6 +122,12 @@ export function MarketPanel({
                 </section>
               );
             })}
+
+            {!locked && (
+              <a href="/dashboard/concurrence" className="btn-primary" style={{ display: "inline-block", marginTop: 4, marginBottom: 10 }}>
+                Ouvrir mon espace Concurrence →
+              </a>
+            )}
 
             {locked && onUnlock && (
               <div className="panel" style={{ padding: "18px 20px", marginTop: 6, textAlign: "center" }}>
