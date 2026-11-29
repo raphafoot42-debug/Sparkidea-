@@ -90,7 +90,7 @@ export default function ResultPage() {
           className="btn-secondary"
           style={{ borderRadius: 999, fontSize: 12.5, whiteSpace: "nowrap", pointerEvents: "auto" }}
         >
-          ☰ Mon plan en liste
+          ☰ Lire mon plan
         </button>
         <MarketPanel
           market={(schema as SchemaResult & WithMarket).market}

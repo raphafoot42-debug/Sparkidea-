@@ -28,7 +28,7 @@ export function MarketPanel({
   market: MarketScan | null | undefined;
   onUnlock?: () => void;
   buttonStyle?: CSSProperties;
-  // Libellé court (« 🔎 Concurrence · 36 »), pour les barres étroites.
+  // Libellé court (« 🔎 36 entreprises déjà là »), pour les barres étroites.
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +46,7 @@ export function MarketPanel({
         style={{ borderRadius: 999, fontSize: 12.5, ...buttonStyle }}
       >
         {compact
-          ? `🔎 Concurrence · ${firstTotal.toLocaleString("fr-FR")}`
+          ? `🔎 ${plural(firstTotal, "entreprise déjà là", "entreprises déjà là")}`
           : `🔎 Concurrence réelle · ${plural(firstTotal, "entreprise", "entreprises")} à ${market.city}`}
       </button>
 
