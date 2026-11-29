@@ -41,12 +41,15 @@ Réponds UNIQUEMENT en JSON, sans texte autour :
 Règles :
 - "local" = false si le projet est 100 % en ligne ou n'a aucun lieu précis en France ; sinon true.
 - "city" = la commune française principale où le projet s'installe ou exerce, telle que citée ; null si aucune.
-- "activities" = 1 ou 2 codes NAF rév. 2 (format 00.00X) des entreprises qui vendent la même chose au même public, c'est-à-dire ses vrais concurrents directs, avec le libellé officiel du code. Tableau vide si tu n'es pas sûr.
-- "keyword" = un mot court et distinctif du métier, à chercher dans les noms d'entreprises (ex. « plongée », « boulangerie », « soutien scolaire »), ou null.`;
+- "activities" = 1 ou 2 codes NAF rév. 2 (format 00.00X) des entreprises qui vendent la même chose au même public, c'est-à-dire ses vrais concurrents directs, avec le libellé officiel du code. Mets d'abord le code de l'activité PRINCIPALE du projet (ce qu'il vend surtout), puis éventuellement celui de son principal service annexe. Tableau vide si tu n'es pas sûr.
+- "keyword" = UN SEUL mot, le plus distinctif du métier, tel qu'il apparaîtrait dans le nom d'une entreprise du secteur (ex. « plongée », « boulangerie », « vélo », « coiffure »), sans article ni pluriel ; null si aucun mot ne distingue ce métier.`;
 
   const message = await anthropic.messages.create({
     model: MODEL,
     max_tokens: 250,
+    // Température 0 : la même description de projet donne la même recherche
+    // d'une analyse à l'autre (résultats réguliers, pas au hasard).
+    temperature: 0,
     system,
     messages: [{ role: "user", content: projectText.slice(0, 3000) }],
   });
@@ -142,19 +145,29 @@ async function scan(projectText: string): Promise<MarketScan | null> {
   const groups: MarketGroup[] = [];
   const seen = new Set<string>();
 
-  for (const activity of resolution.activities) {
-    const found = await searchDirectory({ activite_principale: activity.naf, code_commune: commune.code });
-    if (!found || found.total === 0) continue;
+  // Toutes les recherches de l'annuaire partent EN MÊME TEMPS (plus rapide),
+  // puis on assemble les groupes dans l'ordre : activités, puis mot-clé.
+  const keyword = resolution.keyword?.trim() || null;
+  const [activityResults, keywordResult] = await Promise.all([
+    Promise.all(
+      resolution.activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }))
+    ),
+    keyword ? searchDirectory({ q: keyword, departement: commune.codeDepartement }) : Promise.resolve(null),
+  ]);
+
+  resolution.activities.forEach((activity, i) => {
+    const found = activityResults[i];
+    if (!found || found.total === 0) return;
     found.items.forEach((b) => seen.add(b.siret));
     groups.push({ label: `${activity.label} à ${commune.nom}`, total: found.total, items: found.items });
-  }
+  });
 
-  if (resolution.keyword) {
-    const found = await searchDirectory({ q: resolution.keyword, departement: commune.codeDepartement });
+  if (keyword) {
+    const found = keywordResult;
     if (found && found.total > 0) {
       const items = found.items.filter((b) => !seen.has(b.siret));
       groups.push({
-        label: `Entreprises et structures liées à « ${resolution.keyword} » dans le département (${commune.codeDepartement})`,
+        label: `Entreprises et structures liées à « ${keyword} » dans le département (${commune.codeDepartement})`,
         total: found.total,
         items,
       });
@@ -171,15 +184,38 @@ async function scan(projectText: string): Promise<MarketScan | null> {
   };
 }
 
-// Point d'entrée : ne lève jamais d'erreur et ne bloque jamais plus de 20 s.
+// Point d'entrée : ne lève jamais d'erreur et ne bloque jamais plus de 12 s (l'analyse l'attend avant d'écrire le plan).
 export async function findLocalCompetitors(projectText: string): Promise<MarketScan | null> {
   try {
     return await Promise.race([
       scan(projectText),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
     ]);
   } catch (err) {
     console.error("[competitors] Recherche de concurrence impossible (non bloquant) :", err);
     return null;
   }
+}
+
+// Résumé des données RÉELLES à donner à l'IA AVANT qu'elle écrive le plan et
+// le verdict : elle s'appuie sur les vrais chiffres au lieu de deviner (avant,
+// elle pouvait écrire « aucun magasin spécialisé à Saint-Étienne » sans
+// source, juste à côté d'une liste qui disait autre chose). Seulement des
+// totaux, aucun nom : les noms restent dans le bloc « Concurrence réelle ».
+export function marketBriefForAI(market: MarketScan | null): string {
+  const date = new Date().toLocaleDateString("fr-FR");
+  if (!market || market.groups.length === 0) {
+    return `\n\nCONCURRENCE : aucune donnée vérifiée n'a pu être obtenue pour ce projet. N'affirme donc NI qu'il existe des concurrents précis, NI qu'il n'en existe aucun : dis seulement ce qu'il faut aller vérifier, et comment.`;
+  }
+  const lines = market.groups
+    .map((g) => `- ${g.label} : ${g.total.toLocaleString("fr-FR")} entreprise${g.total > 1 ? "s" : ""} en activité`)
+    .join("\n");
+  return `\n\nDONNÉES RÉELLES — annuaire officiel des entreprises (INSEE / RNE), recherche du ${date} :
+${lines}
+
+Règles pour ces données :
+- Appuie la note du critère « concurrence » et les fiches concernées sur ces chiffres, en précisant qu'ils viennent de l'annuaire officiel des entreprises.
+- Ce sont des entreprises enregistrées sous ce code d'activité ou ce mot : toutes ne sont pas forcément des concurrents directs. Dis-le quand tu t'en sers.
+- N'affirme JAMAIS qu'il n'existe aucun concurrent ou aucun commerce d'un certain type : tu ne le sais pas.
+- Ne cite AUCUN nom d'entreprise concurrente : la liste détaillée est affichée à part.`;
 }

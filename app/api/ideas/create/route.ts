@@ -6,6 +6,7 @@ import { generateSchema } from "@/lib/ai/schema-generator";
 import { MAX_IDEAS, toPlanKey } from "@/lib/plan-limits";
 import { maxIdeasFor } from "@/lib/entitlements";
 import { hasDashboardAccess } from "@/lib/trial";
+import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
 
 // Contrairement à /api/generate (étape gratuite, anonyme, anti-abus par
 // device), cette route sert un utilisateur DÉJÀ connecté et payant qui veut 
@@ -51,9 +52,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Même concurrence réelle que dans l'analyse gratuite, ici en entier (pas
+  // de verrou : l'utilisateur a déjà un accès complet). Cherchée avant le
+  // plan pour que l'IA s'appuie dessus ; null si rien, jamais d'erreur.
+  const market = await findLocalCompetitors(parsed.data.idea);
+
   let schema;
   try {
-    schema = await generateSchema(parsed.data.idea);
+    const generated = await generateSchema(parsed.data.idea + marketBriefForAI(market));
+    schema = market ? { ...generated, market } : generated;
   } catch (err) {
     console.error("[api/ideas/create] Erreur génération IA :", err);
     return NextResponse.json(

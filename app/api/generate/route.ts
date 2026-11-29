@@ -15,7 +15,7 @@ import {
   registerDeviceUsage,
 } from "@/lib/device-lock";
 import { redactFreeSchema } from "@/lib/redact";
-import { findLocalCompetitors } from "@/lib/competitors";
+import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
 
 const BodySchema = z.object({
   idea: z.string().min(6, "Décris un peu plus ton idée.").max(500),
@@ -132,11 +132,12 @@ export async function POST(req: NextRequest) {
           qaHistory.map((t) => `- ${t.question} → ${t.answer}`).join("\n");
 
     // Concurrence réelle (annuaire public des entreprises, voir
-    // lib/competitors.ts) lancée EN MÊME TEMPS que le plan : aucune attente
-    // en plus pour le visiteur. Ne lève jamais d'erreur (null si rien).
-    const marketPromise = findLocalCompetitors(enrichedInput);
+    // lib/competitors.ts) cherchée AVANT d'écrire le plan, pour que l'IA
+    // s'appuie sur les vrais chiffres au lieu de deviner. Quelques secondes,
+    // 12 s au maximum ; ne lève jamais d'erreur (null si rien).
+    const market = await findLocalCompetitors(enrichedInput);
 
-    const schema = await generateSchema(enrichedInput);
+    const schema = await generateSchema(enrichedInput + marketBriefForAI(market));
 
     // Verdict honnête et personnalisé (voir generateVerdict) : un échec ici
     // ne doit jamais faire échouer tout le parcours, juste laisser le champ
@@ -150,7 +151,6 @@ export async function POST(req: NextRequest) {
 
     // Gratuit : seule la 1re étape de chaque fiche part en clair, le reste
     // est scellé (voir lib/redact.ts) et rendu à l'inscription ou au paiement.
-    const market = await marketPromise;
     const { schema: freeSchema, sealed } = redactFreeSchema(schema, market);
     const response = NextResponse.json({ type: "schema", schema: freeSchema, verdict, sealed });
     if (isFirstCall) {
