@@ -8,6 +8,9 @@ import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
 import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
 import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
+import { marketRightsFor } from "@/lib/market-watch";
+import { marketDetailForChat } from "@/lib/competitors";
+import type { WithMarket } from "@/lib/market-types";
 
 // ideaId remplace questId — décidé avec Raphaël : le chat n'est plus limité
 // à une quête sélectionnée, il connaît tout le projet et répond librement.
@@ -180,7 +183,11 @@ export async function POST(req: NextRequest) {
       parsed.data.message,
       parsed.data.image,
       history,
-      user.firstName ?? undefined
+      user.firstName ?? undefined,
+      // VIP : l'IA connaît la liste détaillée des concurrents réels.
+      marketRightsFor(user).chatKnowsCompetitors
+        ? marketDetailForChat((schema as SchemaResult & WithMarket).market)
+        : ""
     );
     await db.chatMessage.create({
       data: { conversationId: conversation.id, role: "assistant", text: result.reply },

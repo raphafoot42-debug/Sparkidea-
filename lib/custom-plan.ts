@@ -103,13 +103,16 @@ export function summarizeCustomPlan(euros: number, interval: BillingInterval): C
 }
 
 // ---------------------------------------------------------------------------
-// Échelle des paliers « Choisis ton prix » (décidé avec Raphaël le 29/11) :
-// plus le montant est élevé, plus le client débloque de choses, et au-delà
-// du forfait Élite (97 €) il obtient des avantages qu'AUCUN forfait fixe n'a.
-// Chaque palier ajoute ses avantages à ceux des paliers précédents.
+// Échelle des paliers « Choisis ton prix » (revue avec Raphaël le 29/11) :
+// chaque palier AJOUTE ses avantages à ceux des paliers précédents, et chaque
+// avantage décrit ce que le client obtient concrètement. Au-delà du forfait
+// Élite (97 €), il débloque des fonctions qu'AUCUN forfait fixe n'a : la
+// veille de sa concurrence (lib/market-watch.ts) jusqu'au niveau VIP.
+// Plus de visio avec le fondateur (Raphaël n'en veut pas).
 //
 // ⚠️ Les avantages marqués `human: true` sont des engagements humains de
-// Raphaël (support, visio) : ils ne sont pas automatisés, il doit les tenir.
+// Raphaël (support) : ils ne sont pas automatisés, il doit les tenir.
+// Tout le reste est réellement fourni par le site.
 // ---------------------------------------------------------------------------
 export type CustomTier = {
   minEuros: number;
@@ -122,11 +125,14 @@ export const CUSTOM_TIERS: CustomTier[] = [
   {
     minEuros: 19,
     name: "Starter",
-    tagline: "Lancer et tester un projet",
+    tagline: "L'essentiel pour lancer ton projet",
     perks: [
-      { text: "Ton plan complet et ta carte mentale, débloqués" },
-      { text: "Des quêtes concrètes chaque jour, marketing et technique" },
-      { text: "Ton IA personnelle qui connaît ton projet" },
+      { text: "Ton plan complet débloqué : chaque fiche avec toutes ses étapes détaillées, et ta carte mentale interactive" },
+      { text: "Des quêtes concrètes chaque jour, côté marketing et côté technique, dans l'ordre réel où il faut agir" },
+      {
+        text: `Ton IA personnelle, qui connaît ton projet et répond à toute heure (au moins ${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages par mois)`,
+      },
+      { text: "Ton espace Concurrence : les entreprises déjà installées autour de toi, avec nom, adresse et année d'ouverture, tirées de l'annuaire officiel" },
     ],
   },
   {
@@ -134,34 +140,43 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "Pro",
     tagline: "Monter un dossier sérieux",
     perks: [
-      { text: "Export PDF de ton dossier complet, à montrer à ta banque ou à un associé" },
-      { text: "Jusqu'à 5 projets pour comparer plusieurs pistes" },
+      { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
+      { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
+      { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec ton IA par mois` },
     ],
   },
   {
     minEuros: 97,
     name: "Élite",
-    tagline: "Mener plusieurs projets dans la durée",
+    tagline: "Piloter tes projets dans la durée",
     perks: [
-      { text: "Suivi dans le temps et historique des versions de chaque projet" },
-      { text: "Jusqu'à 15 projets actifs" },
+      { text: "Suivi dans le temps : tu notes tes avancées et ton chiffre, ton plan s'ajuste, l'historique de chaque version est gardé" },
+      {
+        text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec ton IA par mois`,
+      },
       { text: "Accès prioritaire aux nouvelles fonctionnalités" },
     ],
   },
   {
     minEuros: 150,
-    name: "Élite+",
-    tagline: "Ne jamais rester bloqué",
+    name: "Veille",
+    tagline: "Garder un œil sur ton marché",
     perks: [
+      { text: "Veille de ta concurrence chaque mois : ta liste se met à jour depuis l'annuaire officiel, en un clic" },
+      { text: "Les nouvelles ouvertures près de chez toi signalées en premier, en haut de ton espace Concurrence" },
       { text: "Support prioritaire par email : réponse sous 48 h ouvrées", human: true },
       { text: "Plus de messages et de projets que le forfait Élite, proportionnels à ton montant" },
     ],
   },
   {
     minEuros: 250,
-    name: "Accompagnement",
-    tagline: "Avancer avec quelqu'un à tes côtés",
-    perks: [{ text: "Un point visio de 30 min chaque mois avec le fondateur de Spark Idea", human: true }],
+    name: "VIP",
+    tagline: "Tout savoir, et le savoir en premier",
+    perks: [
+      { text: "Veille chaque semaine : tu sais très vite quand un concurrent s'installe près de chez toi" },
+      { text: "Zone élargie : ta concurrence dans tout ton département, pas seulement dans ta ville" },
+      { text: "Ton IA personnelle connaît chaque concurrent trouvé, par son nom et son adresse, et t'aide à te positionner face à eux" },
+    ],
   },
 ];
 

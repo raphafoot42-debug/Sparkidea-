@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { MarketBusiness, MarketGroup, MarketScan } from "./market-types";
+import type { MarketBusiness, MarketGroup, MarketQuery, MarketScan } from "./market-types";
 
 // ---------------------------------------------------------------------------
 // Concurrence RÉELLE près de chez le client, à partir de sources publiques :
@@ -20,7 +20,7 @@ import type { MarketBusiness, MarketGroup, MarketScan } from "./market-types";
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const MODEL = "claude-sonnet-4-6";
 const SOURCE = "Annuaire des entreprises (recherche-entreprises.api.gouv.fr, données INSEE et RNE)";
-const MAX_ITEMS_PER_GROUP = 12;
+const MAX_ITEMS_PER_GROUP = 25;
 
 const ResolutionSchema = z.object({
   local: z.boolean(),
@@ -135,44 +135,54 @@ async function searchDirectory(params: Record<string, string>): Promise<{ total:
   return { total: typeof data.total_results === "number" ? data.total_results : items.length, items };
 }
 
-async function scan(projectText: string): Promise<MarketScan | null> {
-  const resolution = await resolveMarket(projectText);
-  if (!resolution || !resolution.local || !resolution.city) return null;
+type ScanOptions = { wideZone?: boolean };
 
-  const commune = await findCommune(resolution.city);
-  if (!commune) return null;
-
+// Lance la recherche dans l'annuaire à partir d'une requête déjà connue
+// (activités, mot-clé, commune). Toutes les recherches partent EN MÊME TEMPS,
+// puis on assemble les groupes dans l'ordre : activités dans la ville, mot-clé
+// dans le département, puis (zone élargie) activités dans tout le département.
+async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<MarketScan | null> {
+  const { commune, keyword, activities } = query;
   const groups: MarketGroup[] = [];
   const seen = new Set<string>();
 
-  // Toutes les recherches de l'annuaire partent EN MÊME TEMPS (plus rapide),
-  // puis on assemble les groupes dans l'ordre : activités, puis mot-clé.
-  const keyword = resolution.keyword?.trim() || null;
-  const [activityResults, keywordResult] = await Promise.all([
-    Promise.all(
-      resolution.activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }))
-    ),
+  const [activityResults, keywordResult, wideResults] = await Promise.all([
+    Promise.all(activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }))),
     keyword ? searchDirectory({ q: keyword, departement: commune.codeDepartement }) : Promise.resolve(null),
+    options.wideZone
+      ? Promise.all(
+          activities.map((a) => searchDirectory({ activite_principale: a.naf, departement: commune.codeDepartement }))
+        )
+      : Promise.resolve([]),
   ]);
 
-  resolution.activities.forEach((activity, i) => {
+  activities.forEach((activity, i) => {
     const found = activityResults[i];
     if (!found || found.total === 0) return;
     found.items.forEach((b) => seen.add(b.siret));
     groups.push({ label: `${activity.label} à ${commune.nom}`, total: found.total, items: found.items });
   });
 
-  if (keyword) {
-    const found = keywordResult;
-    if (found && found.total > 0) {
-      const items = found.items.filter((b) => !seen.has(b.siret));
-      groups.push({
-        label: `Entreprises et structures liées à « ${keyword} » dans le département (${commune.codeDepartement})`,
-        total: found.total,
-        items,
-      });
-    }
+  if (keyword && keywordResult && keywordResult.total > 0) {
+    const items = keywordResult.items.filter((b) => !seen.has(b.siret));
+    items.forEach((b) => seen.add(b.siret));
+    groups.push({
+      label: `Entreprises et structures liées à « ${keyword} » dans le département (${commune.codeDepartement})`,
+      total: keywordResult.total,
+      items,
+    });
   }
+
+  activities.forEach((activity, i) => {
+    const found = wideResults[i];
+    if (!found || found.total === 0) return;
+    groups.push({
+      label: `${activity.label} dans tout le département (${commune.codeDepartement})`,
+      total: found.total,
+      items: found.items.filter((b) => !seen.has(b.siret)),
+      wide: true,
+    });
+  });
 
   if (groups.length === 0) return null;
   return {
@@ -181,20 +191,92 @@ async function scan(projectText: string): Promise<MarketScan | null> {
     groups,
     source: SOURCE,
     fetchedAt: new Date().toISOString(),
+    query,
   };
 }
 
-// Point d'entrée : ne lève jamais d'erreur et ne bloque jamais plus de 12 s (l'analyse l'attend avant d'écrire le plan).
-export async function findLocalCompetitors(projectText: string): Promise<MarketScan | null> {
+async function resolveQuery(projectText: string): Promise<MarketQuery | null> {
+  const resolution = await resolveMarket(projectText);
+  if (!resolution || !resolution.local || !resolution.city) return null;
+  const commune = await findCommune(resolution.city);
+  if (!commune) return null;
+  return { activities: resolution.activities, keyword: resolution.keyword?.trim() || null, commune };
+}
+
+async function scan(projectText: string, options: ScanOptions = {}): Promise<MarketScan | null> {
+  const query = await resolveQuery(projectText);
+  return query ? runQuery(query, options) : null;
+}
+
+function withTimeout<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
+  return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+}
+
+// Point d'entrée : ne lève jamais d'erreur et ne bloque jamais plus de 12 s
+// (l'analyse l'attend avant d'écrire le plan).
+export async function findLocalCompetitors(projectText: string, options: ScanOptions = {}): Promise<MarketScan | null> {
   try {
-    return await Promise.race([
-      scan(projectText),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000)),
-    ]);
+    return await withTimeout(scan(projectText, options), 12000);
   } catch (err) {
     console.error("[competitors] Recherche de concurrence impossible (non bloquant) :", err);
     return null;
   }
+}
+
+// Veille : relance la MÊME recherche que la précédente (sans repasser par
+// l'IA quand la requête est connue) et repère les entreprises apparues depuis.
+// Si la recherche précédente n'avait pas de requête enregistrée (projets plus
+// anciens), on la reconstruit à partir du texte du projet.
+export async function refreshMarket(
+  previous: MarketScan | null | undefined,
+  projectText: string,
+  options: ScanOptions = {}
+): Promise<MarketScan | null> {
+  try {
+    const next = await withTimeout(
+      previous?.query ? runQuery(previous.query, options) : scan(projectText, options),
+      15000
+    );
+    if (!next) return null;
+    if (previous && previous.groups.length > 0) {
+      const before = new Set(previous.groups.flatMap((g) => g.items.map((b) => b.siret)));
+      // Une entreprise n'est « nouvelle » que si elle a été créée après la
+      // recherche précédente : évite de signaler comme nouvelle une entreprise
+      // ancienne qui n'apparaissait simplement pas dans l'échantillon.
+      const since = previous.fetchedAt.slice(0, 10);
+      next.newSirets = Array.from(
+        new Set(
+          next.groups
+            .flatMap((g) => g.items)
+            .filter((b) => !before.has(b.siret) && !!b.created && b.created >= since)
+            .map((b) => b.siret)
+        )
+      );
+      next.previousFetchedAt = previous.fetchedAt;
+    }
+    return next;
+  } catch (err) {
+    console.error("[competitors] Actualisation impossible :", err);
+    return null;
+  }
+}
+
+// Pour l'IA personnelle (forfait VIP) : la liste détaillée, pour qu'elle
+// puisse parler des concurrents réels par leur nom quand on lui pose la
+// question. Uniquement ce que l'annuaire a renvoyé.
+export function marketDetailForChat(market: MarketScan | null | undefined): string {
+  if (!market || market.groups.length === 0) return "";
+  const date = new Date(market.fetchedAt).toLocaleDateString("fr-FR");
+  const blocks = market.groups.map((g) => {
+    const items = g.items
+      .slice(0, 15)
+      .map((b) => `  • ${b.name} — ${b.address}${b.created ? ` (ouvert en ${b.created.slice(0, 4)})` : ""}`)
+      .join("\n");
+    return `- ${g.label} : ${g.total} au total\n${items}`;
+  });
+  return `\n\nCONCURRENCE RÉELLE (annuaire officiel des entreprises, recherche du ${date}) :
+${blocks.join("\n")}
+Utilise ces données quand l'utilisateur parle de concurrence ou d'emplacement. Ce sont des entreprises enregistrées sous ce code d'activité : toutes ne sont pas des concurrents directs. Ne cite AUCUNE autre entreprise comme si elle existait, et n'invente aucun chiffre d'affaires, avis ou prix.`;
 }
 
 // Résumé des données RÉELLES à donner à l'IA AVANT qu'elle écrive le plan et

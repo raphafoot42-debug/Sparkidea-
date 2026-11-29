@@ -109,6 +109,7 @@ export const PLAN_CATALOG: Record<
     features: [
       `${MAX_IDEAS.STARTER} idée active`,
       "Schéma complet + carte mentale interactive",
+      "Espace Concurrence : les entreprises déjà installées autour de toi (annuaire officiel)",
       "Quêtes guidées chaque jour",
       `${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages avec ton IA personnelle par mois`,
     ],

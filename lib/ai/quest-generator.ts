@@ -348,7 +348,11 @@ export async function answerProjectChatMessage(
   // s'adresser à lui par son prénom plutôt que rester impersonnelle.
   // Optionnel : certains comptes n'en ont pas (inscription directe sans
   // passer par le générateur gratuit).
-  firstName?: string
+  firstName?: string,
+  // Contexte supplémentaire ajouté à la fin des consignes (ex. la liste
+  // détaillée des concurrents réels pour les abonnés VIP, voir
+  // marketDetailForChat dans lib/competitors.ts). Vide par défaut.
+  extraContext = ""
 ): Promise<{ reply: string }> {
   const questsText = activeQuests.length
     ? activeQuests.map((q) => `- [${q.track}] ${q.title}`).join("\n")
@@ -373,7 +377,7 @@ RÈGLES :
 - Recentre toujours ta réponse sur les objectifs concrets de CE projet, jamais un conseil générique qui irait pour n'importe quel projet.
 - Si l'utilisateur semble partir sur un sujet totalement différent (un autre projet, hors-sujet complet), signale-le-lui honnêtement avant de continuer.
 - Si l'utilisateur a joint une image, regarde-la et base ta réponse dessus.
-- Sois concret, à la deuxième personne ("tu"), 2-6 phrases sauf si une vraie liste d'étapes est nécessaire.`;
+- Sois concret, à la deuxième personne ("tu"), 2-6 phrases sauf si une vraie liste d'étapes est nécessaire.${extraContext}`;
 
   const content: Anthropic.MessageParam["content"] = image
     ? [

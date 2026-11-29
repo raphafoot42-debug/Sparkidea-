@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { label: "Quêtes", href: "/dashboard/quests" },
   { label: "IA", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
+  { label: "Concurrence", href: "/dashboard/concurrence" },
   { label: "Historique", href: "/dashboard/ideas" },
 ];
 

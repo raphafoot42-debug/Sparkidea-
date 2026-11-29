@@ -12,7 +12,16 @@ export type MarketBusiness = {
 export type MarketGroup = {
   label: string; // ex. « Commerce de détail d'articles de sport à Saint-Étienne »
   total: number; // nombre réel d'entreprises trouvées par l'annuaire
-  items: MarketBusiness[]; // échantillon (12 max), vide ou réduit en gratuit
+  items: MarketBusiness[]; // échantillon (25 max), vide ou réduit en gratuit
+  wide?: boolean; // groupe « zone élargie » (tout le département)
+};
+
+// Ce qu'on a cherché, gardé pour pouvoir relancer exactement la même
+// recherche plus tard (veille), sans redemander à l'IA.
+export type MarketQuery = {
+  activities: { naf: string; label: string }[];
+  keyword: string | null;
+  commune: { code: string; nom: string; codeDepartement: string };
 };
 
 export type MarketScan = {
@@ -22,6 +31,10 @@ export type MarketScan = {
   source: string;
   fetchedAt: string; // date ISO de la recherche
   locked?: boolean; // version gratuite : liste réduite, le reste est scellé
+  query?: MarketQuery;
+  // Veille : entreprises apparues depuis la recherche précédente.
+  newSirets?: string[];
+  previousFetchedAt?: string;
 };
 
 // Le schéma enregistré peut porter cette recherche en plus des fiches.

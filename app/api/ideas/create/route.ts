@@ -7,6 +7,7 @@ import { MAX_IDEAS, toPlanKey } from "@/lib/plan-limits";
 import { maxIdeasFor } from "@/lib/entitlements";
 import { hasDashboardAccess } from "@/lib/trial";
 import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
+import { marketRightsFor } from "@/lib/market-watch";
 
 // Contrairement à /api/generate (étape gratuite, anonyme, anti-abus par
 // device), cette route sert un utilisateur DÉJÀ connecté et payant qui veut 
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   // Même concurrence réelle que dans l'analyse gratuite, ici en entier (pas
   // de verrou : l'utilisateur a déjà un accès complet). Cherchée avant le
   // plan pour que l'IA s'appuie dessus ; null si rien, jamais d'erreur.
-  const market = await findLocalCompetitors(parsed.data.idea);
+  const market = await findLocalCompetitors(parsed.data.idea, { wideZone: marketRightsFor(user).wideZone });
 
   let schema;
   try {

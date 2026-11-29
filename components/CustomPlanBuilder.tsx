@@ -16,6 +16,7 @@ import {
   tierIndexFor,
 } from "@/lib/custom-plan";
 import { PLAN_CATALOG, formatEuro, type BillingInterval } from "@/lib/plan-limits";
+import { VIP_MIN_EUROS, WATCH_MONTHLY_MIN_EUROS } from "@/lib/market-watch";
 
 // Choix mémorisé pendant l'inscription (si la personne n'avait pas de compte),
 // pour la ramener ici avec son montant au lieu de tout recommencer.
@@ -121,6 +122,17 @@ export function CustomPlanBuilder() {
     { label: "Projets actifs", value: String(summary.maxIdeas), on: true },
     { label: "Export PDF du dossier", value: summary.pdfExport ? "Inclus" : "À partir de 49 €", on: summary.pdfExport },
     { label: "Suivi dans le temps + historique", value: summary.tracking ? "Inclus" : "À partir de 97 €", on: summary.tracking },
+    { label: "Espace Concurrence (annuaire officiel)", value: "Inclus", on: true },
+    {
+      label: "Veille de ta concurrence",
+      value: amount >= VIP_MIN_EUROS ? "Chaque semaine" : amount >= WATCH_MONTHLY_MIN_EUROS ? "Chaque mois" : `À partir de ${WATCH_MONTHLY_MIN_EUROS} €`,
+      on: amount >= WATCH_MONTHLY_MIN_EUROS,
+    },
+    {
+      label: "Zone élargie + IA qui connaît tes concurrents",
+      value: amount >= VIP_MIN_EUROS ? "Inclus" : `À partir de ${VIP_MIN_EUROS} €`,
+      on: amount >= VIP_MIN_EUROS,
+    },
   ];
 
   return (
