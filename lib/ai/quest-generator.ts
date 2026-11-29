@@ -352,7 +352,10 @@ export async function answerProjectChatMessage(
   // Contexte supplémentaire ajouté à la fin des consignes (ex. la liste
   // détaillée des concurrents réels pour les abonnés VIP, voir
   // marketDetailForChat dans lib/competitors.ts). Vide par défaut.
-  extraContext = ""
+  extraContext = "",
+  // Modèle et longueur de réponse selon le forfait (voir AI_RIGHTS dans
+  // lib/plan-rights.ts). Par défaut : le modèle standard, comme avant.
+  ai: { model: string; maxTokens: number } = { model: "claude-sonnet-4-6", maxTokens: 700 }
 ): Promise<{ reply: string }> {
   const questsText = activeQuests.length
     ? activeQuests.map((q) => `- [${q.track}] ${q.title}`).join("\n")
@@ -389,8 +392,8 @@ RÈGLES :
   const historyMessages: Anthropic.MessageParam[] = history.map((h) => ({ role: h.role, content: h.text }));
 
   const result = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 700,
+    model: ai.model,
+    max_tokens: ai.maxTokens,
     system,
     messages: [...historyMessages, { role: "user", content }],
   });

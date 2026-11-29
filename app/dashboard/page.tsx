@@ -21,6 +21,7 @@ import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { WithMarket } from "@/lib/market-types";
+import { ReadOnlyPlan } from "@/components/ReadOnlyPlan";
 
 export default async function DashboardPage({
   searchParams,
@@ -31,6 +32,35 @@ export default async function DashboardPage({
   if (!user) redirect("/login");
 
   if (!hasDashboardAccess(user)) {
+    // Ancien abonné (résilié) : il garde la lecture de son dernier plan, le
+    // reste est en pause (voir ReadOnlyPlan). Sinon (essai terminé sans
+    // abonnement), page des forfaits comme avant.
+    if (user.subscriptionStatus === "CANCELED") {
+      const last = await db.idea.findFirst({
+        where: { userId: user.id, ...(searchParams.idea ? { id: searchParams.idea } : {}) },
+        orderBy: { createdAt: "desc" },
+        select: { title: true, schemaData: true },
+      });
+      if (last) {
+        let readOnly: SchemaResult | null = null;
+        try {
+          readOnly = JSON.parse(last.schemaData) as SchemaResult;
+        } catch {
+          readOnly = null;
+        }
+        if (readOnly && Array.isArray(readOnly.nodes)) {
+          return (
+            <div style={{ position: "relative", minHeight: "100vh" }}>
+              <AnimatedGrid intensity="discrete" />
+              <DrawerNav />
+              <div style={{ position: "relative", zIndex: 2 }}>
+                <ReadOnlyPlan schema={readOnly} projectTitle={readOnly.projectTitle ?? last.title} />
+              </div>
+            </div>
+          );
+        }
+      }
+    }
     redirect("/dashboard/settings?blocked=1");
   }
 

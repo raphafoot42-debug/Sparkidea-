@@ -133,6 +133,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
         text: `Ton IA personnelle, qui connaît ton projet et répond à toute heure (au moins ${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages par mois)`,
       },
       { text: "Ton espace Concurrence : les entreprises déjà installées autour de toi, avec nom, adresse et année d'ouverture, tirées de l'annuaire officiel" },
+      { text: "Actus & règles : les nouvelles règles, aides et obligations officielles qui concernent ton entreprise, chaque mois" },
     ],
   },
   {
@@ -143,6 +144,8 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
       { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec ton IA par mois` },
+      { text: "Tes actus chaque semaine, avec ce que chaque nouvelle règle change concrètement pour ton projet" },
+      { text: "Une IA qui se souvient de plus de ta conversation" },
     ],
   },
   {
@@ -154,6 +157,8 @@ export const CUSTOM_TIERS: CustomTier[] = [
       {
         text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec ton IA par mois`,
       },
+      { text: "L'IA la plus puissante (Claude Opus) pour tes questions les plus complexes, avec une mémoire encore plus longue" },
+      { text: "Tes actus chaque jour : tu apprends les changements dès le lendemain" },
       { text: "Accès prioritaire aux nouvelles fonctionnalités" },
     ],
   },
@@ -176,6 +181,8 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Veille chaque semaine : tu sais très vite quand un concurrent s'installe près de chez toi" },
       { text: "Zone élargie : ta concurrence dans tout ton département, pas seulement dans ta ville" },
       { text: "Ton IA personnelle connaît chaque concurrent trouvé, par son nom et son adresse, et t'aide à te positionner face à eux" },
+      { text: "Les actus officielles en continu, dès leur publication : tu les as avant tout le monde" },
+      { text: "Ton IA connaît aussi ces actus et s'en sert pour répondre à tes questions, avec sa mémoire maximale" },
     ],
   },
 ];

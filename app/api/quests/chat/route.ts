@@ -11,6 +11,9 @@ import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from 
 import { marketRightsFor } from "@/lib/market-watch";
 import { marketDetailForChat } from "@/lib/competitors";
 import type { WithMarket } from "@/lib/market-types";
+import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
+import { newsBriefForChat } from "@/lib/news";
+import type { WithNews } from "@/lib/news-types";
 
 // ideaId remplace questId — décidé avec Raphaël : le chat n'est plus limité
 // à une quête sélectionnée, il connaît tout le projet et répond librement.
@@ -135,12 +138,16 @@ export async function POST(req: NextRequest) {
   // message actuel, pour ne pas se l'envoyer deux fois. Le contexte du
   // PROJET (schéma, quêtes), lui, reste toujours envoyé quelle que soit la
   // conversation — voir plus haut.
+  // Selon le forfait : modèle d'IA, longueur de réponse et mémoire de la
+  // conversation (lib/plan-rights.ts).
+  const aiRights = AI_RIGHTS[tierLevelFor(user)];
+
   const recentHistory = isNewConversation
     ? []
     : await db.chatMessage.findMany({
         where: { conversationId: conversation.id },
         orderBy: { createdAt: "desc" },
-        take: 10,
+        take: aiRights.historyMessages,
         select: { role: true, text: true },
       });
   const history = recentHistory.reverse().map((m) => ({ role: m.role as "user" | "assistant", text: m.text }));
@@ -185,9 +192,12 @@ export async function POST(req: NextRequest) {
       history,
       user.firstName ?? undefined,
       // VIP : l'IA connaît la liste détaillée des concurrents réels.
-      marketRightsFor(user).chatKnowsCompetitors
+      (marketRightsFor(user).chatKnowsCompetitors
         ? marketDetailForChat((schema as SchemaResult & WithMarket).market)
-        : ""
+        : "") +
+        // VIP : l'IA connaît aussi les dernières actus officielles du projet.
+        (tierLevelFor(user) >= 3 ? newsBriefForChat((schema as SchemaResult & WithNews).news) : ""),
+      { model: aiRights.model, maxTokens: aiRights.maxTokens }
     );
     await db.chatMessage.create({
       data: { conversationId: conversation.id, role: "assistant", text: result.reply },

@@ -110,6 +110,7 @@ export const PLAN_CATALOG: Record<
       `${MAX_IDEAS.STARTER} idée active`,
       "Schéma complet + carte mentale interactive",
       "Espace Concurrence : les entreprises déjà installées autour de toi (annuaire officiel)",
+      "Actus & règles officielles pour ton entreprise, chaque mois",
       "Quêtes guidées chaque jour",
       `${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages avec ton IA personnelle par mois`,
     ],
@@ -123,6 +124,7 @@ export const PLAN_CATALOG: Record<
       "Tout le forfait Starter",
       `${QUEST_CHAT_MESSAGE_LIMITS.PRO} messages avec ton IA personnelle par mois`,
       "Export PDF du dossier complet",
+      "Actus chaque semaine + ce que chaque règle change pour toi",
     ],
   },
   STUDIO: {
@@ -134,6 +136,7 @@ export const PLAN_CATALOG: Record<
       "Tout le forfait Pro",
       `${QUEST_CHAT_MESSAGE_LIMITS.STUDIO} messages avec ton IA personnelle par mois`,
       "Suivi dans le temps + historique des versions",
+      "Actus chaque jour + l'IA la plus puissante (Claude Opus)",
       "Accès prioritaire aux fonctionnalités",
     ],
   },

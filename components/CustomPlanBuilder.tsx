@@ -124,6 +124,16 @@ export function CustomPlanBuilder() {
     { label: "Suivi dans le temps + historique", value: summary.tracking ? "Inclus" : "À partir de 97 €", on: summary.tracking },
     { label: "Espace Concurrence (annuaire officiel)", value: "Inclus", on: true },
     {
+      label: "Actus & règles officielles",
+      value: amount >= 250 ? "En continu" : amount >= 97 ? "Chaque jour" : amount >= 49 ? "Chaque semaine" : "Chaque mois",
+      on: true,
+    },
+    {
+      label: "IA la plus puissante (Claude Opus)",
+      value: amount >= 97 ? "Incluse" : "À partir de 97 €",
+      on: amount >= 97,
+    },
+    {
       label: "Veille de ta concurrence",
       value: amount >= VIP_MIN_EUROS ? "Chaque semaine" : amount >= WATCH_MONTHLY_MIN_EUROS ? "Chaque mois" : `À partir de ${WATCH_MONTHLY_MIN_EUROS} €`,
       on: amount >= WATCH_MONTHLY_MIN_EUROS,

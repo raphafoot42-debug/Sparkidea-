@@ -19,7 +19,7 @@ export const settingsDict = {
       "Ta préférence est enregistrée. La traduction complète de l'interface dans les 3 autres langues n'est pas encore faite — pour l'instant seul le fond d'écran change immédiatement.",
     blockedTitle: "Accès bloqué",
     blockedCanceled:
-      "Ton abonnement a été résilié. Reprends un forfait pour retrouver ton dashboard, ton schéma et ton historique.",
+      "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver ton IA, tes quêtes, tes actus et la modification de ton plan.",
     blockedNoPlan: "Ton compte n'a pas encore de forfait actif. Choisis un forfait pour accéder à ton dashboard.",
     viewPlans: "Voir les forfaits →",
     account: "Compte",
@@ -36,9 +36,9 @@ export const settingsDict = {
     changePlan: "Changer d'abonnement",
     changePlanSub: "Passer à un autre forfait",
     cancelPlan: "Résilier l'abonnement",
-    cancelPlanSub: "Accès bloqué immédiatement jusqu'à nouveau paiement",
+    cancelPlanSub: "IA, quêtes et actus en pause jusqu'à nouveau paiement ; ton plan reste lisible",
     cancelConfirmText:
-      "Confirme la résiliation : tu perdras l'accès à l'IA, à ton schéma et à ton historique jusqu'à ce que tu repayes. Forfait annuel : tu es remboursé du temps non utilisé, moins un mois de forfait.",
+      "Confirme la résiliation. Forfait annuel : tu es remboursé du temps non utilisé, moins un mois de forfait.",
     cancel: "Annuler",
     confirm: "Confirmer",
     confirming: "...",
@@ -61,7 +61,7 @@ export const settingsDict = {
       "Your preference is saved. Full interface translation for the other 3 languages isn't done yet — for now only the background changes immediately.",
     blockedTitle: "Access blocked",
     blockedCanceled:
-      "Your subscription was canceled. Pick a plan again to get back your dashboard, your schema and your history.",
+      "Your subscription was canceled. Your plan stays readable in your dashboard; pick a plan again to get back your AI, your quests, your news and plan editing.",
     blockedNoPlan: "Your account doesn't have an active plan yet. Pick a plan to access your dashboard.",
     viewPlans: "View plans →",
     account: "Account",
@@ -78,9 +78,9 @@ export const settingsDict = {
     changePlan: "Change plan",
     changePlanSub: "Switch to a different plan",
     cancelPlan: "Cancel subscription",
-    cancelPlanSub: "Access blocked immediately until you pay again",
+    cancelPlanSub: "AI, quests and news paused until you pay again; your plan stays readable",
     cancelConfirmText:
-      "Confirm cancellation: you'll lose access to the AI, your schema and your history until you pay again. Annual plan: you're refunded for the unused time, minus one month of the plan.",
+      "Confirm cancellation. Annual plan: you're refunded for the unused time, minus one month of the plan.",
     cancel: "Cancel",
     confirm: "Confirm",
     confirming: "...",

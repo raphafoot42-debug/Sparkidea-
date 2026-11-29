@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getSettingsDict } from "@/lib/i18n";
+import { PAUSED_FEATURES } from "@/components/ReadOnlyPlan";
 
 type Props = {
   blocked: boolean;
@@ -251,8 +252,21 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
             />
           ) : (
             <div style={{ padding: "15px 18px" }}>
-              <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
+              <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>
                 {t.cancelConfirmText}
+              </p>
+              {/* Ce que la résiliation met en pause (le plan reste lisible). Une
+                  simple information : la résiliation reste à un clic. */}
+              <div style={{ fontSize: 12.5, color: "#cbd5e1", marginBottom: 6 }}>Ce qui sera mis en pause :</div>
+              <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 3, marginBottom: 8 }}>
+                {PAUSED_FEATURES.map((f) => (
+                  <li key={f} style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
+                    ⏸ {f}
+                  </li>
+                ))}
+              </ul>
+              <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>
+                Ton plan, lui, reste consultable en lecture seule, et tout reprend si tu reviens.
               </p>
               <div style={{ display: "flex", gap: 10 }}>
                 <button className="btn-secondary" onClick={() => setConfirmCancel(false)} style={{ flex: 1 }}>

@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { label: "IA", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
+  { label: "Actus & règles", href: "/dashboard/actus" },
   { label: "Historique", href: "/dashboard/ideas" },
 ];
 
