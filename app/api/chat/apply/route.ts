@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { hasDashboardAccess } from "@/lib/trial";
+import { schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 import { db } from "@/lib/db";
 import { NodeSchema, type SchemaResult } from "@/lib/ai/schema-generator";
 
@@ -15,6 +17,11 @@ export async function POST(req: NextRequest) {
     user = await requireUser();
   } catch {
     return NextResponse.json({ error: "Non connecté." }, { status: 401 });
+  }
+  // Abonnement terminé (ou essai expiré) : ces fonctions sont en pause, même
+  // appelées directement sans passer par le site.
+  if (!hasDashboardAccess(user)) {
+    return NextResponse.json({ error: "Ton abonnement est terminé : cette fonction est en pause." }, { status: 403 });
   }
 
   const json = await req.json().catch(() => null);
@@ -50,5 +57,5 @@ export async function POST(req: NextRequest) {
   // d'échec IA).
   await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
 
-  return NextResponse.json({ schema: updatedSchema });
+  return NextResponse.json({ schema: schemaForClient(updatedSchema, tierLevelFor(user)) });
 }

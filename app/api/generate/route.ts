@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
 import { z } from "zod";
 import {
   askClarifyingQuestion,
@@ -38,6 +39,13 @@ const BodySchema = z.object({
 // a assez d'infos. Le résultat final repart au client, qui le garde en
 // mémoire jusqu'à l'inscription (voir /api/ideas/start-trial).
 export async function POST(req: NextRequest) {
+  // Anti-abus côté SERVEUR, par connexion internet : le blocage par appareil
+  // ci-dessous ne suffit pas (il saute si on efface ses cookies). Une analyse
+  // complète fait environ 6 à 10 appels ; 60 par heure laisse de la marge.
+  const ip = clientIp(req);
+  const callLimit = await rateLimit(`generate:${ip}`, 60, 3600);
+  if (!callLimit.ok) return tooMany("Trop de demandes depuis ta connexion. Réessaie dans un moment.", callLimit.retryAfterSeconds);
+
   const json = await req.json().catch(() => null);
   const parsed = BodySchema.safeParse(json);
   if (!parsed.success) {
@@ -135,6 +143,15 @@ export async function POST(req: NextRequest) {
     // lib/competitors.ts) cherchée AVANT d'écrire le plan, pour que l'IA
     // s'appuie sur les vrais chiffres au lieu de deviner. Quelques secondes,
     // 12 s au maximum ; ne lève jamais d'erreur (null si rien).
+    // Plan complet (l'étape la plus coûteuse) : 3 par jour et par connexion.
+    const planLimit = await rateLimit(`generate-plan:${ip}`, 3, 24 * 3600);
+    if (!planLimit.ok) {
+      return tooMany(
+        "Tu as atteint la limite d'analyses gratuites pour aujourd'hui. Crée un compte pour continuer avec ton projet.",
+        planLimit.retryAfterSeconds
+      );
+    }
+
     const market = await findLocalCompetitors(enrichedInput);
 
     const schema = await generateSchema(enrichedInput + marketBriefForAI(market));

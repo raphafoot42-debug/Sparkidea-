@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
@@ -22,6 +23,10 @@ const BodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // Limite côté serveur, par connexion internet (lib/rate-limit.ts).
+  const limit = await rateLimit(`signup:${clientIp(req)}`, 5, 3600);
+  if (!limit.ok) return tooMany("Trop d'inscriptions depuis cette connexion. Réessaie plus tard.", limit.retryAfterSeconds);
+
   const json = await req.json().catch(() => null);
   const parsed = BodySchema.safeParse(json);
   if (!parsed.success) {

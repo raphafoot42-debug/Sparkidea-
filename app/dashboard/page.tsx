@@ -22,6 +22,7 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { WithMarket } from "@/lib/market-types";
 import { ReadOnlyPlan } from "@/components/ReadOnlyPlan";
+import { schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 
 export default async function DashboardPage({
   searchParams,
@@ -115,7 +116,9 @@ export default async function DashboardPage({
     include: { goals: { orderBy: { createdAt: "asc" } } },
   }))!;
 
-  const schema = JSON.parse(activeIdea.schemaData) as SchemaResult;
+  // Plan approfondi chiffré retiré si le forfait n'y donne pas droit : ce plan
+  // part dans le navigateur (carte, PDF).
+  const schema = schemaForClient(JSON.parse(activeIdea.schemaData) as SchemaResult, tierLevelFor(user));
 
   // Sert à faire évoluer la question posée dans le panneau du haut à
   // droite (voir MindMap.tsx) une fois qu'un vrai revenu est déclaré —

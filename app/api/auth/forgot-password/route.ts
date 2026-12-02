@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createPasswordResetToken } from "@/lib/auth";
@@ -7,6 +8,10 @@ import { sendEmail } from "@/lib/email/send";
 const BodySchema = z.object({ email: z.string().email("Email invalide.") });
 
 export async function POST(req: NextRequest) {
+  // Limite côté serveur, par connexion internet (lib/rate-limit.ts).
+  const limit = await rateLimit(`forgot:${clientIp(req)}`, 5, 3600);
+  if (!limit.ok) return tooMany("Trop de demandes. Réessaie plus tard.", limit.retryAfterSeconds);
+
   const json = await req.json().catch(() => null);
   const parsed = BodySchema.safeParse(json);
   if (!parsed.success) {

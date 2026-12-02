@@ -16,7 +16,16 @@ export default async function SharePage({ params }: { params: { token: string } 
   // d'analytics précis (un même visiteur qui recharge compte plusieurs fois).
   await db.idea.update({ where: { id: idea.id }, data: { shareViews: { increment: 1 } } });
 
-  const schema = JSON.parse(idea.schemaData) as SchemaResult;
+  const full = JSON.parse(idea.schemaData) as SchemaResult;
+  // Page publique : seulement ce qui s'affiche (titre, note, critères, fiches
+  // en résumé). Jamais le détail des fiches, la concurrence, les actus ni le
+  // plan approfondi, qui partiraient sinon dans le code de la page.
+  const schema: SchemaResult = {
+    projectTitle: full.projectTitle,
+    overallScore: full.overallScore,
+    criteria: full.criteria,
+    nodes: full.nodes.map((n) => ({ id: n.id, type: n.type, label: n.label, comment: n.comment, detail: "" })),
+  };
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "50px 20px" }}>

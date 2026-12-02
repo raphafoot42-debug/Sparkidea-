@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { requireUser, hashPassword, verifyPassword, createSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 // On exige TOUJOURS le mot de passe actuel pour changer l'email ou le mot de
@@ -57,6 +57,9 @@ export async function POST(req: NextRequest) {
   }
 
   await db.user.update({ where: { id: user.id }, data });
+  // Nouveau mot de passe : les autres appareils sont déconnectés (voir
+  // lib/auth.ts), celui-ci reste connecté avec un jeton à jour.
+  if (data.passwordHash) await createSession(user.id);
 
   return NextResponse.json({ ok: true, email: data.email ?? user.email });
 }

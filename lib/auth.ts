@@ -52,8 +52,19 @@ function unsign(signed: string): string | null {
   return value;
 }
 
+// Jeton de session : identifiant + date de création + empreinte du mot de
+// passe, le tout signé. Le serveur refuse un jeton de plus de 30 jours, et
+// changer de mot de passe déconnecte tous les autres appareils (l'empreinte
+// ne correspond plus). Les anciens jetons (identifiant seul) sont refusés :
+// les utilisateurs se reconnectent une fois.
+function passwordFingerprint(passwordHash: string): string {
+  return crypto.createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
+}
+
 export async function createSession(userId: string) {
-  const token = sign(userId);
+  const user = await db.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+  if (!user) throw new Error("UNAUTHORIZED");
+  const token = sign(`${userId}|${Date.now()}|${passwordFingerprint(user.passwordHash)}`);
   cookies().set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -71,10 +82,15 @@ export async function getCurrentUser() {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const userId = unsign(token);
-  if (!userId) return null;
+  const payload = unsign(token);
+  if (!payload) return null;
+  const [userId, issuedAt, fingerprint] = payload.split("|");
+  const issued = Number(issuedAt);
+  if (!userId || !fingerprint || !Number.isFinite(issued)) return null;
+  if (Date.now() - issued > SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000) return null;
 
   const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user || passwordFingerprint(user.passwordHash) !== fingerprint) return null;
   return user;
 }
 
@@ -160,8 +176,12 @@ export async function clearPasswordResetToken(userId: string) {
 // -----------------------------------------------------------------------
 const ADMIN_COOKIE = "spark_admin_session";
 
+// Session admin : jeton daté, refusé par le serveur après 8 h (avant, le même
+// jeton restait valable indéfiniment).
+const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
+
 export async function createAdminSession() {
-  const token = sign("admin");
+  const token = sign(`admin|${Date.now()}`);
   cookies().set(ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -174,7 +194,11 @@ export async function createAdminSession() {
 export function verifyAdminSession(): boolean {
   const token = cookies().get(ADMIN_COOKIE)?.value;
   if (!token) return false;
-  return unsign(token) === "admin";
+  const payload = unsign(token);
+  if (!payload) return false;
+  const [role, issuedAt] = payload.split("|");
+  const issued = Number(issuedAt);
+  return role === "admin" && Number.isFinite(issued) && Date.now() - issued < ADMIN_SESSION_MS;
 }
 
 export async function destroyAdminSession() {

@@ -93,3 +93,13 @@ export function nextDeepPlanAt(
   const next = new Date(new Date(existing.generatedAt).getTime() + DEEP_RIGHTS[level].regenerateEveryDays * 86400000);
   return next.getTime() > Date.now() ? next : null;
 }
+
+// Avant d'envoyer un plan au NAVIGATEUR : on retire le plan approfondi chiffré
+// si le forfait n'y donne pas droit (Starter, essai). Sinon il partirait dans
+// le code de la page, lisible par quelqu'un qui sait regarder la source.
+export function schemaForClient<T extends object>(schema: T, level: TierLevel): T {
+  if (DEEP_RIGHTS[level].available) return schema;
+  const copy = { ...schema } as T & { deep?: unknown };
+  delete copy.deep;
+  return copy;
+}
