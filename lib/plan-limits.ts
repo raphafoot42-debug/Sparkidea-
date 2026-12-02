@@ -44,11 +44,11 @@ export function startOfCurrentMonth(): Date {
   return d;
 }
 
-// Export PDF effectif pour un utilisateur : pendant l'essai gratuit, toutes
-// les fonctionnalités "pro" sont débloquées (seule l'IA est plafonnée, voir
-// lib/trial.ts) ; sinon, selon le forfait payé.
+// Export PDF effectif pour un utilisateur, selon le forfait payé.
 export function canExportPdf(user: { plan: string | null | undefined; subscriptionStatus: string }): boolean {
-  if (user.subscriptionStatus === "TRIAL") return true;
+  // Essai gratuit : pas de PDF (réservé aux abonnés Pro et plus, décidé le
+  // 02/12 avec Raphaël) — le dossier pour la banque est une raison de payer.
+  if (user.subscriptionStatus === "TRIAL") return false;
   return HAS_PDF_EXPORT[toPlanKey(user.plan)];
 }
 

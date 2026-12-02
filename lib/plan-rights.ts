@@ -4,7 +4,7 @@
 //
 // Décidé le 29/11 avec Raphaël : le 19 € reste basique, plus le forfait monte
 // plus c'est détaillé, plus l'information arrive vite et plus l'IA est forte.
-//   0 = Starter (19 €)  ·  1 = Pro (49 €) et l'essai gratuit
+//   0 = Starter (19 €) et l'essai gratuit  ·  1 = Pro (49 €)
 //   2 = Élite (97 € et plus)  ·  3 = VIP (sur mesure à partir de 250 €)
 
 export type TierLevel = 0 | 1 | 2 | 3;
@@ -20,7 +20,10 @@ type RightsUser = {
 
 export function tierLevelFor(user: RightsUser): TierLevel {
   if (user.isAdmin) return 3;
-  if (user.subscriptionStatus === "TRIAL") return 1;
+  // Essai gratuit : niveau Starter (décidé le 02/12 avec Raphaël). Il voit
+  // toute la valeur du site, mais le PDF et le plan approfondi chiffré restent
+  // réservés aux abonnés : il en voit seulement un aperçu verrouillé.
+  if (user.subscriptionStatus === "TRIAL") return 0;
   const cents = typeof user.customMonthlyAmount === "number" ? user.customMonthlyAmount : 0;
   if (cents > 0) {
     const euros = Math.floor(cents / 100);
@@ -69,13 +72,15 @@ export const AI_RIGHTS: Record<TierLevel, AiRights> = {
 // --- Plan approfondi (lib/ai/deep-plan.ts) ---
 // Starter : le plan de base, complet, suffit pour se lancer ; le plan
 // approfondi s'y ajoute à partir de Pro, plus complet et plus puissant ensuite.
-export type DeepRights = { available: boolean; advanced: boolean; model: string; regenerateEveryDays: number };
+// preview : Starter et essai voient la LISTE des postes de leur budget, montants
+// verrouillés (préparée une fois, débloquée tout de suite s'ils passent à Pro).
+export type DeepRights = { available: boolean; preview: boolean; advanced: boolean; model: string; regenerateEveryDays: number };
 
 export const DEEP_RIGHTS: Record<TierLevel, DeepRights> = {
-  0: { available: false, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 0 },
-  1: { available: true, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 30 },
-  2: { available: true, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 7 },
-  3: { available: true, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 1 },
+  0: { available: false, preview: true, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 0 },
+  1: { available: true, preview: false, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 30 },
+  2: { available: true, preview: false, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 7 },
+  3: { available: true, preview: false, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 1 },
 };
 
 // Une nouvelle version est permise si aucune n'existe, si le forfait a monté

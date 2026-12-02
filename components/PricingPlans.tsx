@@ -72,8 +72,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
       </div>
 
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 30, textAlign: "center", maxWidth: 520, lineHeight: 1.6 }}>
-        {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : toutes les fonctionnalités sont
-        débloquées (1 projet, {TRIAL_MESSAGE_LIMIT} messages IA pendant l&apos;essai).
+        {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes quêtes, ta concurrence
+        réelle et ton IA personnelle (1 projet, {TRIAL_MESSAGE_LIMIT} messages IA). Le PDF pour la banque et le plan approfondi
+        chiffré sont réservés aux abonnés.
       </div>
 
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", width: "100%" }}>

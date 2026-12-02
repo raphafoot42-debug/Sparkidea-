@@ -952,7 +952,7 @@ export default function HomePage() {
           {[
             {
               q: "Est-ce vraiment gratuit pour commencer ?",
-              a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${TRIAL_DURATION_DAYS} jours d'essai gratuit avec toutes les fonctionnalités débloquées, limités à 1 projet et ${TRIAL_MESSAGE_LIMIT} messages IA.`,
+              a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${TRIAL_DURATION_DAYS} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et ton IA personnelle (1 projet, ${TRIAL_MESSAGE_LIMIT} messages IA). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
             },
             {
               q: "Que se passe-t-il à la fin de l'essai ?",

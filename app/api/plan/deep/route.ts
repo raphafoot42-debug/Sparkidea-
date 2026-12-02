@@ -6,7 +6,7 @@ import { hasDashboardAccess } from "@/lib/trial";
 import { generateDeepPlan } from "@/lib/ai/deep-plan";
 import { DEEP_RIGHTS, nextDeepPlanAt, tierLevelFor } from "@/lib/plan-rights";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
-import type { DeepPlan } from "@/lib/deep-plan-types";
+import { previewOfDeepPlan, type DeepPlan } from "@/lib/deep-plan-types";
 import type { MarketScan } from "@/lib/market-types";
 
 // Génère le « Plan approfondi » d'un projet selon le forfait (voir
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
   const level = tierLevelFor(user);
   const rights = DEEP_RIGHTS[level];
-  if (!rights.available) {
+  if (!rights.available && !rights.preview) {
     return NextResponse.json({ error: "Le plan approfondi est inclus à partir du forfait Pro.", upgrade: true }, { status: 403 });
   }
 
@@ -44,6 +44,22 @@ export async function POST(req: NextRequest) {
     schema = JSON.parse(idea.schemaData);
   } catch {
     return NextResponse.json({ error: "Projet illisible." }, { status: 500 });
+  }
+
+  // Starter et essai : aperçu verrouillé. Le chiffrage est préparé UNE fois
+  // (niveau Pro), rangé en entier pour être débloqué tout de suite s'il passe
+  // à Pro, mais seule la liste des postes part au navigateur.
+  if (!rights.available) {
+    if (schema.deep) return NextResponse.json({ preview: previewOfDeepPlan(schema.deep) });
+    let prepared: DeepPlan;
+    try {
+      prepared = await generateDeepPlan({ schema, rawInput: idea.rawInput, market: schema.market, level: 1, model: DEEP_RIGHTS[1].model });
+    } catch (err) {
+      console.error("[api/plan/deep] Échec de l'aperçu :", err);
+      return NextResponse.json({ error: "La préparation a échoué, réessaie dans un instant." }, { status: 500 });
+    }
+    await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify({ ...schema, deep: prepared }) } });
+    return NextResponse.json({ preview: previewOfDeepPlan(prepared) });
   }
 
   const next = nextDeepPlanAt(schema.deep, level);

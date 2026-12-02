@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import type { DeepPlan, MoneyLine } from "@/lib/deep-plan-types";
+import type { DeepPlan, DeepPlanPreview, MoneyLine } from "@/lib/deep-plan-types";
 import type { DeepRights, TierLevel } from "@/lib/plan-rights";
 
 // Onglet « Plan approfondi » : la partie opérationnelle du projet, qui monte
@@ -36,6 +36,74 @@ function Locked({ title, text, from }: { title: string; text: string; from: stri
   );
 }
 
+// Starter et essai : on prépare le chiffrage pour de vrai, mais on ne montre
+// que la LISTE des postes, montants verrouillés — le client voit que le
+// travail est fait pour son projet, sans obtenir les chiffres gratuitement.
+function PreviewPanel({
+  preview,
+  loading,
+  message,
+  onPrepare,
+}: {
+  preview: DeepPlanPreview | null;
+  loading: boolean;
+  message: string | null;
+  onPrepare: () => void;
+}) {
+  if (!preview) {
+    return (
+      <section className="panel" style={{ padding: "18px 20px", marginBottom: 12 }}>
+        <h2 style={sectionTitle}>Ton chiffrage, préparé pour ton projet</h2>
+        <p style={{ ...muted, marginBottom: 12 }}>
+          Budget de départ poste par poste, charges mensuelles, seuil de rentabilité : regarde ce que contient le
+          chiffrage de TON projet. Les montants se débloquent avec le forfait Pro.
+        </p>
+        <button type="button" className="btn-primary" onClick={onPrepare} disabled={loading} style={{ fontSize: 13 }}>
+          {loading ? "Préparation en cours (environ 1 min)…" : "Voir ce que contient mon chiffrage"}
+        </button>
+        {message && <div style={{ fontSize: 13, color: "#cbd5e1", marginTop: 10 }}>{message}</div>}
+      </section>
+    );
+  }
+
+  const lockedRow = (label: string) => (
+    <li
+      key={label}
+      style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 10px", borderRadius: 8, background: "rgba(255,255,255,0.04)", fontSize: 13.5 }}
+    >
+      <span>{label}</span>
+      <span style={{ color: "var(--muted)", whiteSpace: "nowrap", filter: "blur(0.5px)" }}>🔒 ••• €</span>
+    </li>
+  );
+
+  return (
+    <section className="panel" style={{ padding: "18px 20px", marginBottom: 12, border: "1px solid rgba(34,211,238,0.4)" }}>
+      <h2 style={sectionTitle}>🔒 Ton chiffrage est prêt</h2>
+      <p style={{ ...muted, marginBottom: 12 }}>
+        On a déjà calculé le budget de ton projet. Voici ce qu&apos;il contient : les montants, les charges, ton seuil de
+        rentabilité et les hypothèses se débloquent avec le forfait Pro.
+      </p>
+      <div style={{ fontSize: 13, color: "var(--line)", marginBottom: 6 }}>
+        Budget de départ : {preview.budgetPostes.length} postes
+      </div>
+      <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+        {preview.budgetPostes.map(lockedRow)}
+      </ul>
+      <div style={{ fontSize: 13, color: "var(--line)", marginBottom: 6 }}>
+        Charges mensuelles : {preview.chargesPostes.length} postes
+      </div>
+      <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+        {preview.chargesPostes.map(lockedRow)}
+      </ul>
+      <div style={{ ...muted, marginBottom: 14 }}>🔒 Ton seuil de rentabilité : combien vendre chaque mois pour te verser un salaire.</div>
+      <Link href="/pricing" className="btn-primary" style={{ display: "inline-block" }}>
+        Débloquer mon chiffrage avec Pro →
+      </Link>
+      <div style={{ ...muted, marginTop: 8 }}>Tout est déjà prêt : en passant à Pro, tu le vois tout de suite, et il rejoint ton PDF pour la banque.</div>
+    </section>
+  );
+}
+
 function MoneyTable({ lines, title, totalLabel }: { lines: MoneyLine[]; title: string; totalLabel: string }) {
   const total = sum(lines);
   return (
@@ -64,6 +132,7 @@ export function DeepPlanSpace({
   ideaId,
   projectTitle,
   initialDeep,
+  initialPreview,
   level,
   tierName,
   rights,
@@ -72,12 +141,14 @@ export function DeepPlanSpace({
   ideaId: string;
   projectTitle: string;
   initialDeep: DeepPlan | null;
+  initialPreview: DeepPlanPreview | null;
   level: TierLevel;
   tierName: string;
   rights: DeepRights;
   initialNextAt: string | null;
 }) {
   const [deep, setDeep] = useState<DeepPlan | null>(initialDeep);
+  const [preview, setPreview] = useState<DeepPlanPreview | null>(initialPreview);
   const [nextAt, setNextAt] = useState<string | null>(initialNextAt);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -95,6 +166,10 @@ export function DeepPlanSpace({
       if (!res.ok) {
         setMessage(data.error ?? "La préparation a échoué, réessaie dans un instant.");
         if (data.nextAt) setNextAt(data.nextAt);
+        return;
+      }
+      if (data.preview) {
+        setPreview(data.preview);
         return;
       }
       setDeep(data.deep);
@@ -162,10 +237,7 @@ export function DeepPlanSpace({
         </>
       ) : (
         !rights.available && (
-          <>
-            <Locked title="Budget de départ, poste par poste" text="Ce qu'il te faut pour démarrer, en fourchettes : matériel, local, stock, frais de création…" from="Pro (49 €)" />
-            <Locked title="Charges mensuelles et seuil de rentabilité" text="Ce que ton activité coûte chaque mois, et combien tu dois vendre pour être rentable." from="Pro (49 €)" />
-          </>
+          <PreviewPanel preview={preview} loading={loading} message={message} onPrepare={generate} />
         )
       )}
 

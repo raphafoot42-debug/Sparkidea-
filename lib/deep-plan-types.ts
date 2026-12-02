@@ -33,3 +33,23 @@ export type DeepPlan = {
 };
 
 export type WithDeepPlan = { deep?: DeepPlan };
+
+// Aperçu verrouillé (Starter et essai gratuit) : on montre QUE le travail est
+// prêt — la liste des postes du budget et des charges — sans aucun montant,
+// note, hypothèse ni partie avancée. Le serveur fait ce tri : les montants ne
+// sont jamais envoyés au navigateur d'un client qui n'y a pas droit.
+export type DeepPlanPreview = {
+  locked: true;
+  generatedAt: string;
+  budgetPostes: string[];
+  chargesPostes: string[];
+};
+
+export function previewOfDeepPlan(deep: DeepPlan): DeepPlanPreview {
+  return {
+    locked: true,
+    generatedAt: deep.generatedAt,
+    budgetPostes: deep.costing.budgetDepart.map((l) => l.poste),
+    chargesPostes: deep.costing.chargesMensuelles.map((l) => l.poste),
+  };
+}

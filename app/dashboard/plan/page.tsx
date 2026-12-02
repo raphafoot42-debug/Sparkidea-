@@ -7,7 +7,7 @@ import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { DeepPlanSpace } from "@/components/DeepPlanSpace";
 import { DEEP_RIGHTS, TIER_NAMES, nextDeepPlanAt, tierLevelFor } from "@/lib/plan-rights";
-import type { DeepPlan } from "@/lib/deep-plan-types";
+import { previewOfDeepPlan, type DeepPlan } from "@/lib/deep-plan-types";
 
 // « Plan approfondi » : un onglet du tableau de bord, par projet.
 export default async function DeepPlanPage({ searchParams }: { searchParams: { idea?: string } }) {
@@ -34,7 +34,11 @@ export default async function DeepPlanPage({ searchParams }: { searchParams: { i
   }
 
   const level = tierLevelFor(user);
-  const next = nextDeepPlanAt(deep, level);
+  const rights = DEEP_RIGHTS[level];
+  // Starter et essai : seulement l'aperçu verrouillé (aucun montant envoyé).
+  const visibleDeep = rights.available ? deep : null;
+  const preview = !rights.available && deep ? previewOfDeepPlan(deep) : null;
+  const next = rights.available ? nextDeepPlanAt(deep, level) : null;
 
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
@@ -59,10 +63,11 @@ export default async function DeepPlanPage({ searchParams }: { searchParams: { i
           key={idea.id}
           ideaId={idea.id}
           projectTitle={projectTitle}
-          initialDeep={deep}
+          initialDeep={visibleDeep}
+          initialPreview={preview}
           level={level}
           tierName={TIER_NAMES[level]}
-          rights={DEEP_RIGHTS[level]}
+          rights={rights}
           initialNextAt={next ? next.toISOString() : null}
         />
       </div>
