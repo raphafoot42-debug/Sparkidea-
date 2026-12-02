@@ -141,6 +141,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "Pro",
     tagline: "Monter un dossier sérieux",
     perks: [
+      { text: "Plan approfondi : le chiffrage de ton projet, budget de départ poste par poste, charges mensuelles et seuil de rentabilité" },
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
       { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec ton IA par mois` },
@@ -157,6 +158,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       {
         text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec ton IA par mois`,
       },
+      { text: "Plan approfondi complet : prévisionnel sur 12 mois, statut juridique conseillé comparé aux autres, démarches dans l'ordre avec délais et coûts" },
       { text: "L'IA la plus puissante (Claude Opus) pour tes questions les plus complexes, avec une mémoire encore plus longue" },
       { text: "Tes actus chaque jour : tu apprends les changements dès le lendemain" },
       { text: "Accès prioritaire aux nouvelles fonctionnalités" },

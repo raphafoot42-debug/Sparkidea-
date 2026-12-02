@@ -65,3 +65,26 @@ export const AI_RIGHTS: Record<TierLevel, AiRights> = {
   2: { model: "claude-opus-5-5", maxTokens: 4000, historyMessages: 20, label: "IA la plus puissante (Claude Opus)" },
   3: { model: "claude-opus-5-5", maxTokens: 4000, historyMessages: 30, label: "IA la plus puissante, mémoire maximale" },
 };
+
+// --- Plan approfondi (lib/ai/deep-plan.ts) ---
+// Starter : le plan de base, complet, suffit pour se lancer ; le plan
+// approfondi s'y ajoute à partir de Pro, plus complet et plus puissant ensuite.
+export type DeepRights = { available: boolean; advanced: boolean; model: string; regenerateEveryDays: number };
+
+export const DEEP_RIGHTS: Record<TierLevel, DeepRights> = {
+  0: { available: false, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 0 },
+  1: { available: true, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 30 },
+  2: { available: true, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 7 },
+  3: { available: true, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 1 },
+};
+
+// Une nouvelle version est permise si aucune n'existe, si le forfait a monté
+// depuis (le client débloque plus), ou une fois le délai passé.
+export function nextDeepPlanAt(
+  existing: { level: number; generatedAt: string } | null | undefined,
+  level: TierLevel
+): Date | null {
+  if (!existing || existing.level < level) return null;
+  const next = new Date(new Date(existing.generatedAt).getTime() + DEEP_RIGHTS[level].regenerateEveryDays * 86400000);
+  return next.getTime() > Date.now() ? next : null;
+}

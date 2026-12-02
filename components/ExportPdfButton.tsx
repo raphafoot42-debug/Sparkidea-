@@ -3,6 +3,7 @@
 import { jsPDF } from "jspdf";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import type { WithMarket } from "@/lib/market-types";
+import type { MoneyLine, WithDeepPlan } from "@/lib/deep-plan-types";
 
 // Export PDF réel (texte sélectionnable, plusieurs pages si besoin) — pas
 // une image comme ExportPngButton.tsx. Réservé aux forfaits Pro/Élite (voir
@@ -115,6 +116,58 @@ export function ExportPdfButton({ schema }: { schema: SchemaResult }) {
         writeParagraph(n.detail, 10, [90, 90, 90], 13.5);
       }
       y += 10;
+    }
+
+    // Plan approfondi (forfaits Pro et plus), s'il a été préparé
+    const deep = (schema as SchemaResult & WithDeepPlan).deep;
+    if (deep) {
+      const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
+      const range = (a: number, b: number) => (a === b ? eur(a) : `${eur(a)} à ${eur(b)}`);
+      const writeLines = (title: string, lines: MoneyLine[], totalLabel: string) => {
+        doc.setFont("helvetica", "bold");
+        writeParagraph(title, 11.5, [30, 30, 30], 16);
+        doc.setFont("helvetica", "normal");
+        for (const l of lines) writeParagraph(`• ${l.poste} : ${range(l.min, l.max)}${l.note ? ` — ${l.note}` : ""}`, 9.5, [80, 80, 80], 13);
+        const t = lines.reduce((acc, l) => ({ min: acc.min + l.min, max: acc.max + l.max }), { min: 0, max: 0 });
+        doc.setFont("helvetica", "bold");
+        writeParagraph(`${totalLabel} : ${range(t.min, t.max)}`, 10.5, [8, 145, 178], 15);
+        y += 6;
+      };
+      sectionTitle("CHIFFRAGE (ESTIMATIONS)");
+      writeLines("Budget de départ", deep.costing.budgetDepart, "Total estimé pour démarrer");
+      writeLines("Charges mensuelles", deep.costing.chargesMensuelles, "Total estimé par mois");
+      doc.setFont("helvetica", "bold");
+      writeParagraph("Seuil de rentabilité", 11.5, [30, 30, 30], 16);
+      doc.setFont("helvetica", "normal");
+      writeParagraph(deep.costing.seuilRentabilite, 10, [80, 80, 80], 13.5);
+      writeParagraph(`Hypothèses : ${deep.costing.hypotheses.join(" ; ")}`, 9, [120, 120, 120], 12.5);
+
+      const adv = deep.advanced;
+      if (adv) {
+        sectionTitle("PRÉVISIONNEL SUR 12 MOIS (ESTIMATIONS)");
+        doc.setFont("helvetica", "normal");
+        const start = (adv.apport ?? 0) - deep.costing.budgetDepart.reduce((s, l) => s + (l.min + l.max) / 2, 0);
+        let cash = start;
+        if (adv.apport !== null) writeParagraph(`Apport personnel : ${eur(adv.apport)}`, 10, [80, 80, 80], 14);
+        for (const m of adv.previsionnel) {
+          cash += m.ca - m.charges;
+          writeParagraph(`Mois ${m.mois} : chiffre d'affaires ${eur(m.ca)} · charges ${eur(m.charges)} · trésorerie ${eur(cash)}`, 9.5, [80, 80, 80], 13);
+        }
+        writeParagraph(`Hypothèses : ${adv.hypothesesPrevisionnel.join(" ; ")}`, 9, [120, 120, 120], 12.5);
+
+        sectionTitle(`STATUT JURIDIQUE CONSEILLÉ : ${adv.statut.conseille.toUpperCase()}`);
+        doc.setFont("helvetica", "normal");
+        writeParagraph(adv.statut.pourquoi, 10, [80, 80, 80], 13.5);
+        for (const s of adv.statut.comparaison) {
+          writeParagraph(`• ${s.statut} — pour : ${s.pour} Contre : ${s.contre}`, 9.5, [90, 90, 90], 13);
+        }
+
+        sectionTitle("DÉMARCHES, DANS L'ORDRE");
+        doc.setFont("helvetica", "normal");
+        adv.demarches.forEach((d, i) => {
+          writeParagraph(`${i + 1}. ${d.etape} — délai : ${d.delai} · coût : ${d.cout} · où : ${d.ou}`, 9.5, [80, 80, 80], 13);
+        });
+      }
     }
 
     // Concurrence réelle (annuaire officiel), si le projet en a une
