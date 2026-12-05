@@ -6,7 +6,6 @@ import Link from "next/link";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
-import { MAX_CLARIFYING_QUESTIONS } from "@/lib/qa-constants";
 import { PricingPlans } from "@/components/PricingPlans";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 
@@ -145,6 +144,10 @@ export default function HomePage() {
         schema: data.schema as SchemaResult,
         rawInput: idea,
         name,
+        // Pour l'affinage sur la page du plan (/api/refine) : l'idée de départ
+        // et les questions déjà posées.
+        idea,
+        qaHistory: Array.isArray(data.qaHistory) ? data.qaHistory : [],
         verdict: (data.verdict as string) ?? "",
         sealed: (data.sealed as string | null) ?? null,
       })
@@ -398,7 +401,7 @@ export default function HomePage() {
             <div className="panel" style={{ padding: 20, borderRadius: 16 }}>
               {(currentQuestion || loading) && (
                 <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
-                  Question {Math.min(qaHistory.length + 1, MAX_CLARIFYING_QUESTIONS)}
+                  {qaHistory.length === 0 ? "Une question, puis ton plan s'affiche" : "Ton plan arrive"}
                 </div>
               )}
               {qaHistory.map((t, i) => (
@@ -412,7 +415,7 @@ export default function HomePage() {
                 <div>
                   <div style={{ fontSize: 14.5, marginBottom: 6 }}>{currentQuestion}</div>
                   <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>
-                    Réponds avec le plus de détails possible — c&apos;est ce qui rend le schéma final vraiment précis.
+                    Quelques mots suffisent : tu pourras préciser ensuite, directement sur ton plan.
                   </div>
                   {clarityError && (
                     <div
@@ -1004,10 +1007,16 @@ const GENERATION_STEPS = [
 ];
 
 function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall: boolean }) {
-  if (seconds < 8) {
+  // Lecture de l'idée (quelques secondes) : on montre tout de suite que l'IA
+  // travaille, avec une barre animée — jamais un écran figé.
+  if (firstCall && seconds < 8) {
     return (
-      <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-        {firstCall ? "Je lis ton projet…" : "Un instant…"}
+      <div>
+        <div style={{ fontSize: 13.5, color: "#cbd5e1", marginBottom: 10 }}>L'IA lit ton projet et prépare sa question…</div>
+        <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden", position: "relative" }}>
+          <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", borderRadius: 999, background: "linear-gradient(90deg, var(--line), var(--line2))", animation: "spark-indeterminate 1.3s ease-in-out infinite" }} />
+        </div>
+        <style>{`@keyframes spark-indeterminate { 0% { left: -35%; } 100% { left: 100%; } }`}</style>
       </div>
     );
   }

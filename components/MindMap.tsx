@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 type Props = {
@@ -22,25 +22,117 @@ type Props = {
 
 type NodePos = { id: string; x: number; y: number; w: number; h: number };
 
-// Dispose les points autour du centre en cercle, avec un peu de variation
-// pour ne pas avoir un rendu trop mécanique.
-function layoutNodes(schema: SchemaResult): NodePos[] {
-  const positions: NodePos[] = [
-    { id: "center", x: 0, y: 0, w: 140, h: 140 },
-  ];
-  const count = schema.nodes.length;
-  schema.nodes.forEach((n, i) => {
-    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-    const radius = 260;
-    positions.push({
-      id: n.id,
-      x: Math.cos(angle) * radius,
-      y: Math.sin(angle) * radius,
-      w: n.type === "risk" ? 160 : 130,
-      h: n.type === "risk" ? 95 : 120,
+// Schéma rangé EN ÉTAPES (décidé avec Raphaël le 05/12) : le titre en haut,
+// les étapes ("todo") numérotées dans l'ordre réel et reliées entre elles, et
+// à côté de chaque étape ses pièges ("risk", à droite) et ses opportunités
+// ("win", à gauche). Sur téléphone : une seule colonne, chaque étape suivie de
+// ses pièges et opportunités. Les positions sont celles du CENTRE des cartes.
+const STEP_W = 250;
+const SIDE_W = 230;
+const CARD_H = 118;
+const SIDE_X = STEP_W / 2 + 60 + SIDE_W / 2;
+
+type SchemaNode = SchemaResult["nodes"][number];
+
+// Étape à laquelle se rattache chaque piège / opportunité (champ "step" écrit
+// par l'IA) ; à défaut, réparti dans l'ordre. -1 = aucune étape dans le plan.
+function sideAttachments(schema: SchemaResult): Map<string, number> {
+  const todos = schema.nodes.filter((n) => n.type === "todo");
+  const stepIndex = new Map(todos.map((t, i) => [t.id, i]));
+  const sides = schema.nodes.filter((n) => n.type !== "todo");
+  return new Map(
+    sides.map((n, j) => [
+      n.id,
+      todos.length === 0 ? -1 : stepIndex.get(n.step ?? "") ?? Math.min(j, todos.length - 1),
+    ])
+  );
+}
+
+function layoutNodes(schema: SchemaResult, narrow: boolean, width = 360): NodePos[] {
+  const todos = schema.nodes.filter((n) => n.type === "todo");
+  const sides = schema.nodes.filter((n) => n.type !== "todo");
+  const attached = sideAttachments(schema);
+  const positions: NodePos[] = [];
+
+  if (narrow) {
+    const w = Math.max(240, Math.min(340, width - 32));
+    let y = 0;
+    positions.push({ id: "center", x: 0, y: 0, w, h: 96 });
+    y = 96 / 2 + 36;
+    const placeSides = (s: number) => {
+      sides.forEach((n) => {
+        if (attached.get(n.id) !== s) return;
+        positions.push({ id: n.id, x: 14, y: y + CARD_H / 2, w: w - 28, h: CARD_H });
+        y += CARD_H + 16;
+      });
+    };
+    placeSides(-1);
+    todos.forEach((t, i) => {
+      positions.push({ id: t.id, x: 0, y: y + CARD_H / 2, w, h: CARD_H });
+      y += CARD_H + 20;
+      placeSides(i);
     });
-  });
+    return positions;
+  }
+
+  positions.push({ id: "center", x: 0, y: 0, w: 320, h: 100 });
+  let y = 100 / 2 + 70;
+  const rows: { step: SchemaNode | null; s: number }[] =
+    todos.length > 0 ? todos.map((t, i) => ({ step: t, s: i })) : [{ step: null, s: -1 }];
+  for (const row of rows) {
+    const right = sides.filter((n) => n.type === "risk" && attached.get(n.id) === row.s);
+    const left = sides.filter((n) => n.type !== "risk" && attached.get(n.id) === row.s);
+    const lines = Math.max(1, right.length, left.length);
+    if (row.step) positions.push({ id: row.step.id, x: 0, y: y + CARD_H / 2, w: STEP_W, h: CARD_H });
+    right.forEach((n, k) => positions.push({ id: n.id, x: SIDE_X, y: y + CARD_H / 2 + k * (CARD_H + 16), w: SIDE_W, h: CARD_H }));
+    left.forEach((n, k) => positions.push({ id: n.id, x: -SIDE_X, y: y + CARD_H / 2 + k * (CARD_H + 16), w: SIDE_W, h: CARD_H }));
+    y += lines * (CARD_H + 16) - 16 + 56;
+  }
   return positions;
+}
+
+type Edge = { to: string; x1: number; y1: number; x2: number; y2: number; kind: "step" | "risk" | "win" };
+
+// Liens : titre → étape 1 → étape 2 → … (trait plein), et chaque piège /
+// opportunité relié à son étape (pointillés).
+function edgesFor(schema: SchemaResult, positions: NodePos[], narrow: boolean): Edge[] {
+  const pos = new Map(positions.map((p) => [p.id, p]));
+  const edges: Edge[] = [];
+  if (narrow) {
+    // Une colonne : chaque carte reliée à la précédente.
+    for (let i = 1; i < positions.length; i++) {
+      const a = positions[i - 1];
+      const b = positions[i];
+      const node = schema.nodes.find((n) => n.id === b.id);
+      edges.push({ to: b.id, x1: a.x, y1: a.y + a.h / 2, x2: b.x, y2: b.y - b.h / 2, kind: node && node.type !== "todo" ? (node.type === "risk" ? "risk" : "win") : "step" });
+    }
+    return edges;
+  }
+  const todos = schema.nodes.filter((n) => n.type === "todo");
+  let prev = pos.get("center");
+  for (const t of todos) {
+    const p = pos.get(t.id);
+    if (prev && p) edges.push({ to: t.id, x1: prev.x, y1: prev.y + prev.h / 2, x2: p.x, y2: p.y - p.h / 2, kind: "step" });
+    if (p) prev = p;
+  }
+  const attached = sideAttachments(schema);
+  for (const n of schema.nodes) {
+    if (n.type === "todo") continue;
+    const p = pos.get(n.id);
+    const s = attached.get(n.id) ?? -1;
+    const anchor = s >= 0 ? pos.get(todos[s]?.id ?? "") : pos.get("center");
+    if (!p || !anchor) continue;
+    const toRight = p.x > anchor.x;
+    edges.push({
+      to: n.id,
+      x1: anchor.x + (toRight ? anchor.w / 2 : -anchor.w / 2),
+      y1: anchor.y,
+      x2: p.x + (toRight ? -p.w / 2 : p.w / 2),
+      y2: p.y,
+      kind: n.type === "risk" ? "risk" : "win",
+    });
+  }
+  return edges;
 }
 
 function MicIcon() {
@@ -63,7 +155,6 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
-  const [positions, setPositions] = useState<NodePos[]>(() => layoutNodes(schema));
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [shownIds, setShownIds] = useState<Set<string>>(new Set());
@@ -163,12 +254,42 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
     return () => observer.disconnect();
   }, []);
 
-  const dragState = useRef<{ type: "pan" | "node"; id?: string; lastX: number; lastY: number } | null>(null);
+  const dragState = useRef<{ lastX: number; lastY: number } | null>(null);
 
-  // Reconstruit les positions si le schéma change (nouveau nœud ajouté par le chat).
+  // Positions recalculées quand le plan change (affinage, nœud ajouté par le
+  // chat) ou quand on passe d'un grand écran à un téléphone.
+  const positions = useMemo(() => layoutNodes(schema, narrow, viewport.w), [schema, narrow, viewport.w]);
+  const edges = useMemo(() => edgesFor(schema, positions, narrow), [schema, positions, narrow]);
+  const bounds = useMemo(() => {
+    const xs = positions.flatMap((p) => [p.x - p.w / 2, p.x + p.w / 2]);
+    const ys = positions.flatMap((p) => [p.y - p.h / 2, p.y + p.h / 2]);
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  }, [positions]);
+  const boundsRef = useRef(bounds);
+  boundsRef.current = bounds;
+
+  // Limites de déplacement : on peut bouger la carte tranquillement, mais
+  // jamais la perdre dans le vide (le centre de l'écran reste sur le plan).
+  const clampPan = useCallback((p: { x: number; y: number }, s: number) => {
+    const b = boundsRef.current;
+    const m = 160;
+    return {
+      x: Math.min(-(b.minX - m) * s, Math.max(-(b.maxX + m) * s, p.x)),
+      y: Math.min(-(b.minY - m) * s, Math.max(-(b.maxY + m) * s, p.y)),
+    };
+  }, []);
+
+  // Cadrage au départ : tout le plan tient en largeur, le titre en haut.
+  const fitKey = `${narrow}-${positions.length}-${Math.round(viewport.w)}-${Math.round(viewport.h)}`;
   useEffect(() => {
-    setPositions(layoutNodes(schema));
-  }, [schema.nodes.length]);
+    if (viewport.w === 0) return;
+    const b = boundsRef.current;
+    const s = Math.min(1, Math.max(0.5, (viewport.w - 48) / Math.max(1, b.maxX - b.minX)));
+    const top = freeMode ? (narrow ? 132 : 100) : 90;
+    setScale(s);
+    setPan(clampPan({ x: -((b.minX + b.maxX) / 2) * s, y: top - viewport.h / 2 - b.minY * s }, s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey]);
 
   // Construction progressive à l'ouverture (les nœuds apparaissent un par
   // un), puis une VRAIE question de l'IA — avant, ce panneau ne faisait
@@ -244,38 +365,35 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
     await new Promise((r) => setTimeout(r, 400));
   }
 
-  // --- Pan / drag (souris + tactile via Pointer Events) ---
+  // --- Déplacement (souris + tactile via Pointer Events) ---
+  // On fait glisser le plan ; les cartes ne se déplacent plus une par une
+  // (le plan reste rangé en étapes).
   function onPointerDownBg(e: React.PointerEvent) {
-    if ((e.target as HTMLElement).closest("[data-node]")) return;
-    dragState.current = { type: "pan", lastX: e.clientX, lastY: e.clientY };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function onPointerDownNode(e: React.PointerEvent, id: string) {
-    e.stopPropagation();
-    dragState.current = { type: "node", id, lastX: e.clientX, lastY: e.clientY };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    if ((e.target as HTMLElement).closest("button")) return;
+    dragState.current = { lastX: e.clientX, lastY: e.clientY };
+    wrapRef.current?.setPointerCapture(e.pointerId);
   }
   function onPointerMove(e: React.PointerEvent) {
     const st = dragState.current;
     if (!st) return;
     const dx = e.clientX - st.lastX;
     const dy = e.clientY - st.lastY;
-    dragState.current = { ...st, lastX: e.clientX, lastY: e.clientY };
-
-    if (st.type === "pan") {
-      setPan((p) => ({ x: p.x + dx, y: p.y + dy }));
-    } else if (st.type === "node" && st.id) {
-      setPositions((prev) =>
-        prev.map((p) => (p.id === st.id ? { ...p, x: p.x + dx / scale, y: p.y + dy / scale } : p))
-      );
-    }
+    dragState.current = { lastX: e.clientX, lastY: e.clientY };
+    setPan((p) => clampPan({ x: p.x + dx, y: p.y + dy }, scale));
   }
   function onPointerUp() {
     dragState.current = null;
   }
+  // Molette : on fait défiler le plan (plus naturel pour des étapes) ;
+  // Ctrl + molette (ou pincer sur un pavé tactile) : zoom.
   function onWheel(e: React.WheelEvent) {
-    e.preventDefault();
-    setScale((s) => Math.min(2, Math.max(0.4, s + (e.deltaY > 0 ? -0.08 : 0.08))));
+    if (e.ctrlKey) {
+      const next = Math.min(1.4, Math.max(0.5, scale + (e.deltaY > 0 ? -0.08 : 0.08)));
+      setScale(next);
+      setPan((p) => clampPan(p, next));
+      return;
+    }
+    setPan((p) => clampPan({ x: p.x - e.deltaX, y: p.y - e.deltaY }, scale));
   }
 
   // --- Chat ---
@@ -373,7 +491,10 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
     setChatMessages((m) => [...m, { role: "assistant", text: "Ok, je n'ai rien changé." }]);
   }
 
-  const centerPos = positions.find((p) => p.id === "center")!;
+  const posMap = new Map(positions.map((p) => [p.id, p]));
+  const centerPos = posMap.get("center")!;
+  const todoNumber = new Map(schema.nodes.filter((n) => n.type === "todo").map((n, i) => [n.id, i + 1]));
+  const EDGE_COLOR = { step: "rgba(34,211,238,0.55)", risk: "rgba(244,114,182,0.6)", win: "rgba(168,85,247,0.6)" } as const;
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100vh", overflow: "hidden" }}>
@@ -382,145 +503,119 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
         onPointerDown={onPointerDownBg}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         onWheel={onWheel}
         style={{ position: "absolute", inset: 0, cursor: "grab", touchAction: "none" }}
       >
-        <svg style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", overflow: "visible" }}>
-          <defs>
-            <linearGradient id="gradOk" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="#a855f7" stopOpacity="0.8" />
-            </linearGradient>
-            <linearGradient id="gradRisk" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#f472b6" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="#a855f7" stopOpacity="0.8" />
-            </linearGradient>
-          </defs>
-          {viewport.w > 0 && schema.nodes.map((n) => {
-            if (!shownIds.has(n.id)) return null;
-            const pos = positions.find((p) => p.id === n.id);
-            if (!pos) return null;
-            const cx = viewport.w / 2 + pan.x + centerPos.x * scale;
-            const cy = viewport.h / 2 + pan.y + centerPos.y * scale;
-            const nx = viewport.w / 2 + pan.x + pos.x * scale;
-            const ny = viewport.h / 2 + pan.y + pos.y * scale;
-            return (
-              <line
-                key={n.id}
-                x1={cx}
-                y1={cy}
-                x2={nx}
-                y2={ny}
-                stroke={n.type === "risk" ? "url(#gradRisk)" : "url(#gradOk)"}
-                strokeWidth={2.5}
-                strokeLinecap="round"
-              />
-            );
-          })}
-        </svg>
-
         <div
           ref={mapRef}
           style={{
             position: "absolute",
             top: "50%",
             left: "50%",
-            transform: `translate(-50%,-50%) translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
+            width: 0,
+            height: 0,
+            transformOrigin: "0 0",
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
           }}
         >
+          {/* Liens entre les cartes, dans le même repère que les cartes */}
+          <svg style={{ position: "absolute", left: 0, top: 0, width: 1, height: 1, overflow: "visible", pointerEvents: "none" }}>
+            {edges.map((e) => (
+              <line
+                key={`${e.to}-${e.kind}`}
+                x1={e.x1}
+                y1={e.y1}
+                x2={e.x2}
+                y2={e.y2}
+                stroke={EDGE_COLOR[e.kind]}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeDasharray={e.kind === "step" ? undefined : "6 7"}
+                style={{ opacity: shownIds.has(e.to) ? 1 : 0, transition: "opacity 0.4s ease" }}
+              />
+            ))}
+          </svg>
+
+          {/* Titre du projet */}
           <div
             data-node
             style={{
               position: "absolute",
               left: centerPos.x,
               top: centerPos.y,
+              width: centerPos.w,
+              height: centerPos.h,
               transform: `translate(-50%,-50%) scale(${shownIds.has("center") ? 1 : 0})`,
               transition: "transform 0.45s cubic-bezier(.34,1.56,.64,1)",
-              width: 140,
-              height: 140,
-              borderRadius: "50%",
+              borderRadius: 20,
               background: "linear-gradient(135deg, #22d3ee, #a855f7)",
               color: "#05070a",
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
-              fontWeight: 700,
-              fontSize: 14,
-              padding: 16,
-              cursor: "grab",
+              padding: "10px 18px",
               boxShadow: "0 0 40px rgba(34,211,238,0.3)",
             }}
-            onPointerDown={(e) => onPointerDownNode(e, "center")}
           >
-            {schema.projectTitle}
+            <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", opacity: 0.75 }}>
+              Ton plan en {todoNumber.size} étape{todoNumber.size > 1 ? "s" : ""}
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.2, marginTop: 2 }}>{schema.projectTitle}</div>
           </div>
 
           {schema.nodes.map((n) => {
-            const pos = positions.find((p) => p.id === n.id);
+            const pos = posMap.get(n.id);
             if (!pos) return null;
             const shown = shownIds.has(n.id);
-            const baseStyle: React.CSSProperties = {
-              position: "absolute",
-              left: pos.x,
-              top: pos.y,
-              transform: `translate(-50%,-50%) scale(${shown ? 1 : 0})`,
-              opacity: shown ? 1 : 0,
-              transition: "transform 0.45s cubic-bezier(.34,1.56,.64,1)",
-              maxWidth: 160,
-              fontSize: 12,
-              lineHeight: 1.4,
-              padding: "13px 17px",
-              borderRadius: 16,
-              cursor: "grab",
-              border: "1.5px solid transparent",
-            };
-            if (n.type === "todo") {
-              Object.assign(baseStyle, {
-                background: "linear-gradient(135deg, rgba(34,211,238,0.22), rgba(34,211,238,0.05))",
-                borderColor: "rgba(34,211,238,0.5)",
-                color: "#ecfeff",
-              });
-            } else if (n.type === "risk") {
-              Object.assign(baseStyle, {
-                background: "linear-gradient(135deg, rgba(244,63,94,0.22), rgba(244,63,94,0.05))",
-                borderColor: "rgba(244,63,94,0.5)",
-                color: "#fff1f2",
-                borderRadius: "50%",
-                width: 130,
-                height: 130,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center",
-              });
-            } else {
-              Object.assign(baseStyle, {
-                background: "linear-gradient(135deg, rgba(168,85,247,0.22), rgba(168,85,247,0.05))",
-                borderColor: "rgba(168,85,247,0.5)",
-                color: "#faf5ff",
-              });
-            }
+            const theme =
+              n.type === "todo"
+                ? { tag: `Étape ${todoNumber.get(n.id) ?? ""}`, accent: "#67e8f9", border: "rgba(34,211,238,0.5)", bg: "linear-gradient(135deg, rgba(34,211,238,0.2), rgba(8,12,20,0.92))", color: "#ecfeff" }
+                : n.type === "risk"
+                  ? { tag: "⚠ À éviter", accent: "#fda4af", border: "rgba(244,63,94,0.5)", bg: "linear-gradient(135deg, rgba(244,63,94,0.18), rgba(8,12,20,0.92))", color: "#fff1f2" }
+                  : { tag: "✦ Opportunité", accent: "#d8b4fe", border: "rgba(168,85,247,0.5)", bg: "linear-gradient(135deg, rgba(168,85,247,0.18), rgba(8,12,20,0.92))", color: "#faf5ff" };
             return (
-              <div key={n.id} data-node style={baseStyle} onPointerDown={(e) => onPointerDownNode(e, n.id)}>
-                <i
-                  aria-hidden="true"
-                  className={
-                    n.type === "risk"
-                      ? "ti ti-alert-circle"
-                      : n.type === "win"
-                        ? "ti ti-sparkles"
-                        : "ti ti-arrow-big-right-lines"
-                  }
+              <div
+                key={n.id}
+                data-node
+                style={{
+                  position: "absolute",
+                  left: pos.x,
+                  top: pos.y,
+                  width: pos.w,
+                  height: pos.h,
+                  transform: `translate(-50%,-50%) scale(${shown ? 1 : 0.6})`,
+                  opacity: shown ? 1 : 0,
+                  transition: "transform 0.45s cubic-bezier(.34,1.56,.64,1), opacity 0.35s ease",
+                  borderRadius: 16,
+                  border: `1.5px solid ${theme.border}`,
+                  background: theme.bg,
+                  color: theme.color,
+                  padding: "11px 14px",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  boxShadow: "0 10px 28px rgba(0,0,0,0.3)",
+                }}
+              >
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: theme.accent }}>
+                  {theme.tag}
+                </div>
+                <div
                   style={{
-                    display: "block",
-                    fontSize: 16,
-                    marginBottom: 6,
-                    color: n.type === "risk" ? "#fda4af" : n.type === "win" ? "#d8b4fe" : "#67e8f9",
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    lineHeight: 1.35,
+                    overflow: "hidden",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: "vertical",
                   }}
-                />
-                <div>{n.label}</div>
+                >
+                  {n.label}
+                </div>
                 <button
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
@@ -528,19 +623,15 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                     setExpandedNodeId(n.id);
                   }}
                   style={{
-                    marginTop: 6,
+                    alignSelf: "flex-start",
                     background: "transparent",
                     border: "none",
                     padding: 0,
                     font: "inherit",
-                    fontSize: 10.5,
+                    fontSize: 11.5,
                     fontWeight: 600,
-                    letterSpacing: "0.02em",
-                    color: "inherit",
-                    opacity: 0.75,
+                    color: theme.accent,
                     cursor: "pointer",
-                    textDecoration: "underline",
-                    textUnderlineOffset: 2,
                   }}
                 >
                   Voir plus →
@@ -551,6 +642,11 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
         </div>
       </div>
 
+      {/* Sur la page du plan gratuit (/result), l'affinage se fait dans le
+          panneau « Affine ton plan » (RefinePanel) : pas de chat ni de
+          panneau IA ici, pour un écran propre. */}
+      {!freeMode && (
+        <>
       {/* Panneau IA en direct — devient "Question du projet" quand l'IA
           vient de poser une question ciblée (voir la règle dédiée dans
           answerChatMessage) : plutôt qu'un simple commentaire passif à
@@ -781,6 +877,8 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           {chatError}
         </div>
       )}
+        </>
+      )}
 
       {/* Panneau "Voir plus" — reste sur la même page, ne navigue jamais ailleurs */}
       {expandedNodeId && (() => {
@@ -825,13 +923,31 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 18, lineHeight: 1.3 }}>
                 {n.label}
               </h2>
-              {n.imageUrl && (
-                <img
-                  src={n.imageUrl}
-                  alt=""
-                  style={{ width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 12, marginBottom: 18 }}
-                />
-              )}
+              {/* Photos d'exemple (banque d'images Pexels) : pour se projeter,
+                  sans rien dévoiler du « comment faire » ni des prix. */}
+              {(() => {
+                const photos = n.images && n.images.length > 0 ? n.images : n.imageUrl ? [n.imageUrl] : [];
+                if (photos.length === 0) return null;
+                return (
+                  <div style={{ marginBottom: 20 }}>
+                    <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
+                      Exemples en photo
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(photos.length, 3)}, 1fr)`, gap: 8 }}>
+                      {photos.slice(0, 3).map((src) => (
+                        <img
+                          key={src}
+                          src={src}
+                          alt={`Exemple : ${n.label}`}
+                          loading="lazy"
+                          style={{ width: "100%", height: photos.length === 1 ? 240 : 130, objectFit: "cover", borderRadius: 10 }}
+                        />
+                      ))}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 6 }}>Photos d&apos;illustration : Pexels</div>
+                  </div>
+                );
+              })()}
               <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line" }}>
                 {n.detail || n.comment}
               </p>

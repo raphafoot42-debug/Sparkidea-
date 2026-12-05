@@ -18,6 +18,9 @@ import {
 import { redactFreeSchema } from "@/lib/redact";
 import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
 
+// Le plan complet peut prendre plus d’une minute.
+export const maxDuration = 300;
+
 const BodySchema = z.object({
   idea: z.string().min(6, "Décris un peu plus ton idée.").max(500),
   name: z.string().max(20).optional(),
@@ -110,7 +113,11 @@ export async function POST(req: NextRequest) {
 
     // Plafond dur ATTEINT : on force la génération finale sans même
     // redemander à l'IA si elle est prête (évite un aller-retour inutile).
-    const forcedDone = qaHistory.length >= MAX_CLARIFYING_QUESTIONS;
+    // Décidé avec Raphaël le 05/12 : UNE question sur la page d'accueil, puis
+    // le plan tout de suite. Les autres questions essentielles et les QCM se
+    // posent ensuite SUR le plan (voir /api/refine), qui s'améliore à chaque
+    // réponse : le visiteur n'attend plus devant une pile de questions.
+    const forcedDone = qaHistory.length >= 1;
     const decision = forcedDone
       ? { done: true as const }
       : await askClarifyingQuestion(parsed.data.idea, qaHistory);
@@ -169,7 +176,7 @@ export async function POST(req: NextRequest) {
     // Gratuit : seule la 1re étape de chaque fiche part en clair, le reste
     // est scellé (voir lib/redact.ts) et rendu à l'inscription ou au paiement.
     const { schema: freeSchema, sealed } = redactFreeSchema(schema, market);
-    const response = NextResponse.json({ type: "schema", schema: freeSchema, verdict, sealed });
+    const response = NextResponse.json({ type: "schema", schema: freeSchema, verdict, sealed, qaHistory });
     if (isFirstCall) {
       await registerDeviceUsageSafely(deviceId);
     }

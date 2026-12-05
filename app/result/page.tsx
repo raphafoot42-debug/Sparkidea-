@@ -8,6 +8,7 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { recommendPlan } from "@/lib/recommend-plan";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { WithMarket } from "@/lib/market-types";
+import { RefinePanel, type QaTurn, type RefineUpdate } from "@/components/RefinePanel";
 
 export default function ResultPage() {
   const router = useRouter();
@@ -18,6 +19,14 @@ export default function ResultPage() {
   // Vue « Mon plan » : la même analyse présentée en liste lisible (ce qu'un
   // créateur veut pouvoir lire et suivre), en plus de la carte mentale.
   const [listView, setListView] = useState(false);
+  // Affinage sur le plan (RefinePanel) : idée de départ, questions déjà
+  // posées, enveloppe scellée du plan complet, et prénom donné à l'accueil.
+  const [idea, setIdea] = useState("");
+  const [qaHistory, setQaHistory] = useState<QaTurn[]>([]);
+  const [sealed, setSealed] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [refineDone, setRefineDone] = useState(false);
+  const [narrow, setNarrow] = useState(false);
 
   useEffect(() => {
     const raw = sessionStorage.getItem("spark_pending_schema");
@@ -29,10 +38,44 @@ export default function ResultPage() {
     setSchema(parsed.schema);
     if (parsed.verdict) setVerdict(parsed.verdict);
     if (typeof parsed.rawInput === "string") setRawInput(parsed.rawInput);
+    setIdea(typeof parsed.idea === "string" && parsed.idea ? parsed.idea : typeof parsed.rawInput === "string" ? parsed.rawInput.slice(0, 500) : "");
+    setQaHistory(Array.isArray(parsed.qaHistory) ? parsed.qaHistory : []);
+    setSealed(typeof parsed.sealed === "string" ? parsed.sealed : null);
+    setName(typeof parsed.name === "string" ? parsed.name.trim().slice(0, 20) : "");
+    setRefineDone(parsed.refineDone === true);
     // Sur un écran étroit, le panneau d'avis démarre replié pour ne pas
-    // cacher la carte mentale ni le panneau « Analyse en direct ».
+    // cacher le plan.
     if (window.innerWidth < 1000) setVerdictOpen(false);
+    const onResize = () => setNarrow(window.innerWidth < 700);
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, [router]);
+
+  // Chaque réponse d'affinage redessine le plan : on le garde en mémoire de
+  // session (rien en base avant l'inscription), avec les réponses, pour que
+  // l'inscription reprenne le plan à jour.
+  function handleRefine(u: RefineUpdate) {
+    if (u.schema) setSchema(u.schema);
+    if (u.sealed !== undefined) setSealed(u.sealed);
+    if (u.verdict) setVerdict(u.verdict);
+    setQaHistory(u.qaHistory);
+    setRawInput(u.rawInput);
+    const raw = sessionStorage.getItem("spark_pending_schema");
+    const parsed = raw ? JSON.parse(raw) : {};
+    sessionStorage.setItem(
+      "spark_pending_schema",
+      JSON.stringify({
+        ...parsed,
+        ...(u.schema ? { schema: u.schema } : {}),
+        ...(u.sealed !== undefined ? { sealed: u.sealed } : {}),
+        ...(u.verdict ? { verdict: u.verdict } : {}),
+        qaHistory: u.qaHistory,
+        rawInput: u.rawInput,
+        refineDone: u.done,
+      })
+    );
+  }
 
   const recommendation = recommendPlan({ rawInput, overallScore: schema?.overallScore });
 
@@ -69,14 +112,39 @@ export default function ResultPage() {
         onVoirPlus={handleVoirPlus}
       />
 
-      {/* Raccourcis rangés sur UNE ligne juste au-dessus de la barre du bas,
-          pour ne pas empiéter sur la carte (surtout sur téléphone). */}
+      {/* Inscription, en haut à droite, au prénom du visiteur s'il l'a donné. */}
+      <button
+        type="button"
+        onClick={handleVoirPlus}
+        className="btn-primary"
+        style={{
+          position: "fixed",
+          top: 16,
+          right: 16,
+          zIndex: 19,
+          maxWidth: narrow ? "calc(50vw - 24px)" : 320,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          fontSize: narrow ? 12.5 : 13.5,
+        }}
+      >
+        {name ? `Inscris-toi, ${name} →` : "Créer mon compte →"}
+      </button>
+
+      {/* Affinage du plan : questions essentielles puis QCM (RefinePanel). */}
+      {idea && !refineDone && (
+        <RefinePanel idea={idea} qaHistory={qaHistory} schema={schema} sealed={sealed} narrow={narrow} onUpdate={handleRefine} />
+      )}
+
+      {/* Raccourcis rangés sur UNE ligne : en bas sur ordinateur, sous la
+          barre du haut sur téléphone (le bas accueille l'affinage). */}
       <div
         style={{
           position: "fixed",
           left: 12,
           right: 12,
-          bottom: 84,
+          ...(narrow ? { top: 64 } : { bottom: 16 }),
           zIndex: 16,
           display: "flex",
           gap: 8,
@@ -154,7 +222,7 @@ export default function ResultPage() {
                   fontWeight: 600,
                 }}
               >
-                Avis Spark Idea — <AnimatedScore value={schema.overallScore} />/10
+                {narrow ? "Avis" : "Avis Spark Idea"} — <AnimatedScore value={schema.overallScore} />/10
               </span>
             </div>
             <span style={{ fontSize: 11, color: "var(--muted)" }}>{verdictOpen ? "▲" : "▼"}</span>

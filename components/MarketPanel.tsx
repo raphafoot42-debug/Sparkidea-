@@ -53,6 +53,10 @@ export function MarketPanel({
       {open && (
         <div
           style={{
+            // Toujours cliquable, même si le bouton est rangé dans une barre
+            // qui ignore les clics (pointer-events: none sur /result) : sinon
+            // « Revenir » ne répondait pas.
+            pointerEvents: "auto",
             position: "fixed",
             inset: 0,
             zIndex: 80,

@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { searchIllustrationImage } from "@/lib/images";
+import { searchIllustrationImages } from "@/lib/images";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); 
 
@@ -63,6 +63,13 @@ export const NodeSchema = z.object({
   // Pexels configurée ou si la recherche échoue, pour ne jamais bloquer
   // la génération du schéma à cause d'une image.
   imageUrl: z.string().optional(),
+  // Photos d'exemple (Pexels), cherchées après coup avec imageQuery.
+  images: z.array(z.string()).max(4).optional(),
+  // Mots-clés EN ANGLAIS pour chercher les photos (écrits par l'IA).
+  imageQuery: z.string().max(80).optional(),
+  // Pour un point de vigilance ou une opportunité : l'étape ("todo") à
+  // laquelle il se rattache, pour ranger le schéma en étapes.
+  step: z.string().max(20).optional(),
   // Verrouillage du résultat gratuit (voir lib/redact.ts) : jamais produit par
   // l'IA, ajouté par le serveur sur les fiches dont la suite est réservée.
   locked: z.boolean().optional(),
@@ -158,6 +165,7 @@ RÈGLES STRICTES :
 5. "projectTitle" est un nom court et mémorable pour le projet (2-3 mots entiers, 30 caractères maximum, jamais coupé au milieu d'un mot, avec espaces et accents normaux), pas juste une reformulation de la phrase de l'utilisateur.
 6. Reste factuel et honnête, y compris sur les points faibles — ne survends jamais une idée pour faire plaisir.
 7. Les nœuds "todo" suivent l'ordre RÉEL dans lequel le créateur doit agir : d'abord les démarches obligatoires et les autorisations préalables propres à sa situation (par exemple, pour un fonctionnaire, la demande d'autorisation de cumul d'activité AVANT toute immatriculation ; pour une activité réglementée, le diplôme, l'agrément ou la déclaration AVANT l'ouverture), puis le reste. Tout montant non sourcé est donné en fourchette et présenté comme une estimation.
+8. Chaque nœud "risk" ou "win" porte un champ "step" : l'id du nœud "todo" auquel il se rattache (l'étape où ce piège ou cette opportunité se présente). Chaque nœud porte aussi "imageQuery" : 2 à 4 mots EN ANGLAIS décrivant une photo concrète qui illustre ce point pour CE projet (ex. "paintball field forest", "small shop counter").
 
 ${FEW_SHOT_EXAMPLE}
 
@@ -247,31 +255,25 @@ export async function askClarifyingQuestion(
       ? "(aucune question posée pour l'instant)"
       : qaHistory.map((t, i) => `Q${i + 1}: ${t.question}\nR${i + 1}: ${t.answer}`).join("\n\n");
 
-  const system = `Tu es le moteur d'analyse du produit "Spark Idea". Un utilisateur te donne une idée de projet. Avant de produire l'analyse finale (grille de 6 critères), tu dois d'abord poser des questions de clarification ciblées — jamais générer l'analyse sur une simple phrase de départ.
+  const system = `Tu es le moteur d'analyse du produit "Spark Idea". Avant de dessiner le plan d'un créateur d'entreprise, tu t'assures de connaître les 4 INFORMATIONS ESSENTIELLES de son projet — rien de plus. Décidé avec le fondateur : peu de questions, uniquement celles sans lesquelles le plan serait faux.
 
 Idée de départ : "${ideaText}"
 
-Historique des questions déjà posées et réponses reçues :
+Questions déjà posées et réponses :
 ${historyText}
 
-D'ABORD, identifie le type de projet : commerce physique (magasin, local), restauration, service ou cours (indépendant, prestations), vente en ligne / application, ou autre. Adapte tes questions à ce type.
-
-SUJETS À COUVRIR, uniquement s'ils sont utiles pour CE projet et pas déjà connus (réservoir dans lequel tu pioches, pas une liste à dérouler) :
-- quoi exactement et pour qui (la cible précise) ;
-- où : ville et zone, ou 100 % en ligne ;
-- budget : apport personnel, emprunt envisagé ;
-- quand : date de lancement visée, à temps plein ou à côté d'un emploi ;
-- expérience dans ce métier et en gestion d'entreprise ;
-- seul ou avec un associé ;
-- revenu visé par mois et dans quel délai ;
-- selon le type : surface, loyer maximum, stock, services annexes (commerce) ; en ligne, à domicile ou dans un local, heures disponibles, salarié du public ou du privé (service, cours) ; produit déjà prêt ou à construire, canal pour trouver les clients (en ligne, appli) ; diplômes et normes d'hygiène (restauration).
+LES 4 INFORMATIONS ESSENTIELLES :
+1. Le projet précis et où : ce qu'il vend, à qui, dans quelle ville (ou 100 % en ligne).
+2. Le budget : son apport personnel et l'emprunt qu'il envisage.
+3. Le revenu qu'il veut se verser par mois, et dans quel délai.
+4. Sa situation : à temps plein ou à côté d'un emploi (salarié du privé ou du public), et son expérience dans ce métier.
 
 RÈGLES :
-1. Si tu as déjà assez d'infos pour remplir sérieusement les 6 critères (problème résolu, cible, concurrence, différenciation, complexité, modèle de revenu) et pour donner un plan concret, réponds : {"done": true}. Arrête-toi dès que c'est suffisant : 3 à 5 questions suffisent souvent.
-2. Sinon, pose UNE SEULE question, la plus utile parmi ce qui manque, à la deuxième personne ("tu"), concrète et ouverte (le "comment", le "combien", un exemple), en 220 caractères maximum. Réponds : {"done": false, "question": "..."}
-3. Ne repose JAMAIS une question sur un sujet déjà abordé dans l'historique, même reformulée, même si la réponse était floue ou incomplète : tu fais avec ce que tu as et tu passes au sujet suivant.
-4. Ne demande jamais au client ce qu'un outil d'analyse peut chercher lui-même (nombre de concurrents dans sa ville, taille du marché, prix moyens) : demande-lui ce que lui seul sait (son budget, son expérience, ses contraintes, ses envies).
-5. Après ${MAX_CLARIFYING_QUESTIONS} questions déjà posées, tu DOIS répondre {"done": true} même si tout n'est pas parfaitement clair — mieux vaut avancer avec ce qu'on a.
+1. Regarde ce qui est DÉJÀ connu (dans l'idée de départ ou dans les réponses). Si les 4 informations sont connues, même approximativement, réponds {"done": true}.
+2. Sinon, pose UNE SEULE question, sur l'information manquante la plus importante (dans l'ordre 1, 2, 3, 4). Tu peux regrouper deux sous-points de la MÊME information (ex. apport et emprunt). Deuxième personne ("tu"), simple, chaleureuse, 200 caractères maximum. Réponds {"done": false, "question": "..."}.
+3. JAMAIS de question de préférence ou de choix (« tu préfères A ou B ? ») : c'est à toi, plus tard, de proposer le meilleur. JAMAIS de question sur ce qu'un outil peut chercher seul (concurrents, taille du marché, prix moyens).
+4. Ne repose jamais une question déjà posée, même si la réponse était floue : fais avec.
+5. Au-delà de 4 questions déjà posées, réponds {"done": true}.
 6. Réponds UNIQUEMENT en JSON valide, sans texte avant/après, sans balises markdown.`;
 
   const message = await anthropic.messages.create({
@@ -399,8 +401,10 @@ export async function generateSchema(ideaText: string): Promise<SchemaResult> {
   // bloquant pour le reste du schéma.
   const nodesWithImages = await Promise.all(
     result.data.nodes.map(async (node) => {
-      const imageUrl = await searchIllustrationImage(node.label);
-      return imageUrl ? { ...node, imageUrl } : node;
+      // 3 photos d'exemple par fiche, cherchées avec les mots-clés anglais
+      // écrits par l'IA (sinon le titre de la fiche, en dernier recours).
+      const images = await searchIllustrationImages(node.imageQuery || node.label, 3);
+      return images.length > 0 ? { ...node, images, imageUrl: images[0] } : node;
     })
   );
 
@@ -477,5 +481,59 @@ RÈGLES :
     // le texte brut plutôt que de faire planter la conversation.
     console.error("[answerChatMessage] JSON invalide, fallback texte brut :", textBlock.text, err);
     return { reply: textBlock.text };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// QCM d'affinage (décidé avec Raphaël le 05/12) : une fois les 4 infos
+// essentielles connues et le plan affiché, l'IA PROPOSE le meilleur choix sur
+// un point décisif du projet (positionnement, façon de lancer, canal pour les
+// premiers clients…) et le client choisit. Sa recommandation vient en premier.
+// ---------------------------------------------------------------------------
+const ChoiceSchema = z.union([
+  z.object({ done: z.literal(true) }),
+  z.object({
+    done: z.literal(false),
+    question: z.string().min(5).max(220),
+    options: z.array(z.string().min(2).max(110)).min(2).max(4),
+  }),
+]);
+
+export async function proposeChoice(
+  ideaText: string,
+  qaHistory: QaTurn[],
+  schema: Pick<SchemaResult, "projectTitle" | "nodes">
+): Promise<{ done: true } | { done: false; question: string; options: string[] }> {
+  const historyText = qaHistory.map((t, i) => `Q${i + 1}: ${t.question}\nR${i + 1}: ${t.answer}`).join("\n\n");
+  const steps = schema.nodes.map((n) => `- [${n.type}] ${n.label}`).join("\n");
+  const system = `Tu accompagnes un créateur d'entreprise sur Spark Idea. Son plan est déjà dessiné. Tu proposes maintenant UN choix décisif pour affiner ce plan, sous forme de QCM : tu proposes les meilleures options pour CE projet et lui choisit.
+
+Projet : "${ideaText}" (${schema.projectTitle})
+Questions et réponses déjà connues :
+${historyText || "(aucune)"}
+Plan actuel :
+${steps}
+
+RÈGLES :
+1. Choisis UN sujet décisif qui n'a pas encore été tranché dans l'historique : positionnement ou offre de départ, façon de lancer (petit test d'abord ou ouverture complète), canal pour trouver les premiers clients, ou statut de départ. Jamais un sujet déjà abordé.
+2. Propose 3 options concrètes et réalistes pour CE projet (110 caractères maximum chacune). Mets EN PREMIER celle que tu recommandes et termine-la par « (conseillé) ».
+3. La question est courte, à la deuxième personne, 220 caractères maximum, et commence par une proposition (ex. « Pour trouver tes premiers clients, je te propose : »).
+4. Si plus rien de décisif n'est à trancher, réponds {"done": true}.
+5. Réponds UNIQUEMENT en JSON : {"done": false, "question": "...", "options": ["...", "...", "..."]} ou {"done": true}.`;
+
+  try {
+    const message = await anthropic.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 500,
+      system,
+      messages: [{ role: "user", content: "Propose le choix au format demandé." }],
+    });
+    const textBlock = message.content.find((b) => b.type === "text");
+    if (!textBlock || textBlock.type !== "text") return { done: true };
+    const parsed = ChoiceSchema.parse(JSON.parse(extractJson(textBlock.text)));
+    return parsed.done ? { done: true } : { done: false, question: parsed.question, options: parsed.options };
+  } catch (err) {
+    console.error("[proposeChoice] Réponse IA invalide, on s'arrête là :", err);
+    return { done: true };
   }
 }

@@ -32,3 +32,27 @@ export async function searchIllustrationImage(query: string): Promise<string | n
     return null;
   }
 }
+
+// Plusieurs photos d'exemple pour une fiche (banque d'images Pexels, gratuite,
+// clé PEXELS_API_KEY dans Vercel). Recherche en anglais : bien plus de
+// résultats pertinents qu'en français. Renvoie [] si pas de clé ou en cas
+// d'échec — jamais bloquant.
+export async function searchIllustrationImages(query: string, count = 3): Promise<string[]> {
+  const apiKey = process.env.PEXELS_API_KEY;
+  if (!apiKey || !query.trim()) return [];
+  try {
+    const res = await fetch(
+      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${count}&orientation=landscape`,
+      { headers: { Authorization: apiKey } }
+    );
+    if (!res.ok) {
+      console.error(`[searchIllustrationImages] Pexels a répondu ${res.status} pour "${query}"`);
+      return [];
+    }
+    const data = (await res.json()) as { photos?: { src?: { medium?: string } }[] };
+    return (data.photos ?? []).map((p) => p.src?.medium).filter((u): u is string => typeof u === "string").slice(0, count);
+  } catch (err) {
+    console.error(`[searchIllustrationImages] Échec pour "${query}" :`, err);
+    return [];
+  }
+}
