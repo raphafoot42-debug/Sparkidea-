@@ -81,21 +81,36 @@ export async function searchExamplePhotos(query: string, count = 3): Promise<Exa
         if (photos.length > 0) return photos.slice(0, count);
       }
     }
-    const res = await fetch(
-      `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${count}&license_type=commercial&mature=false`,
-      { headers: { "User-Agent": "SparkIdea/1.0 (+https://spark-idea-two.vercel.app)" } }
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as {
-      results?: { thumbnail?: string; title?: string; creator?: string; license?: string; license_version?: string }[];
-    };
-    return (data.results ?? [])
-      .filter((r) => r.thumbnail)
-      .map((r) => ({
-        url: r.thumbnail!,
-        credit: `${r.title ? `« ${r.title.slice(0, 60)} » ` : ""}par ${r.creator ?? "auteur inconnu"}, licence CC ${String(r.license ?? "").toUpperCase()} ${r.license_version ?? ""}`.trim(),
-      }))
-      .slice(0, count);
+    // Openverse ne trouve rien si la recherche est trop précise : on essaie la
+    // recherche complète, puis ses 2 premiers mots, puis le premier. À chaque
+    // fois on ne garde que les photos dont le titre ou les mots-clés parlent
+    // vraiment du sujet : pas de photo hors sujet (mieux vaut aucune photo).
+    const allWords = q.split(/\s+/).filter(Boolean);
+    const attempts = Array.from(new Set([q, allWords.slice(0, 2).join(" "), allWords[0]].filter((s) => s && s.length > 2)));
+    for (const attempt of attempts) {
+      const res = await fetch(
+        `https://api.openverse.org/v1/images/?q=${encodeURIComponent(attempt)}&page_size=20&license_type=commercial&mature=false`,
+        { headers: { "User-Agent": "SparkIdea/1.0 (+https://spark-idea-two.vercel.app)" } }
+      );
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        results?: { thumbnail?: string; title?: string; creator?: string; license?: string; license_version?: string; tags?: { name?: string }[] }[];
+      };
+      const words = attempt.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+      const relevant = (r: { title?: string; tags?: { name?: string }[] }) => {
+        const text = `${r.title ?? ""} ${(r.tags ?? []).map((t) => t.name ?? "").join(" ")}`.toLowerCase();
+        return words.filter((w) => text.includes(w)).length >= Math.min(2, words.length);
+      };
+      const photos = (data.results ?? [])
+        .filter((r) => r.thumbnail && relevant(r))
+        .map((r) => ({
+          url: r.thumbnail!,
+          credit: `${r.title ? `« ${r.title.slice(0, 60)} » ` : ""}par ${r.creator ?? "auteur inconnu"}, licence CC ${String(r.license ?? "").toUpperCase()} ${r.license_version ?? ""}`.trim(),
+        }))
+        .slice(0, count);
+      if (photos.length > 0) return photos;
+    }
+    return [];
   } catch (err) {
     console.error(`[searchExamplePhotos] Échec pour "${q}" :`, err);
     return [];
