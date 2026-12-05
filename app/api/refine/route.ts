@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
       }
       qa = [...qa, answer];
 
-      const planLimit = await rateLimit(`refine-plan:${ip}`, 8, 24 * 3600);
+      const planLimit = await rateLimit(`refine-plan:${ip}`, 15, 24 * 3600);
       if (!planLimit.ok) {
         return tooMany("Tu as atteint la limite d'affinages gratuits pour aujourd'hui. Crée ton compte pour continuer.", planLimit.retryAfterSeconds);
       }

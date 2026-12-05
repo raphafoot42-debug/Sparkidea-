@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { searchIllustrationImages } from "@/lib/images";
+import { searchExamplePhotos } from "@/lib/images";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); 
 
@@ -65,6 +65,10 @@ export const NodeSchema = z.object({
   imageUrl: z.string().optional(),
   // Photos d'exemple (Pexels), cherchées après coup avec imageQuery.
   images: z.array(z.string()).max(4).optional(),
+  // Crédit de chaque photo (auteur, licence), affiché sous la photo.
+  imageCredits: z.array(z.string()).max(4).optional(),
+  // Un exemple concret et illustratif de ce point, pour CE projet.
+  example: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 320) : undefined), z.string().optional()),
   // Mots-clés EN ANGLAIS pour chercher les photos (écrits par l'IA).
   // Tolérant : si l'IA écrit autre chose qu'un texte (null, nombre…), on
   // ignore le champ au lieu de rejeter tout le plan.
@@ -171,6 +175,7 @@ RÈGLES STRICTES :
 6. Reste factuel et honnête, y compris sur les points faibles — ne survends jamais une idée pour faire plaisir.
 7. Les nœuds "todo" suivent l'ordre RÉEL dans lequel le créateur doit agir : d'abord les démarches obligatoires et les autorisations préalables propres à sa situation (par exemple, pour un fonctionnaire, la demande d'autorisation de cumul d'activité AVANT toute immatriculation ; pour une activité réglementée, le diplôme, l'agrément ou la déclaration AVANT l'ouverture), puis le reste. Tout montant non sourcé est donné en fourchette et présenté comme une estimation.
 8. Chaque nœud "risk" ou "win" porte un champ "step" : l'id du nœud "todo" auquel il se rattache (l'étape où ce piège ou cette opportunité se présente). Chaque nœud porte aussi "imageQuery" : 2 à 4 mots EN ANGLAIS décrivant une photo concrète qui illustre ce point pour CE projet (ex. "paintball field forest", "small shop counter").
+9. Chaque nœud porte aussi "example" : UNE phrase qui commence par « Par exemple, » et illustre concrètement ce point pour CE projet (une situation, un geste, un cas typique), sans nom d'entreprise réelle et sans chiffre inventé.
 
 ${FEW_SHOT_EXAMPLE}
 
@@ -417,8 +422,10 @@ export async function generateSchema(ideaText: string): Promise<SchemaResult> {
     result.data.nodes.map(async (node) => {
       // 3 photos d'exemple par fiche, cherchées avec les mots-clés anglais
       // écrits par l'IA (sinon le titre de la fiche, en dernier recours).
-      const images = await searchIllustrationImages(node.imageQuery || node.label, 3);
-      return images.length > 0 ? { ...node, images, imageUrl: images[0] } : node;
+      const photos = await searchExamplePhotos(node.imageQuery || node.label, 3);
+      return photos.length > 0
+        ? { ...node, images: photos.map((p) => p.url), imageCredits: photos.map((p) => p.credit), imageUrl: photos[0].url }
+        : node;
     })
   );
 

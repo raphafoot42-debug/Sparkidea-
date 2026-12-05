@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
-// Panneau « Affine ton plan » (décidé avec Raphaël le 05/12) : le visiteur
-// voit déjà son plan ; l'IA lui pose les questions essentielles qui restent
-// (4 au total avec celle de l'accueil), puis 2 QCM où elle propose le meilleur
-// choix. Chaque réponse redessine le plan (voir /api/refine), et on MONTRE que
-// l'IA travaille pendant ce temps.
+// Panneau « Affine ton plan » : le visiteur voit déjà son plan ; l'IA lui pose
+// les questions essentielles qui restent (4 au total avec celle de l'accueil),
+// puis 2 choix où elle propose le meilleur. Chaque réponse redessine le plan
+// (/api/refine) et on MONTRE que l'IA travaille pendant ce temps.
 
 export type QaTurn = { question: string; answer: string; kind?: "open" | "choice" };
 type NextQuestion = { kind: "open"; question: string } | { kind: "choice"; question: string; options: string[] };
@@ -21,15 +20,15 @@ export type RefineUpdate = {
   done: boolean;
 };
 
-const ESSENTIAL_MAX = 4;
-const CHOICE_MAX = 2;
+const TOTAL = 6; // 4 questions essentielles + 2 choix
+const SKIPPED = "(question passée)";
 
 const WORKING_STEPS = [
   "Je relis tes réponses…",
   "Je recalcule ton budget et tes priorités…",
   "Je réorganise tes étapes…",
   "Je vérifie les pièges à éviter…",
-  "Je mets à jour ton avis…",
+  "Je mets à jour mon avis…",
   "Presque fini…",
 ];
 
@@ -51,25 +50,33 @@ export function RefinePanel({
   const [next, setNext] = useState<NextQuestion | null>(null);
   const [phase, setPhase] = useState<"loading" | "asking" | "updating" | "done" | "error">("loading");
   const [answer, setAnswer] = useState("");
-  const [clarityError, setClarityError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
   const [justUpdated, setJustUpdated] = useState(false);
   const started = useRef(false);
 
-  const essentialAsked = qaHistory.filter((t) => t.kind !== "choice").length;
-  const choicesAsked = qaHistory.filter((t) => t.kind === "choice").length;
+  const answered = qaHistory.length;
 
-  async function call(body: Record<string, unknown>) {
+  async function call(history: QaTurn[], extra: Record<string, unknown> = {}) {
     const res = await fetch("/api/refine", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idea, qaHistory, schema, sealed, ...body }),
+      body: JSON.stringify({ idea, qaHistory: history, schema, sealed, ...extra }),
     });
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok, data };
+  }
+
+  function showNext(data: { next?: NextQuestion | null }) {
+    if (data.next) {
+      setNext(data.next);
+      setPhase("asking");
+    } else {
+      setNext(null);
+      setPhase("done");
+    }
   }
 
   // Première question à l'ouverture du plan.
@@ -78,25 +85,19 @@ export function RefinePanel({
     started.current = true;
     (async () => {
       try {
-        const { ok, data } = await call({});
-        if (!ok) throw new Error(data.error);
-        if (data.next) {
-          setNext(data.next);
-          setPhase("asking");
-        } else {
-          setPhase("done");
-          onUpdate({ qaHistory, rawInput: data.rawInput ?? idea, done: true });
-        }
+        const { ok, data } = await call(qaHistory);
+        if (!ok) throw new Error();
+        showNext(data);
+        if (!data.next) onUpdate({ qaHistory, rawInput: data.rawInput ?? idea, done: true });
       } catch {
         setPhase("error");
-        setError("Les questions d'affinage sont indisponibles pour le moment.");
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Barre de progression et messages pendant que l'IA redessine le plan
-  // (environ une minute) : on montre qu'elle travaille.
+  // Pendant que l'IA redessine le plan (environ une minute) : barre de
+  // progression et messages, pour montrer qu'elle travaille.
   useEffect(() => {
     if (phase !== "updating") return;
     setProgress(0);
@@ -113,126 +114,153 @@ export function RefinePanel({
   async function send(value: string) {
     if (!next || !value.trim()) return;
     const turn: QaTurn = { question: next.question, answer: value.trim().slice(0, 1000), kind: next.kind };
-    setClarityError(null);
-    setError(null);
+    setNotice(null);
     setPhase("updating");
     try {
-      const { ok, data } = await call({ answer: turn });
+      const { ok, data } = await call(qaHistory, { answer: turn });
       if (!ok) {
         setPhase("asking");
-        setError(data.error ?? "L'IA n'a pas pu mettre à jour ton plan, réessaie.");
+        setNotice(data.error ?? "L'IA n'a pas pu mettre à jour ton plan, réessaie.");
         return;
       }
       if (data.clarityError) {
         setPhase("asking");
-        setClarityError(data.clarityError);
+        setNotice(data.clarityError);
         return;
       }
       setProgress(100);
       setAnswer("");
-      onUpdate({
-        schema: data.schema,
-        sealed: data.sealed ?? null,
-        verdict: data.verdict,
-        qaHistory: data.qaHistory,
-        rawInput: data.rawInput,
-        done: !data.next,
-      });
+      onUpdate({ schema: data.schema, sealed: data.sealed ?? null, verdict: data.verdict, qaHistory: data.qaHistory, rawInput: data.rawInput, done: !data.next });
       setJustUpdated(true);
       setTimeout(() => setJustUpdated(false), 4000);
-      if (data.next) {
-        setNext(data.next);
-        setPhase("asking");
-      } else {
-        setNext(null);
-        setPhase("done");
-      }
+      showNext(data);
     } catch {
       setPhase("asking");
-      setError("Connexion perdue, réessaie.");
+      setNotice("Connexion perdue, réessaie.");
     }
   }
 
-  const counter =
-    next?.kind === "choice"
-      ? `Choix ${Math.min(choicesAsked + 1, CHOICE_MAX)} sur ${CHOICE_MAX}`
-      : `Question ${Math.min(essentialAsked + 1, ESSENTIAL_MAX)} sur ${ESSENTIAL_MAX}`;
-
-  const box: CSSProperties = narrow
-    ? { position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 18, padding: 14, maxHeight: "55vh", overflowY: "auto" }
-    : { position: "fixed", top: 72, right: 16, zIndex: 18, width: 360, padding: 16, maxHeight: "calc(100vh - 100px)", overflowY: "auto" };
+  // « Passer » : on garde la trace de la question et on passe à la suivante,
+  // sans redessiner le plan.
+  async function skip() {
+    if (!next) return;
+    const history: QaTurn[] = [...qaHistory, { question: next.question, answer: SKIPPED, kind: next.kind }];
+    setNotice(null);
+    setPhase("loading");
+    try {
+      const { ok, data } = await call(history);
+      if (!ok) throw new Error();
+      onUpdate({ qaHistory: history, rawInput: data.rawInput ?? idea, done: !data.next });
+      setAnswer("");
+      showNext(data);
+    } catch {
+      setPhase("asking");
+      setNotice("Connexion perdue, réessaie.");
+    }
+  }
 
   if (phase === "error") return null;
 
+  const box: CSSProperties = narrow
+    ? { position: "fixed", left: 12, right: 12, bottom: 64, zIndex: 18, padding: "14px 16px" }
+    : { position: "fixed", top: 72, right: 16, zIndex: 18, width: 350, padding: "18px 18px 16px" };
+
   return (
-    <div className="panel" style={{ ...box, borderColor: "rgba(34,211,238,0.45)", boxShadow: "0 20px 50px rgba(0,0,0,0.45)" }}>
+    <div className="panel" style={{ ...box, borderRadius: 18, borderColor: "rgba(34,211,238,0.35)", boxShadow: "0 24px 60px rgba(0,0,0,0.5)" }}>
+      {/* En-tête : titre, progression, replier */}
       <button
         type="button"
         onClick={() => setCollapsed((c) => !c)}
-        style={{ all: "unset", cursor: "pointer", display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center", gap: 10 }}
+        style={{ all: "unset", cursor: "pointer", display: "block", width: "100%" }}
+        aria-expanded={!collapsed}
       >
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: phase === "done" ? "var(--success)" : "var(--line)",
-              boxShadow: phase === "updating" || phase === "loading" ? "0 0 0 4px rgba(34,211,238,0.2)" : "none",
-              animation: phase === "updating" || phase === "loading" ? "pulse 1.2s ease-in-out infinite" : "none",
-            }}
-          />
-          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--line)" }}>
-            {phase === "done" ? "Ton plan est affiné" : "Affine ton plan"}
-          </span>
-        </span>
-        <span style={{ fontSize: 11.5, color: "var(--muted)" }}>
-          {phase === "asking" ? counter : ""} {collapsed ? "▲" : "▼"}
-        </span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{phase === "done" ? "✓ Ton plan est sur mesure" : "Affine ton plan"}</span>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>{collapsed ? "Afficher ▴" : "Réduire ▾"}</span>
+        </div>
+        <div style={{ display: "flex", gap: 4, marginTop: 10 }}>
+          {Array.from({ length: TOTAL }).map((_, i) => (
+            <span
+              key={i}
+              style={{
+                flex: 1,
+                height: 4,
+                borderRadius: 999,
+                background: i < answered ? "linear-gradient(90deg, #22d3ee, #a855f7)" : i === answered && phase !== "done" ? "rgba(34,211,238,0.35)" : "rgba(255,255,255,0.08)",
+              }}
+            />
+          ))}
+        </div>
       </button>
 
       {!collapsed && (
-        <div style={{ marginTop: 12 }}>
-          {justUpdated && (
-            <div style={{ fontSize: 12.5, color: "var(--success)", marginBottom: 10 }}>✓ Ton plan vient d&apos;être mis à jour avec ta réponse.</div>
-          )}
+        <div style={{ marginTop: 14 }}>
+          {justUpdated && <div style={{ fontSize: 12.5, color: "var(--success)", marginBottom: 10 }}>✓ Ton plan a été mis à jour.</div>}
 
-          {phase === "loading" && <div style={{ fontSize: 13.5, color: "#cbd5e1" }}>L&apos;IA prépare sa question…</div>}
+          {phase === "loading" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, color: "#cbd5e1" }}>
+              <span className="spark-spinner" />
+              L&apos;IA prépare la question suivante…
+            </div>
+          )}
 
           {phase === "updating" && (
             <div>
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>L&apos;IA met à jour ton plan</div>
-              <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 10, minHeight: 18 }}>{WORKING_STEPS[stepIndex]}</div>
-              <div style={{ height: 6, borderRadius: 4, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
-                <div
-                  style={{
-                    height: "100%",
-                    width: `${progress}%`,
-                    background: "linear-gradient(90deg, #22d3ee, #a855f7)",
-                    transition: "width 0.4s ease",
-                  }}
-                />
+              <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600, marginBottom: 6 }}>
+                <span className="spark-spinner" />
+                L&apos;IA met à jour ton plan
               </div>
-              <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>Environ une minute. Tu peux lire ton plan pendant ce temps.</div>
+              <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 10 }}>{WORKING_STEPS[stepIndex]}</div>
+              <div style={{ height: 5, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
+                <div style={{ height: "100%", width: `${progress}%`, background: "linear-gradient(90deg, #22d3ee, #a855f7)", transition: "width 0.4s ease" }} />
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>Environ une minute : tu peux lire ton plan en attendant.</div>
             </div>
           )}
 
           {phase === "asking" && next && (
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.5, marginBottom: 12 }}>{next.question}</div>
+              <div style={{ fontSize: 11, color: "var(--line)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6 }}>
+                {next.kind === "choice" ? "L'IA te propose" : `Question ${Math.min(answered + 1, TOTAL)} sur ${TOTAL}`}
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45, marginBottom: 12 }}>{next.question}</div>
+
               {next.kind === "choice" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {next.options.map((o, i) => (
-                    <button
-                      key={o}
-                      type="button"
-                      onClick={() => send(o)}
-                      className={i === 0 ? "btn-primary" : "btn-secondary"}
-                      style={{ textAlign: "left", fontSize: 13, lineHeight: 1.4, padding: "10px 12px", whiteSpace: "normal" }}
-                    >
-                      {o}
-                    </button>
-                  ))}
+                  {next.options.map((o, i) => {
+                    const recommended = i === 0;
+                    const label = o.replace(/\s*\(conseillé\)\s*$/i, "");
+                    return (
+                      <button
+                        key={o}
+                        type="button"
+                        onClick={() => send(o)}
+                        style={{
+                          all: "unset",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: 10,
+                          padding: "11px 12px",
+                          borderRadius: 12,
+                          border: recommended ? "1px solid rgba(34,211,238,0.55)" : "1px solid var(--border)",
+                          background: recommended ? "rgba(34,211,238,0.07)" : "rgba(255,255,255,0.03)",
+                          fontSize: 13.5,
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        <span style={{ width: 14, height: 14, borderRadius: "50%", border: "2px solid var(--line)", flexShrink: 0, marginTop: 2 }} />
+                        <span style={{ flex: 1 }}>
+                          {label}
+                          {recommended && (
+                            <span style={{ display: "inline-block", marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: "#05070a", background: "var(--line)", borderRadius: 999, padding: "1px 7px", verticalAlign: "middle" }}>
+                              Conseillé
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <form
@@ -244,28 +272,39 @@ export function RefinePanel({
                   <textarea
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
-                    rows={3}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        send(answer);
+                      }
+                    }}
+                    rows={2}
                     maxLength={1000}
                     placeholder="Ta réponse, en quelques mots…"
                     style={{
                       width: "100%",
-                      resize: "vertical",
+                      resize: "none",
                       padding: "10px 12px",
-                      borderRadius: 10,
+                      borderRadius: 12,
                       border: "1px solid var(--border)",
                       background: "rgba(255,255,255,0.04)",
                       color: "inherit",
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontFamily: "inherit",
+                      outline: "none",
                     }}
                   />
-                  <button type="submit" className="btn-primary" disabled={!answer.trim()} style={{ width: "100%", marginTop: 8 }}>
-                    Mettre à jour mon plan →
-                  </button>
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <button type="button" onClick={skip} className="btn-secondary" style={{ fontSize: 13 }}>
+                      Passer
+                    </button>
+                    <button type="submit" className="btn-primary" disabled={!answer.trim()} style={{ flex: 1, fontSize: 13.5 }}>
+                      Valider →
+                    </button>
+                  </div>
                 </form>
               )}
-              {clarityError && <div style={{ fontSize: 12.5, color: "#fca5a5", marginTop: 8 }}>{clarityError}</div>}
-              {error && <div style={{ fontSize: 12.5, color: "#fca5a5", marginTop: 8 }}>{error}</div>}
+              {notice && <div style={{ fontSize: 12.5, color: "#fca5a5", marginTop: 10 }}>{notice}</div>}
             </div>
           )}
 
@@ -277,6 +316,8 @@ export function RefinePanel({
           )}
         </div>
       )}
+
+      <style>{`.spark-spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(34,211,238,.25);border-top-color:#22d3ee;display:inline-block;animation:spark-spin .8s linear infinite;flex-shrink:0}@keyframes spark-spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 }

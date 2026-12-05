@@ -150,8 +150,9 @@ export async function POST(req: NextRequest) {
     // lib/competitors.ts) cherchée AVANT d'écrire le plan, pour que l'IA
     // s'appuie sur les vrais chiffres au lieu de deviner. Quelques secondes,
     // 12 s au maximum ; ne lève jamais d'erreur (null si rien).
-    // Plan complet (l'étape la plus coûteuse) : 3 par jour et par connexion.
-    const planLimit = await rateLimit(`generate-plan:${ip}`, 3, 24 * 3600);
+    // Plan complet (l'étape la plus coûteuse) : 6 par jour et par connexion
+    // (une famille ou un bureau partage souvent la même connexion).
+    const planLimit = await rateLimit(`generate-plan:${ip}`, 6, 24 * 3600);
     if (!planLimit.ok) {
       return tooMany(
         "Tu as atteint la limite d'analyses gratuites pour aujourd'hui. Crée un compte pour continuer avec ton projet.",

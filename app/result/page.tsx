@@ -129,7 +129,7 @@ export default function ResultPage() {
           fontSize: narrow ? 12.5 : 13.5,
         }}
       >
-        {name ? `Inscris-toi, ${name} →` : "Créer mon compte →"}
+        {name ? `Inscris-toi, ${name} →` : "Inscris-toi →"}
       </button>
 
       {/* Affinage du plan : questions essentielles puis QCM (RefinePanel). */}
@@ -137,14 +137,14 @@ export default function ResultPage() {
         <RefinePanel idea={idea} qaHistory={qaHistory} schema={schema} sealed={sealed} narrow={narrow} onUpdate={handleRefine} />
       )}
 
-      {/* Raccourcis rangés sur UNE ligne : en bas sur ordinateur, sous la
-          barre du haut sur téléphone (le bas accueille l'affinage). */}
+      {/* Raccourcis rangés sur UNE ligne, en bas (comme avant, demandé par
+          Raphaël). Sur téléphone, le panneau d'affinage se place juste au-dessus. */}
       <div
         style={{
           position: "fixed",
           left: 12,
           right: 12,
-          ...(narrow ? { top: 64 } : { bottom: 16 }),
+          bottom: narrow ? 12 : 16,
           zIndex: 16,
           display: "flex",
           gap: 8,
