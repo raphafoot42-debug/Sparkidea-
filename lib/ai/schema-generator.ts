@@ -66,10 +66,15 @@ export const NodeSchema = z.object({
   // Photos d'exemple (Pexels), cherchées après coup avec imageQuery.
   images: z.array(z.string()).max(4).optional(),
   // Mots-clés EN ANGLAIS pour chercher les photos (écrits par l'IA).
-  imageQuery: z.string().max(80).optional(),
+  // Tolérant : si l'IA écrit autre chose qu'un texte (null, nombre…), on
+  // ignore le champ au lieu de rejeter tout le plan.
+  imageQuery: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 80) : undefined), z.string().optional()),
   // Pour un point de vigilance ou une opportunité : l'étape ("todo") à
   // laquelle il se rattache, pour ranger le schéma en étapes.
-  step: z.string().max(20).optional(),
+  step: z.preprocess(
+    (v) => (typeof v === "string" || typeof v === "number" ? String(v).slice(0, 20) : undefined),
+    z.string().optional()
+  ),
   // Verrouillage du résultat gratuit (voir lib/redact.ts) : jamais produit par
   // l'IA, ajouté par le serveur sur les fiches dont la suite est réservée.
   locked: z.boolean().optional(),
@@ -381,7 +386,16 @@ export async function generateSchema(ideaText: string): Promise<SchemaResult> {
     throw new Error("La réponse de l'IA n'est pas un JSON valide.");
   }
 
-  const result = SchemaResultSchema.safeParse(parsed);
+  let result = SchemaResultSchema.safeParse(parsed);
+  if (!result.success) {
+    // Filet de sécurité : on répare au lieu de tout rejeter (textes trop
+    // longs raccourcis, carte illisible retirée). Le visiteur a son plan.
+    const repaired = SchemaResultSchema.safeParse(repairSchema(parsed));
+    if (repaired.success) {
+      console.error("[generateSchema] Plan réparé :", JSON.stringify(result.error.flatten()));
+      result = repaired;
+    }
+  }
   if (!result.success) {
     // Log utile pour comprendre pourquoi Claude a dévié du format attendu.
     console.error(
@@ -536,4 +550,38 @@ RÈGLES :
     console.error("[proposeChoice] Réponse IA invalide, on s'arrête là :", err);
     return { done: true };
   }
+}
+
+// Répare un plan presque valide : raccourcit les textes trop longs, convertit
+// les champs mal typés et retire les cartes illisibles (il en faut au moins 3).
+function repairSchema(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = raw as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : "");
+  const num = (v: unknown, min: number, max: number) => {
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+  };
+  const criteria: Record<string, { score: number; note: string }> = {};
+  if (r.criteria && typeof r.criteria === "object") {
+    for (const [k, c] of Object.entries(r.criteria as Record<string, unknown>)) {
+      if (!c || typeof c !== "object") continue;
+      const cc = c as Record<string, unknown>;
+      criteria[k] = { score: num(cc.score, 1, 5), note: text(cc.note, 500) };
+    }
+  }
+  const nodes = Array.isArray(r.nodes)
+    ? (r.nodes as Record<string, unknown>[])
+        .map((n, i) => ({
+          ...n,
+          id: text(n?.id, 40) || `n${i + 1}`,
+          type: n?.type === "risk" || n?.type === "win" ? n.type : "todo",
+          label: text(n?.label, 120),
+          comment: text(n?.comment, 700),
+          detail: text(n?.detail, 2500),
+        }))
+        .filter((n) => NodeSchema.safeParse(n).success)
+        .slice(0, 8)
+    : [];
+  return { projectTitle: text(r.projectTitle, 40), criteria, overallScore: num(r.overallScore, 1, 10), nodes };
 }
