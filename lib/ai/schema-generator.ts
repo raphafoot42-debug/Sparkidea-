@@ -69,6 +69,10 @@ export const NodeSchema = z.object({
   imageCredits: z.array(z.string()).max(4).optional(),
   // Un exemple concret et illustratif de ce point, pour CE projet.
   example: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 320) : undefined), z.string().optional()),
+  // Accroche du plan gratuit : donne envie sans rien de directement utilisable.
+  teaser: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 320) : undefined), z.string().optional()),
+  // Plan gratuit : l'exemple existe mais il est verrouillé (voir lib/redact.ts).
+  lockedExample: z.boolean().optional(),
   // Mots-clés EN ANGLAIS pour chercher les photos (écrits par l'IA).
   // Tolérant : si l'IA écrit autre chose qu'un texte (null, nombre…), on
   // ignore le champ au lieu de rejeter tout le plan.
@@ -175,7 +179,8 @@ RÈGLES STRICTES :
 6. Reste factuel et honnête, y compris sur les points faibles — ne survends jamais une idée pour faire plaisir.
 7. Les nœuds "todo" suivent l'ordre RÉEL dans lequel le créateur doit agir : d'abord les démarches obligatoires et les autorisations préalables propres à sa situation (par exemple, pour un fonctionnaire, la demande d'autorisation de cumul d'activité AVANT toute immatriculation ; pour une activité réglementée, le diplôme, l'agrément ou la déclaration AVANT l'ouverture), puis le reste. Tout montant non sourcé est donné en fourchette et présenté comme une estimation.
 8. Chaque nœud "risk" ou "win" porte un champ "step" : l'id du nœud "todo" auquel il se rattache (l'étape où ce piège ou cette opportunité se présente). Chaque nœud porte aussi "imageQuery" : 2 à 3 mots EN ANGLAIS décrivant une SCÈNE VISIBLE (un lieu, un objet, des gens en action), jamais une notion abstraite (pas de "zoning", "legal", "strategy"), qui COMMENCE par le sujet principal de l'activité (ex. "paintball field", "paintball players", "bakery oven", "dive shop").
-9. Chaque nœud porte aussi "example" : UNE phrase qui commence par « Par exemple, » et illustre concrètement ce point pour CE projet (une situation, un geste, un cas typique), sans nom d'entreprise réelle et sans chiffre inventé.
+9. Chaque nœud porte aussi "example" : UNE phrase qui commence par « Par exemple, » et illustre concrètement ce point pour CE projet (une situation, un geste, un cas typique), sans nom d'entreprise réelle, sans adresse ni nom de rue, et sans chiffre inventé.
+10. Chaque nœud porte aussi "teaser" : 1 à 2 phrases (260 caractères maximum) affichées dans l'aperçu GRATUIT, à la deuxième personne, qui DONNENT ENVIE en montrant ce que le plan complet contient pour ce point — sans JAMAIS donner d'information directement utilisable : pas de lieu, pas d'adresse, pas de nom d'entreprise ni de concurrent, pas de prix exact, pas de méthode ni d'étape. Ne promets que ce que le "detail" de ce nœud contient vraiment. Exemple de ton : « On a identifié ce qui bloque le plus souvent à cette étape pour un projet comme le tien, et comment l'éviter : tout est détaillé dans ton plan complet. »
 
 ${FEW_SHOT_EXAMPLE}
 

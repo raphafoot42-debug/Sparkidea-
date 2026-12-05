@@ -1,0 +1,89 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { messageLimitFor } from "@/lib/entitlements";
+import { reserveAiMessage } from "@/lib/usage";
+import { generateNodeAlternatives } from "@/lib/ai/node-alternatives";
+import { AI_RIGHTS, schemaForClient, tierLevelFor } from "@/lib/plan-rights";
+import type { SchemaResult } from "@/lib/ai/schema-generator";
+
+// « Changer ce point » dans le tableau de bord :
+// - action "alternatives" : l'IA propose 3 versions de la fiche (compte comme
+//   un message IA, même compteur que le chat) ;
+// - action "replace" : la version choisie remplace l'ancienne fiche. Comme
+//   quand on ajoute un point au plan, les quêtes en attente sont recalculées.
+export const maxDuration = 120;
+
+const Option = z.object({
+  label: z.string().min(2).max(120),
+  comment: z.string().min(2).max(700),
+  detail: z.string().min(2).max(2500),
+});
+
+const BodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("alternatives"), ideaId: z.string().min(1), nodeId: z.string().min(1).max(40) }),
+  z.object({ action: z.literal("replace"), ideaId: z.string().min(1), nodeId: z.string().min(1).max(40), option: Option }),
+]);
+
+export async function POST(req: NextRequest) {
+  let user;
+  try {
+    user = await requireUser();
+  } catch {
+    return NextResponse.json({ error: "Non connecté." }, { status: 401 });
+  }
+  if (!hasDashboardAccess(user)) {
+    return NextResponse.json({ error: "Ton abonnement est terminé : cette fonction est en pause." }, { status: 403 });
+  }
+
+  const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  const body = parsed.data;
+
+  const idea = await db.idea.findFirst({ where: { id: body.ideaId, userId: user.id } });
+  if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  const schema = JSON.parse(idea.schemaData) as SchemaResult;
+  const node = schema.nodes.find((n) => n.id === body.nodeId);
+  if (!node) return NextResponse.json({ error: "Point introuvable." }, { status: 404 });
+  const level = tierLevelFor(user);
+
+  if (body.action === "alternatives") {
+    const isTrial = user.subscriptionStatus === "TRIAL";
+    const reservation = await reserveAiMessage({
+      userId: user.id,
+      isTrial,
+      source: "schema",
+      monthlyLimit: messageLimitFor(user),
+      trialLimit: TRIAL_MESSAGE_LIMIT,
+    });
+    if (!reservation.ok) {
+      return NextResponse.json({ error: "Tu as atteint ta limite de messages IA pour ce mois-ci.", limitReached: true }, { status: 429 });
+    }
+    try {
+      const options = await generateNodeAlternatives({ schema, nodeId: node.id, rawInput: idea.rawInput, model: AI_RIGHTS[level].model });
+      if (options.length === 0) throw new Error("Aucune option exploitable.");
+      return NextResponse.json({ options });
+    } catch (err) {
+      await reservation.release();
+      console.error("[api/plan/node] Alternatives impossibles :", err);
+      return NextResponse.json({ error: "L'IA n'a pas pu proposer d'options, réessaie." }, { status: 500 });
+    }
+  }
+
+  // action "replace" : on garde l'identité de la fiche (id, type, rattachement)
+  // et on remplace son contenu. Les photos et l'exemple de l'ancienne version
+  // ne correspondent plus : on les retire.
+  const { example: _example, images: _images, imageCredits: _credits, imageUrl: _imageUrl, ...kept } = node;
+  const updatedNode = { ...kept, label: body.option.label, comment: body.option.comment, detail: body.option.detail };
+  const updated: SchemaResult = { ...schema, nodes: schema.nodes.map((n) => (n.id === node.id ? updatedNode : n)) };
+
+  await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify(updated) } });
+  await db.historyEntry.create({
+    data: { ideaId: idea.id, type: "schema_update", summary: `Point modifié : « ${node.label} » → « ${body.option.label} »` },
+  });
+  await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
+
+  return NextResponse.json({ schema: schemaForClient(updated, level) });
+}

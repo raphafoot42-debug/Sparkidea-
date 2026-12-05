@@ -80,41 +80,61 @@ function teaserOf(detail: string): { teaser: string; hiddenSteps: number } {
 // Version gratuite de la concurrence : les totaux réels de chaque groupe,
 // mais UN seul exemple (le dernier de la première liste, donc pas forcément
 // le plus proche ni le plus pertinent). Le reste part dans l'enveloppe.
+// Concurrence gratuite : seulement les NOMBRES (combien d'entreprises sont
+// déjà là). Aucun nom ni adresse : c'est réservé aux inscrits (décidé avec
+// Raphaël le 05/12, avant on montrait un exemple réel).
 function freeMarket(market: MarketScan): MarketScan {
   return {
     ...market,
     locked: true,
-    groups: market.groups.map((g, i) => ({
-      ...g,
-      items: i === 0 && g.items.length > 0 ? [g.items[g.items.length - 1]] : [],
-    })),
+    groups: market.groups.map((g) => ({ ...g, items: [] })),
   };
 }
 
+const COMMENT_SUFFIX = "::comment";
+const EXAMPLE_SUFFIX = "::example";
+
+// Plan gratuit (décidé avec Raphaël le 05/12 : « donner envie, pas donner les
+// infos »). Chaque fiche ne montre que son titre et une ACCROCHE écrite par
+// l'IA, qui dit ce que le plan contient sans rien de directement utilisable.
+// Le résumé, le détail (toutes les étapes) et l'exemple concret sont scellés,
+// et rendus à l'inscription ou au paiement.
 export function redactFreeSchema(
   schema: SchemaResult,
   market: MarketScan | null = null
 ): { schema: SchemaResult & { market?: MarketScan }; sealed: string | null } {
   const full: SealedDetails = {};
   const nodes = schema.nodes.map((node) => {
-    const { teaser, hiddenSteps } = teaserOf(node.detail || "");
-    if (teaser === node.detail) return node;
-    full[node.id] = node.detail;
-    return { ...node, detail: teaser, locked: true, lockedSteps: hiddenSteps };
+    const detail = node.detail || "";
+    const stepCount = (detail.match(/(^|\s)\d{1,2}\)\s/g) ?? []).length;
+    const teaser = node.teaser?.trim() || teaserOf(detail).teaser;
+    full[node.id] = detail;
+    full[node.id + COMMENT_SUFFIX] = node.comment;
+    if (node.example) full[node.id + EXAMPLE_SUFFIX] = node.example;
+    const { example: _example, ...rest } = node;
+    return {
+      ...rest,
+      comment: teaser,
+      detail: "",
+      locked: true,
+      lockedSteps: Math.max(stepCount, 1),
+      ...(node.example ? { lockedExample: true } : {}),
+    };
   });
   if (market) full[MARKET_KEY] = JSON.stringify(market);
-  const sealed = Object.keys(full).length > 0 ? seal(full) : null;
+  const sealed = seal(full);
   // Sans clé de chiffrement (SESSION_SECRET absent), on ne verrouille pas :
   // mieux vaut un gratuit trop généreux qu'un client qui perd son plan.
-  if (Object.keys(full).length > 0 && !sealed) {
+  if (!sealed) {
     return { schema: market ? { ...schema, market } : schema, sealed: null };
   }
   return { schema: { ...schema, nodes, ...(market ? { market: freeMarket(market) } : {}) }, sealed };
 }
 
-// À l'inscription ou au paiement : remet le détail complet dans chaque fiche
-// verrouillée. Si l'enveloppe est absente ou invalide, on garde les aperçus
-// (et le marquage « verrouillé » est retiré pour ne pas bloquer un abonné).
+// À l'inscription ou au paiement : remet le résumé, le détail complet et
+// l'exemple de chaque fiche verrouillée. Si l'enveloppe est absente ou
+// invalide, on garde les aperçus (et le marquage « verrouillé » est retiré
+// pour ne pas bloquer un abonné).
 export function restoreFullSchema(schemaData: unknown, sealed: unknown): unknown {
   if (!schemaData || typeof schemaData !== "object") return schemaData;
   const schema = schemaData as SchemaResult;
@@ -136,12 +156,21 @@ export function restoreFullSchema(schemaData: unknown, sealed: unknown): unknown
     ...schema,
     ...(market ? { market } : {}),
     nodes: schema.nodes.map((node) => {
-      const { locked: _locked, lockedSteps: _lockedSteps, ...rest } = node as typeof node & {
-        locked?: boolean;
-        lockedSteps?: number;
-      };
+      const {
+        locked: _locked,
+        lockedSteps: _lockedSteps,
+        lockedExample: _lockedExample,
+        ...rest
+      } = node as typeof node & { locked?: boolean; lockedSteps?: number; lockedExample?: boolean };
       const fullDetail = details?.[node.id];
-      return typeof fullDetail === "string" ? { ...rest, detail: fullDetail } : rest;
+      const fullComment = details?.[node.id + COMMENT_SUFFIX];
+      const fullExample = details?.[node.id + EXAMPLE_SUFFIX];
+      return {
+        ...rest,
+        ...(typeof fullDetail === "string" && fullDetail ? { detail: fullDetail } : {}),
+        ...(typeof fullComment === "string" && fullComment ? { comment: fullComment } : {}),
+        ...(typeof fullExample === "string" && fullExample ? { example: fullExample } : {}),
+      };
     }),
   };
 }

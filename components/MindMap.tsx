@@ -206,6 +206,54 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
   // (pas de changement de route), refermé pour revenir au schéma propre.
   const [expandedNodeId, setExpandedNodeId] = useState<string | null>(null);
 
+  // Tableau de bord : « M'expliquer ce point » (dans le chat) et « Changer ce
+  // point » (l'IA propose 3 versions, le client choisit, voir /api/plan/node).
+  type Alternative = { title: string; label: string; comment: string; detail: string };
+  const [alt, setAlt] = useState<{ nodeId: string; loading: boolean; applying: boolean; error: string | null; options: Alternative[] } | null>(null);
+
+  function explainNode(n: SchemaResult["nodes"][number]) {
+    setExpandedNodeId(null);
+    sendMessage(
+      `Explique-moi simplement ce point de mon plan : « ${n.label} ». Qu'est-ce que ça veut dire pour mon projet, et par quoi je commence concrètement ?`
+    );
+  }
+
+  async function loadAlternatives(nodeId: string) {
+    if (!ideaId) return;
+    setAlt({ nodeId, loading: true, applying: false, error: null, options: [] });
+    try {
+      const res = await fetch("/api/plan/node", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "alternatives", ideaId, nodeId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "L'IA n'a pas pu proposer d'options, réessaie.");
+      setAlt({ nodeId, loading: false, applying: false, error: null, options: data.options ?? [] });
+    } catch (err) {
+      setAlt({ nodeId, loading: false, applying: false, error: err instanceof Error ? err.message : "Erreur.", options: [] });
+    }
+  }
+
+  async function applyAlternative(nodeId: string, option: Alternative) {
+    if (!ideaId || !alt) return;
+    setAlt({ ...alt, applying: true, error: null });
+    try {
+      const res = await fetch("/api/plan/node", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "replace", ideaId, nodeId, option: { label: option.label, comment: option.comment, detail: option.detail } }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.schema) throw new Error(data.error ?? "La modification a échoué, réessaie.");
+      if (onSchemaChange) onSchemaChange(data.schema);
+      setAlt(null);
+      setExpandedNodeId(null);
+    } catch (err) {
+      setAlt({ ...alt, applying: false, error: err instanceof Error ? err.message : "Erreur." });
+    }
+  }
+
   // FIX : window n'existe pas côté serveur. Next.js rend les composants
   // "use client" une première fois côté serveur pour le HTML initial, donc
   // toute lecture directe de window.innerWidth/innerHeight dans le JSX
@@ -398,8 +446,10 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
   }
 
   // --- Chat ---
-  async function sendMessage() {
-    const msg = chatInput.trim();
+  // override : texte envoyé directement (ex. « M'expliquer ce point »).
+  // Quand la fonction sert de onClick, on reçoit l'événement : on l'ignore.
+  async function sendMessage(override?: unknown) {
+    const msg = (typeof override === "string" ? override : chatInput).trim();
     if ((!msg && !attachment) || chatBusy) return;
     if (freeChatLocked) {
       setChatError("Ton schéma est prêt. Crée ton compte pour continuer la conversation et le suivi de ton projet.");
@@ -966,6 +1016,73 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 18, lineHeight: 1.3 }}>
                 {n.label}
               </h2>
+
+              {/* Tableau de bord : comprendre ou changer ce point avec l'IA. */}
+              {!freeMode && ideaId && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
+                  <button type="button" className="btn-secondary" onClick={() => explainNode(n)} style={{ fontSize: 13 }}>
+                    💬 M&apos;expliquer ce point
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => loadAlternatives(n.id)}
+                    disabled={alt?.nodeId === n.id && (alt.loading || alt.applying)}
+                    style={{ fontSize: 13 }}
+                  >
+                    ✏️ Changer ce point
+                  </button>
+                </div>
+              )}
+
+              {!freeMode && alt && alt.nodeId === n.id && (
+                <div className="panel" style={{ padding: "16px 18px", marginBottom: 20, borderColor: "rgba(34,211,238,0.4)" }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 10 }}>
+                    {alt.loading ? "L'IA prépare 3 autres versions de ce point…" : "Choisis la version qui te convient"}
+                  </div>
+                  {alt.loading && (
+                    <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden", position: "relative" }}>
+                      <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", borderRadius: 999, background: "linear-gradient(90deg, var(--line), var(--line2))", animation: "spark-indeterminate 1.3s ease-in-out infinite" }} />
+                      <style>{`@keyframes spark-indeterminate { 0% { left: -35%; } 100% { left: 100%; } }`}</style>
+                    </div>
+                  )}
+                  {!alt.loading && alt.options.length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {alt.options.map((o, i) => (
+                        <button
+                          key={o.title + i}
+                          type="button"
+                          disabled={alt.applying}
+                          onClick={() => applyAlternative(n.id, o)}
+                          style={{
+                            all: "unset",
+                            cursor: alt.applying ? "wait" : "pointer",
+                            padding: "12px 14px",
+                            borderRadius: 12,
+                            border: i === 0 ? "1px solid rgba(34,211,238,0.55)" : "1px solid var(--border)",
+                            background: i === 0 ? "rgba(34,211,238,0.07)" : "rgba(255,255,255,0.03)",
+                          }}
+                        >
+                          <div style={{ fontSize: 14, fontWeight: 600 }}>
+                            {o.title}
+                            {i === 0 && (
+                              <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: "#05070a", background: "var(--line)", borderRadius: 999, padding: "1px 7px" }}>
+                                Conseillé
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4, lineHeight: 1.5 }}>{o.comment}</div>
+                        </button>
+                      ))}
+                      <button type="button" className="btn-secondary" onClick={() => setAlt(null)} style={{ alignSelf: "flex-start", fontSize: 12.5 }}>
+                        Garder la version actuelle
+                      </button>
+                    </div>
+                  )}
+                  {alt.applying && <div style={{ fontSize: 12.5, color: "#cbd5e1", marginTop: 10 }}>Mise à jour de ton plan…</div>}
+                  {alt.error && <div style={{ fontSize: 12.5, color: "#fca5a5", marginTop: 10 }}>{alt.error}</div>}
+                </div>
+              )}
               {/* Photos d'exemple (banque d'images Pexels) : pour se projeter,
                   sans rien dévoiler du « comment faire » ni des prix. */}
               {(() => {
@@ -1014,6 +1131,25 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   <div style={{ fontSize: 14, lineHeight: 1.6, color: "#e2e8f0" }}>{n.example}</div>
                 </div>
               )}
+              {/* Plan gratuit : l'exemple existe mais reste verrouillé. */}
+              {!n.example && n.lockedExample && (
+                <div
+                  style={{
+                    marginTop: 16,
+                    padding: "12px 14px",
+                    borderRadius: 12,
+                    background: "rgba(255,255,255,0.03)",
+                    borderLeft: "3px solid var(--line)",
+                  }}
+                >
+                  <div style={{ fontSize: 11, color: "var(--line)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>
+                    🔒 Exemple concret
+                  </div>
+                  <div style={{ fontSize: 14, lineHeight: 1.6, color: "var(--muted)" }}>
+                    Un exemple concret, adapté à ton projet, t&apos;attend dans ton plan complet.
+                  </div>
+                </div>
+              )}
 
               {/* Fiche verrouillée (résultat gratuit, voir lib/redact.ts) : la
                   suite existe déjà, elle est scellée côté serveur et sera
@@ -1030,12 +1166,16 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                 >
                   <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 6 }}>
                     🔒 {n.lockedSteps && n.lockedSteps > 0
-                      ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} de plus sont déjà prêtes pour ton projet`
+                      ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} concrète${n.lockedSteps > 1 ? "s" : ""} déjà prête${n.lockedSteps > 1 ? "s" : ""} pour ton projet`
                       : "La suite de cette fiche est déjà prête pour ton projet"}
                   </div>
                   <div style={{ fontSize: 13.5, color: "#cbd5e1", lineHeight: 1.6, marginBottom: 14 }}>
-                    Le plan complet, adapté à tes réponses : quoi faire, dans quel ordre et avec qui. Débloque-le avec ton
-                    essai gratuit de 7 jours, sans carte bancaire.
+                    {n.type === "risk"
+                      ? "Le détail de ce piège pour ton projet, et comment l'éviter pas à pas, est déjà prêt."
+                      : n.type === "win"
+                        ? "Comment saisir cette opportunité, concrètement et dans l'ordre, est déjà prêt pour toi."
+                        : "Quoi faire exactement, dans quel ordre et comment : tout est déjà prêt pour cette étape."}{" "}
+                    Débloque ton plan complet avec 7 jours d&apos;essai gratuit, sans carte bancaire.
                   </div>
                   {onVoirPlus && (
                     <button type="button" onClick={onVoirPlus} className="btn-primary">
