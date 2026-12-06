@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { db } from "./db";
+import { isTestMode } from "./test-mode";
 import { DEVICE_COOKIE, getOrCreateDeviceId } from "./device-lock";
 
 // ---------------------------------------------------------------------------
@@ -53,6 +54,8 @@ export function deviceCookieOptions() {
 }
 
 export async function isTrialAllowed(deviceId: string, ipHash: string | null): Promise<boolean> {
+  // Mode test (lib/test-mode.ts) : plusieurs essais possibles sur le même appareil.
+  if (isTestMode()) return true;
   const deviceClaim = await db.trialClaim.findFirst({ where: { deviceHash: deviceId } });
   if (deviceClaim) return false;
 

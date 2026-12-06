@@ -12,6 +12,7 @@ import { redactFreeSchema, restoreFullSchema } from "@/lib/redact";
 import { marketBriefForAI } from "@/lib/competitors";
 import type { WithMarket } from "@/lib/market-types";
 import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
+import { limitOrTest } from "@/lib/test-mode";
 
 // ---------------------------------------------------------------------------
 // Affinage du plan gratuit, SUR la page du plan (décidé avec Raphaël le
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
       }
       qa = [...qa, answer];
 
-      const planLimit = await rateLimit(`refine-plan:${ip}`, 15, 24 * 3600);
+      const planLimit = await rateLimit(`refine-plan:${ip}`, limitOrTest(15), 24 * 3600);
       if (!planLimit.ok) {
         return tooMany("Tu as atteint la limite d'affinages gratuits pour aujourd'hui. Crée ton compte pour continuer.", planLimit.retryAfterSeconds);
       }

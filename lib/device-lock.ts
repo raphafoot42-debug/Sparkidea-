@@ -1,3 +1,4 @@
+import { isTestMode } from "./test-mode";
 import { db } from "./db";
 
 const LOCK_DURATION_DAYS = 5;
@@ -20,6 +21,8 @@ export function getOrCreateDeviceId(
 }
 
 export async function isDeviceLocked(deviceId: string): Promise<boolean> {
+  // Mode test (lib/test-mode.ts) : on peut refaire des analyses librement.
+  if (isTestMode()) return false;
   const lock = await db.deviceLock.findUnique({ where: { deviceHash: deviceId } });
   if (!lock) return false;
 

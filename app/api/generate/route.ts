@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
+import { limitOrTest } from "@/lib/test-mode";
 import { z } from "zod";
 import {
   askClarifyingQuestion,
@@ -152,7 +153,7 @@ export async function POST(req: NextRequest) {
     // 12 s au maximum ; ne lève jamais d'erreur (null si rien).
     // Plan complet (l'étape la plus coûteuse) : 6 par jour et par connexion
     // (une famille ou un bureau partage souvent la même connexion).
-    const planLimit = await rateLimit(`generate-plan:${ip}`, 6, 24 * 3600);
+    const planLimit = await rateLimit(`generate-plan:${ip}`, limitOrTest(6), 24 * 3600);
     if (!planLimit.ok) {
       return tooMany(
         "Tu as atteint la limite d'analyses gratuites pour aujourd'hui. Crée un compte pour continuer avec ton projet.",

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { answerChatMessage, type SchemaResult } from "@/lib/ai/schema-generator";
 import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
+import { limitOrTest } from "@/lib/test-mode";
 
 // Chat du résultat gratuit. Avant, la limite de messages n'existait que dans
 // le navigateur : n'importe qui pouvait s'en servir comme d'une IA gratuite et
@@ -20,7 +21,7 @@ const BodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const limit = await rateLimit(`chat-free:${clientIp(req)}`, 12, 24 * 3600);
+  const limit = await rateLimit(`chat-free:${clientIp(req)}`, limitOrTest(12), 24 * 3600);
   if (!limit.ok) {
     return tooMany("Tu as atteint la limite de messages gratuits. Crée ton compte pour continuer la conversation.", limit.retryAfterSeconds);
   }
