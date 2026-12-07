@@ -110,6 +110,7 @@ export default function ResultPage() {
         onSchemaChange={handleSchemaChange}
         freeMode
         onVoirPlus={handleVoirPlus}
+        rightInset={!!idea && !refineDone ? 366 : 0}
       />
 
       {/* Inscription, en haut à droite, au prénom du visiteur s'il l'a donné. */}
@@ -338,7 +339,7 @@ function PlanListView({
                 <div style={{ fontSize: 12.5, color: "var(--line)", marginTop: 10 }}>
                   🔒{" "}
                   {n.lockedSteps && n.lockedSteps > 0
-                    ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} de plus déjà prête${n.lockedSteps > 1 ? "s" : ""}`
+                    ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} déjà prête${n.lockedSteps > 1 ? "s" : ""}${n.lockedLinks ? ` · ${n.lockedLinks} lien${n.lockedLinks > 1 ? "s" : ""} officiel${n.lockedLinks > 1 ? "s" : ""}` : ""}`
                     : "La suite est déjà prête"}
                 </div>
               )}

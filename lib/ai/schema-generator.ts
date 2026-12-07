@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { searchExamplePhotos } from "@/lib/images";
+import { cleanLinkIds, linkCatalogForAI, linkCatalogWithUrlsForAI } from "@/lib/official-links";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); 
 
@@ -73,6 +74,12 @@ export const NodeSchema = z.object({
   teaser: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 320) : undefined), z.string().optional()),
   // Plan gratuit : l'exemple existe mais il est verrouillé (voir lib/redact.ts).
   lockedExample: z.boolean().optional(),
+  // Liens officiels utiles (identifiants de lib/official-links.ts, jamais
+  // une adresse écrite par l'IA). Tolérant : les identifiants inconnus sont
+  // retirés au lieu de rejeter le plan.
+  links: z.preprocess(cleanLinkIds, z.array(z.string()).max(3).optional()),
+  // Plan gratuit : nombre de liens officiels verrouillés.
+  lockedLinks: z.number().optional(),
   // Mots-clés EN ANGLAIS pour chercher les photos (écrits par l'IA).
   // Tolérant : si l'IA écrit autre chose qu'un texte (null, nombre…), on
   // ignore le champ au lieu de rejeter tout le plan.
@@ -181,6 +188,9 @@ RÈGLES STRICTES :
 8. Chaque nœud "risk" ou "win" porte un champ "step" : l'id du nœud "todo" auquel il se rattache (l'étape où ce piège ou cette opportunité se présente). Chaque nœud porte aussi "imageQuery" : 2 à 3 mots EN ANGLAIS décrivant une SCÈNE VISIBLE (un lieu, un objet, des gens en action), jamais une notion abstraite (pas de "zoning", "legal", "strategy"), qui COMMENCE par le sujet principal de l'activité (ex. "paintball field", "paintball players", "bakery oven", "dive shop").
 9. Chaque nœud porte aussi "example" : UNE phrase qui commence par « Par exemple, » et illustre concrètement ce point pour CE projet (une situation, un geste, un cas typique), sans nom d'entreprise réelle, sans adresse ni nom de rue, et sans chiffre inventé.
 10. Chaque nœud porte aussi "teaser" : 1 à 2 phrases (260 caractères maximum) affichées dans l'aperçu GRATUIT, à la deuxième personne, qui DONNENT ENVIE en montrant ce que le plan complet contient pour ce point — sans JAMAIS donner d'information directement utilisable : pas de lieu, pas d'adresse, pas de nom d'entreprise ni de concurrent, pas de prix exact, pas de méthode ni d'étape. Ne promets que ce que le "detail" de ce nœud contient vraiment. Exemple de ton : « On a identifié ce qui bloque le plus souvent à cette étape pour un projet comme le tien, et comment l'éviter : tout est détaillé dans ton plan complet. »
+11. Chaque nœud peut porter "links" : 0 à 3 identifiants pris UNIQUEMENT dans la liste ci-dessous, ceux des pages officielles qui aident VRAIMENT à faire ce point pour CE projet (ex. vente en ligne → "e-commerce", "mentions-site", "cgv" ; salarié qui crée à côté → "cumul-salarie"). Aucun lien plutôt qu'un lien hors sujet. N'écris jamais d'adresse web toi-même.
+LIENS OFFICIELS DISPONIBLES (identifiant : sujet) :
+${linkCatalogForAI()}
 
 ${FEW_SHOT_EXAMPLE}
 
@@ -268,7 +278,14 @@ export async function askClarifyingQuestion(
   const historyText =
     qaHistory.length === 0
       ? "(aucune question posée pour l'instant)"
-      : qaHistory.map((t, i) => `Q${i + 1}: ${t.question}\nR${i + 1}: ${t.answer}`).join("\n\n");
+      : qaHistory
+          .map((t, i) => {
+            // « Passer » : le client ne veut pas répondre. Ce point est réglé,
+            // l'IA ne doit plus le redemander (bug vu au test du 07/12).
+            const a = t.answer === "(question passée)" ? "(le client a passé cette question : considère ce point comme réglé, ne le redemande pas)" : t.answer;
+            return `Q${i + 1}: ${t.question}\nR${i + 1}: ${a}`;
+          })
+          .join("\n\n");
 
   const system = `Tu es le moteur d'analyse du produit "Spark Idea". Avant de dessiner le plan d'un créateur d'entreprise, tu t'assures de connaître les 4 INFORMATIONS ESSENTIELLES de son projet — rien de plus. Décidé avec le fondateur : peu de questions, uniquement celles sans lesquelles le plan serait faux.
 
@@ -456,17 +473,40 @@ export async function answerChatMessage(
   // ce chat ne peut jamais savoir qu'un client a déjà du revenu réel, et
   // continue à poser des questions de démarrage même une fois que le
   // projet a dépassé ce stade.
-  latestCheckIn: { clients: number; revenue: number; audience: number } | null = null
+  latestCheckIn: { clients: number; revenue: number; audience: number } | null = null,
+  // Puissance de l'IA selon le forfait (lib/plan-rights.ts, AI_RIGHTS) et
+  // contexte du projet (réponses du créateur). Avant le 07/12, ce chat
+  // utilisait toujours le modèle standard avec des réponses courtes, même
+  // pour Élite et VIP.
+  opts: { model?: string; maxTokens?: number; projectContext?: string } = {}
 ): Promise<{ reply: string; newNode?: z.infer<typeof NodeSchema> }> {
   const checkInLine = latestCheckIn
     ? `\nCHIFFRES RÉELS DÉCLARÉS : ${latestCheckIn.clients} clients, ${latestCheckIn.revenue}€ de revenu, ${latestCheckIn.audience} d'audience. S'il y a du revenu réel (> 0€), ne pose plus de questions de démarrage (cible, différenciation de base) — pose plutôt des questions de palier suivant : automatisation, délégation, structure pour encaisser plus sans plus travailler, ou nouveau canal de revenu. Adapte-toi précisément à ce stade, pas à un stade générique.\n`
     : "";
 
+  // Fiches allégées : pas de photos ni de crédits (inutiles à l'IA, coûteux).
+  const slimNodes = currentSchema.nodes.map((n) => ({
+    id: n.id,
+    type: n.type,
+    label: n.label,
+    comment: n.comment,
+    detail: n.detail,
+    ...(n.step ? { step: n.step } : {}),
+    ...(n.example ? { example: n.example } : {}),
+  }));
+  const contextLine = opts.projectContext ? `\nCE QUE LE CRÉATEUR A DIT DE SON PROJET :\n${opts.projectContext.slice(0, 3000)}\n` : "";
+
   const system = `Tu es l'assistant IA de Spark Idea. Tu discutes avec l'utilisateur UNIQUEMENT à propos du projet "${currentSchema.projectTitle}", dont voici l'état actuel du schéma :
 
-${JSON.stringify(currentSchema.nodes, null, 2)}
-${checkInLine}
+${JSON.stringify(slimNodes, null, 2)}
+${contextLine}${checkInLine}
+PAGES OFFICIELLES QUE TU PEUX CITER (adresse exacte, aucune autre) :
+${linkCatalogWithUrlsForAI()}
+
 RÈGLES :
+- Si l'utilisateur te demande d'EXPLIQUER un point de son plan : explique-le simplement et concrètement pour SON projet (ce que ça veut dire, pourquoi c'est important pour lui, par quoi commencer cette semaine), en t'appuyant sur le détail de la fiche. Ne réponds pas par une question dans ce cas. Termine si utile par la page officielle qui l'aide (adresse exacte de la liste ci-dessus).
+- N'écris jamais d'adresse web qui n'est pas dans la liste ci-dessus, n'invente ni règle, ni montant, ni nom d'entreprise. Tout montant est une estimation en fourchette.
+- Mise en forme : phrases courtes, paragraphes courts, listes « 1) 2) 3) » pour les étapes. Pas de titres markdown, pas de gras avec des étoiles.
 - Tu as accès à l'historique récent de cette conversation ci-dessous — appuie-toi dessus. Si tu as proposé plusieurs options (A/B, ou une liste) dans un message précédent, et que l'utilisateur répond juste "la première", "option A", ou une réponse courte qui ne fait sens qu'à la lumière de ce que TU viens de proposer, comprends la référence au lieu de redemander de préciser.
 - Si l'utilisateur semble parler d'un AUTRE projet (une idée clairement différente, pas liée au projet actuel), signale-le-lui honnêtement et demande confirmation avant de continuer — mais seulement si tu as un vrai doute. Ne demande pas systématiquement, ça deviendrait lourd.
 - Le schéma ci-dessus est un premier jet généré à partir d'une simple description — il reste volontairement général. Ton rôle dans cette conversation est de le compléter : repère ce qui est encore vague ou manquant (cible précise, différenciation réelle, modèle de revenu concret...) et pose UNE question ciblée à la fois pour le préciser, plutôt que d'attendre que l'utilisateur devine quoi te dire.
@@ -485,8 +525,9 @@ RÈGLES :
     : userMessage;
 
   const message = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 600,
+    model: opts.model ?? "claude-sonnet-4-6",
+    // Marge pour l'enveloppe JSON : une réponse coupée casserait le JSON.
+    max_tokens: Math.max(1000, (opts.maxTokens ?? 600) + 400),
     system,
     messages: [...historyMessages, { role: "user", content: userContent }],
   });
@@ -506,6 +547,16 @@ RÈGLES :
     // Filet de sécurité : si jamais le JSON est mal formé, on renvoie au moins
     // le texte brut plutôt que de faire planter la conversation.
     console.error("[answerChatMessage] JSON invalide, fallback texte brut :", textBlock.text, err);
+    // Réponse coupée ou JSON abîmé : on récupère quand même le texte de
+    // "reply" plutôt que d'afficher du JSON brut au client.
+    const m = textBlock.text.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
+    if (m) {
+      try {
+        return { reply: JSON.parse(`"${m[1]}"`) };
+      } catch {
+        return { reply: m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"') };
+      }
+    }
     return { reply: textBlock.text };
   }
 }

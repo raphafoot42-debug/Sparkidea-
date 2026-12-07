@@ -8,6 +8,7 @@ import { reserveAiMessage } from "@/lib/usage";
 import { generateNodeAlternatives } from "@/lib/ai/node-alternatives";
 import { AI_RIGHTS, schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
+import { cleanLinkIds } from "@/lib/official-links";
 
 // « Changer ce point » dans le tableau de bord :
 // - action "alternatives" : l'IA propose 3 versions de la fiche (compte comme
@@ -20,6 +21,7 @@ const Option = z.object({
   label: z.string().min(2).max(120),
   comment: z.string().min(2).max(700),
   detail: z.string().min(2).max(2500),
+  links: z.array(z.string().max(40)).max(3).optional(),
 });
 
 const BodySchema = z.discriminatedUnion("action", [
@@ -75,8 +77,15 @@ export async function POST(req: NextRequest) {
   // action "replace" : on garde l'identité de la fiche (id, type, rattachement)
   // et on remplace son contenu. Les photos et l'exemple de l'ancienne version
   // ne correspondent plus : on les retire.
-  const { example: _example, images: _images, imageCredits: _credits, imageUrl: _imageUrl, ...kept } = node;
-  const updatedNode = { ...kept, label: body.option.label, comment: body.option.comment, detail: body.option.detail };
+  const { example: _example, images: _images, imageCredits: _credits, imageUrl: _imageUrl, links: _links, ...kept } = node;
+  const links = cleanLinkIds(body.option.links);
+  const updatedNode = {
+    ...kept,
+    label: body.option.label,
+    comment: body.option.comment,
+    detail: body.option.detail,
+    ...(links ? { links } : {}),
+  };
   const updated: SchemaResult = { ...schema, nodes: schema.nodes.map((n) => (n.id === node.id ? updatedNode : n)) };
 
   await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify(updated) } });

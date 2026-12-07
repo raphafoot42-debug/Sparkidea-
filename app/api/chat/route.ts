@@ -7,6 +7,10 @@ import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
 import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
 import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
+import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
+
+// Élite et VIP utilisent Claude Opus : on laisse le temps de répondre.
+export const maxDuration = 120;
 
 const BodySchema = z.object({
   ideaId: z.string(),
@@ -133,7 +137,16 @@ export async function POST(req: NextRequest) {
       orderBy: { createdAt: "desc" },
       select: { clients: true, revenue: true, audience: true },
     });
-    const result = await answerChatMessage(currentSchema, message, history ?? [], image, latestCheckIn);
+    // Puissance et mémoire de l'IA selon le forfait (lib/plan-rights.ts).
+    const rights = AI_RIGHTS[tierLevelFor(user)];
+    const result = await answerChatMessage(
+      currentSchema,
+      message,
+      (history ?? []).slice(-rights.historyMessages),
+      image,
+      latestCheckIn,
+      { model: rights.model, maxTokens: rights.maxTokens, projectContext: idea.rawInput }
+    );
 
     // Changement de comportement volontaire : avant, un "newNode" détecté
     // par l'IA était appliqué directement au schéma, sans que l'utilisateur

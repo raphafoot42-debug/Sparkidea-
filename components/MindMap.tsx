@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
+import { DetailSteps, LockedLinksNote, OfficialLinksList, RichText } from "@/components/PlanDetail";
 
 type Props = {
   schema: SchemaResult;
@@ -12,6 +13,9 @@ type Props = {
   // Sinon : chat gratuit, sans sauvegarde.
   freeMode?: boolean;
   onVoirPlus?: () => void;
+  // Place réservée à droite (panneau « Affine ton plan » sur ordinateur) :
+  // la carte se cadre dans l'espace restant pour que rien ne soit caché.
+  rightInset?: number;
   // Y a-t-il déjà du revenu réel déclaré (CheckIn) sur ce projet ? Sert à
   // redéclencher UNE FOIS la question d'ouverture du panneau quand ce
   // palier est franchi (avant : la question ne se posait qu'une seule
@@ -129,7 +133,7 @@ function StopIcon() {
   );
 }
 
-export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, hasRevenue }: Props) {
+export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, hasRevenue, rightInset = 0 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
@@ -208,7 +212,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
 
   // Tableau de bord : « M'expliquer ce point » (dans le chat) et « Changer ce
   // point » (l'IA propose 3 versions, le client choisit, voir /api/plan/node).
-  type Alternative = { title: string; label: string; comment: string; detail: string };
+  type Alternative = { title: string; label: string; comment: string; detail: string; links?: string[] };
   const [alt, setAlt] = useState<{ nodeId: string; loading: boolean; applying: boolean; error: string | null; options: Alternative[] } | null>(null);
 
   function explainNode(n: SchemaResult["nodes"][number]) {
@@ -242,7 +246,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
       const res = await fetch("/api/plan/node", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "replace", ideaId, nodeId, option: { label: option.label, comment: option.comment, detail: option.detail } }),
+        body: JSON.stringify({ action: "replace", ideaId, nodeId, option: { label: option.label, comment: option.comment, detail: option.detail, links: option.links } }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.schema) throw new Error(data.error ?? "La modification a échoué, réessaie.");
@@ -314,17 +318,20 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
   }, []);
 
   // Cadrage au départ : tout le plan visible, centré (en haut sur téléphone).
-  const fitKey = `${narrow}-${basePositions.length}-${Math.round(viewport.w)}-${Math.round(viewport.h)}`;
+  // Sur ordinateur, le panneau d'affinage (à droite) ne doit pas cacher une
+  // étape (vu au test du 07/12) : on cadre la carte à sa gauche.
+  const inset = !narrow && viewport.w >= 1000 ? rightInset : 0;
+  const fitKey = `${narrow}-${basePositions.length}-${Math.round(viewport.w)}-${Math.round(viewport.h)}-${inset}`;
   useEffect(() => {
     if (viewport.w === 0) return;
     const b = boundsRef.current;
-    const availH = viewport.h - (freeMode ? 170 : 120);
-    const s = Math.min(1, Math.max(0.45, Math.min((viewport.w - 40) / Math.max(1, b.maxX - b.minX), narrow ? 1 : availH / Math.max(1, b.maxY - b.minY))));
+    const availH = viewport.h - (freeMode ? 190 : 120);
+    const s = Math.min(1, Math.max(0.45, Math.min((viewport.w - 40 - inset) / Math.max(1, b.maxX - b.minX), narrow ? 1 : availH / Math.max(1, b.maxY - b.minY))));
     setScale(s);
     if (narrow) {
       setPan(clampPan({ x: -((b.minX + b.maxX) / 2) * s, y: (freeMode ? 80 : 90) - viewport.h / 2 - b.minY * s }, s));
     } else {
-      setPan(clampPan({ x: -((b.minX + b.maxX) / 2) * s, y: (freeMode ? -10 : 10) - ((b.minY + b.maxY) / 2) * s }, s));
+      setPan(clampPan({ x: -((b.minX + b.maxX) / 2) * s - inset / 2, y: (freeMode ? 0 : 10) - ((b.minY + b.maxY) / 2) * s }, s));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
@@ -776,7 +783,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           Un projet complet = des quêtes qui rapportent vraiment.
         </div>
         <div style={{ fontSize: 13.5, lineHeight: 1.7, color: "#e2e8f0", maxHeight: 140, overflowY: "auto" }}>
-          {aiText || "En cours d'analyse de ton projet..."}
+          {aiText ? <RichText text={aiText} /> : "En cours d'analyse de ton projet..."}
         </div>
         {aiText.trim().endsWith("?") && (
           <button
@@ -800,7 +807,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
             transform: "translateX(-50%)",
             zIndex: 15,
             width: "min(560px, calc(100vw - 24px))",
-            maxHeight: 260,
+            maxHeight: "min(380px, 45vh)",
             overflowY: "auto",
             padding: 14,
             display: "flex",
@@ -815,13 +822,14 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   display: "inline-block",
                   padding: "7px 11px",
                   borderRadius: 9,
-                  fontSize: 12.5,
-                  lineHeight: 1.5,
-                  maxWidth: "85%",
+                  fontSize: 13,
+                  lineHeight: 1.6,
+                  maxWidth: m.role === "user" ? "85%" : "94%",
+                  textAlign: "left",
                   background: m.role === "user" ? "rgba(34,211,238,0.15)" : "var(--surface-subtle)",
                 }}
               >
-                {m.text}
+                {m.role === "assistant" ? <RichText text={m.text} /> : m.text}
               </span>
             </div>
           ))}
@@ -1110,9 +1118,11 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   </div>
                 );
               })()}
-              <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line" }}>
-                {n.detail || n.comment}
-              </p>
+              {n.detail ? (
+                <DetailSteps detail={n.detail} />
+              ) : (
+                <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line" }}>{n.comment}</p>
+              )}
 
               {/* Exemple concret (illustratif, sans nom ni chiffre inventé). */}
               {n.example && (
@@ -1150,6 +1160,10 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   </div>
                 </div>
               )}
+
+              {/* Liens officiels (liste vérifiée) ; verrouillés dans le gratuit. */}
+              <OfficialLinksList ids={n.links} />
+              {!n.links && <LockedLinksNote count={n.lockedLinks} />}
 
               {/* Fiche verrouillée (résultat gratuit, voir lib/redact.ts) : la
                   suite existe déjà, elle est scellée côté serveur et sera

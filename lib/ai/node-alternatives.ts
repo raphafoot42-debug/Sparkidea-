@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
+import { cleanLinkIds, linkCatalogForAI } from "@/lib/official-links";
 
 // « Changer ce point » (tableau de bord) : l'IA propose 3 versions d'une
 // fiche du plan, adaptées au projet, sa recommandation en premier. Le client
@@ -13,6 +14,8 @@ const OptionSchema = z.object({
   label: z.string().min(2).max(120),
   comment: z.string().min(2).max(700),
   detail: z.string().min(2).max(2500),
+  // Liens officiels (identifiants de la liste vérifiée, jamais d'adresse).
+  links: z.preprocess(cleanLinkIds, z.array(z.string()).max(3).optional()),
 });
 export type NodeAlternative = z.infer<typeof OptionSchema>;
 
@@ -46,7 +49,9 @@ RÈGLES :
 1. La PREMIÈRE option est celle que tu recommandes.
 2. Chaque option : "title" (le nom court du choix, 6 mots max, pour le bouton), "label" (le titre de la fiche, moins de 10 mots), "comment" (1-2 phrases, deuxième personne), "detail" (3 à 5 étapes numérotées « 1) … 2) … », concrètes).
 3. Tout montant est une fourchette présentée comme une estimation. Aucun nom d'entreprise réelle, aucune adresse, aucune règle inventée.
-4. Réponds UNIQUEMENT en JSON : {"options":[{"title":"…","label":"…","comment":"…","detail":"…"}, …]}`;
+4. Chaque option peut porter "links" : 0 à 3 identifiants de pages officielles utiles pour cette option, pris UNIQUEMENT dans cette liste (aucun plutôt qu'un hors sujet) :
+${linkCatalogForAI()}
+5. Réponds UNIQUEMENT en JSON : {"options":[{"title":"…","label":"…","comment":"…","detail":"…","links":["…"]}, …]}`;
 
   const message = await anthropic.messages.create({
     model: input.model,

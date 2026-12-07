@@ -43,7 +43,34 @@ const BodySchema = z.object({
 
 type NextQuestion = { kind: "open"; question: string } | { kind: "choice"; question: string; options: string[] };
 
-function enrichedText(idea: string, qa: z.infer<typeof Turn>[]): string {
+// Garde-fou : l'IA ne doit jamais reposer une question déjà posée (même
+// passée). On compare les mots significatifs des deux questions.
+function words(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 3)
+  );
+}
+
+function alreadyAsked(question: string, qa: z.infer<typeof Turn>[]): boolean {
+  const q = words(question);
+  if (q.size === 0) return false;
+  return qa.some((t) => {
+    const prev = words(t.question);
+    let common = 0;
+    q.forEach((w) => {
+      if (prev.has(w)) common++;
+    });
+    return common / Math.min(q.size, prev.size || 1) >= 0.6;
+  });
+}
+
+function enrichedText(idea: string, allQa: z.infer<typeof Turn>[]): string {
+  const qa = allQa.filter((t) => t.answer !== "(question passée)");
   return qa.length === 0
     ? idea
     : `${idea}\n\nInfos complémentaires données par l'utilisateur :\n` + qa.map((t) => `- ${t.question} → ${t.answer}`).join("\n");
@@ -97,7 +124,9 @@ export async function POST(req: NextRequest) {
     const choicesAsked = qa.filter((t) => t.kind === "choice").length;
     if (essentialAsked < ESSENTIAL_MAX) {
       const decision = await askClarifyingQuestion(idea, qa);
-      if (!decision.done && decision.question) next = { kind: "open", question: decision.question };
+      if (!decision.done && decision.question && !alreadyAsked(decision.question, qa)) {
+        next = { kind: "open", question: decision.question };
+      }
     }
     if (!next && choicesAsked < CHOICE_MAX) {
       const choice = await proposeChoice(idea, qa, full);

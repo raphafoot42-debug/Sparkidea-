@@ -542,7 +542,7 @@ export default function HomePage() {
         </h2>
         <p style={{ textAlign: "center", fontSize: 13.5, color: "var(--muted)", maxWidth: 620, margin: "0 auto 28px", lineHeight: 1.6 }}>
           Thomas, plongeur depuis 8 ans, veut ouvrir un magasin de matériel de plongée à Saint-Étienne avec 30 000 €
-          d&apos;économies. Après 6 questions, Spark Idea lui a répondu ceci.
+          d&apos;économies. Après quelques questions, Spark Idea lui a répondu ceci.
         </p>
 
         <div style={{ maxWidth: 940, margin: "0 auto", display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center" }}>
@@ -1028,7 +1028,7 @@ function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall
     <div>
       <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Je prépare ton analyse complète</div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
-        Environ une minute. Ne ferme pas cette page.
+        Une à deux minutes. Ne ferme pas cette page.
       </div>
       <div
         role="progressbar"

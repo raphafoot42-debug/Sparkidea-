@@ -55,28 +55,6 @@ function unseal(sealed: string): SealedDetails | null {
   }
 }
 
-// Coupe le détail juste avant l'étape « 2) » : on garde l'introduction et la
-// première étape. Sans étapes numérotées, on garde ~40 % du texte (180 à 320
-// caractères), coupé de préférence à la fin d'une phrase, sinon à la fin
-// d'un mot avec « … ».
-function teaserOf(detail: string): { teaser: string; hiddenSteps: number } {
-  const stepMatches = detail.match(/\s\d{1,2}\)\s/g) ?? [];
-  const second = detail.search(/\s2\)\s/);
-  if (second > 0) {
-    return { teaser: detail.slice(0, second).trim(), hiddenSteps: Math.max(1, stepMatches.length - 1) };
-  }
-  const target = Math.min(320, Math.max(180, Math.floor(detail.length * 0.4)));
-  if (detail.length <= target + 40) return { teaser: detail, hiddenSteps: 0 };
-  const sentenceEnd = Math.max(
-    detail.lastIndexOf(". ", target + 60),
-    detail.lastIndexOf("! ", target + 60),
-    detail.lastIndexOf("? ", target + 60)
-  );
-  if (sentenceEnd >= 100) return { teaser: detail.slice(0, sentenceEnd + 1).trim(), hiddenSteps: 0 };
-  const cut = detail.lastIndexOf(" ", target);
-  return { teaser: detail.slice(0, cut > 0 ? cut : target).trim() + "…", hiddenSteps: 0 };
-}
-
 // Version gratuite de la concurrence : les totaux réels de chaque groupe,
 // mais UN seul exemple (le dernier de la première liste, donc pas forcément
 // le plus proche ni le plus pertinent). Le reste part dans l'enveloppe.
@@ -93,6 +71,23 @@ function freeMarket(market: MarketScan): MarketScan {
 
 const COMMENT_SUFFIX = "::comment";
 const EXAMPLE_SUFFIX = "::example";
+const LINKS_SUFFIX = "::links";
+
+// Accroche du gratuit. Si l'IA n'en a pas écrit (ou en a écrit une qui
+// ressemble au détail : étapes numérotées, « Comment… : »), on met une
+// phrase fixe : JAMAIS le début du détail (fuite vue au test du 07/12).
+const FALLBACK_TEASER: Record<string, string> = {
+  todo: "On a détaillé comment faire cette étape, dans le bon ordre, pour ta situation — c'est dans ton plan complet.",
+  risk: "On a repéré pourquoi ce point peut te coûter cher, et comment l'éviter — c'est dans ton plan complet.",
+  win: "On a trouvé comment tirer parti de cet atout dans ton projet — c'est dans ton plan complet.",
+};
+
+function safeTeaser(teaser: string | undefined, type: string): string {
+  const t = (teaser || "").trim();
+  const looksLikeDetail = /(^|\s)\d{1,2}[).]\s/.test(t) || /^comment\b[^.]*:/i.test(t);
+  if (t.length >= 20 && !looksLikeDetail) return t;
+  return FALLBACK_TEASER[type] ?? FALLBACK_TEASER.todo;
+}
 
 // Plan gratuit (décidé avec Raphaël le 05/12 : « donner envie, pas donner les
 // infos »). Chaque fiche ne montre que son titre et une ACCROCHE écrite par
@@ -107,11 +102,13 @@ export function redactFreeSchema(
   const nodes = schema.nodes.map((node) => {
     const detail = node.detail || "";
     const stepCount = (detail.match(/(^|\s)\d{1,2}\)\s/g) ?? []).length;
-    const teaser = node.teaser?.trim() || teaserOf(detail).teaser;
+    const teaser = safeTeaser(node.teaser, node.type);
     full[node.id] = detail;
     full[node.id + COMMENT_SUFFIX] = node.comment;
     if (node.example) full[node.id + EXAMPLE_SUFFIX] = node.example;
-    const { example: _example, ...rest } = node;
+    const links = node.links ?? [];
+    if (links.length > 0) full[node.id + LINKS_SUFFIX] = JSON.stringify(links);
+    const { example: _example, links: _links, ...rest } = node;
     return {
       ...rest,
       comment: teaser,
@@ -119,6 +116,7 @@ export function redactFreeSchema(
       locked: true,
       lockedSteps: Math.max(stepCount, 1),
       ...(node.example ? { lockedExample: true } : {}),
+      ...(links.length > 0 ? { lockedLinks: links.length } : {}),
     };
   });
   if (market) full[MARKET_KEY] = JSON.stringify(market);
@@ -160,16 +158,28 @@ export function restoreFullSchema(schemaData: unknown, sealed: unknown): unknown
         locked: _locked,
         lockedSteps: _lockedSteps,
         lockedExample: _lockedExample,
+        lockedLinks: _lockedLinks,
         ...rest
-      } = node as typeof node & { locked?: boolean; lockedSteps?: number; lockedExample?: boolean };
+      } = node as typeof node & { locked?: boolean; lockedSteps?: number; lockedExample?: boolean; lockedLinks?: number };
       const fullDetail = details?.[node.id];
       const fullComment = details?.[node.id + COMMENT_SUFFIX];
       const fullExample = details?.[node.id + EXAMPLE_SUFFIX];
+      let fullLinks: string[] | null = null;
+      const sealedLinks = details?.[node.id + LINKS_SUFFIX];
+      if (typeof sealedLinks === "string") {
+        try {
+          const parsed = JSON.parse(sealedLinks);
+          if (Array.isArray(parsed)) fullLinks = parsed.filter((l): l is string => typeof l === "string").slice(0, 3);
+        } catch {
+          // Enveloppe abîmée : la fiche reste sans liens.
+        }
+      }
       return {
         ...rest,
         ...(typeof fullDetail === "string" && fullDetail ? { detail: fullDetail } : {}),
         ...(typeof fullComment === "string" && fullComment ? { comment: fullComment } : {}),
         ...(typeof fullExample === "string" && fullExample ? { example: fullExample } : {}),
+        ...(fullLinks && fullLinks.length > 0 ? { links: fullLinks } : {}),
       };
     }),
   };
