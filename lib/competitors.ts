@@ -108,16 +108,16 @@ type DirectoryResult = {
   matching_etablissements?: DirectoryEstablishment[];
 };
 
-async function searchDirectory(params: Record<string, string>): Promise<{ total: number; items: MarketBusiness[] } | null> {
-  const qs = new URLSearchParams({ ...params, etat_administratif: "A", per_page: "25", page: "1" });
-  const data = (await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${qs.toString()}`)) as {
-    total_results?: number;
-    results?: DirectoryResult[];
-  } | null;
-  if (!data || !Array.isArray(data.results)) return null;
+type DirectoryPage = { total_results?: number; results?: DirectoryResult[] } | null;
 
+async function fetchDirectoryPage(params: Record<string, string>, page: number): Promise<DirectoryPage> {
+  const qs = new URLSearchParams({ ...params, etat_administratif: "A", per_page: "25", page: String(page) });
+  return (await fetchJson(`https://recherche-entreprises.api.gouv.fr/search?${qs.toString()}`)) as DirectoryPage;
+}
+
+function toBusinesses(results: DirectoryResult[]): MarketBusiness[] {
   const items: MarketBusiness[] = [];
-  for (const r of data.results) {
+  for (const r of results) {
     if (r.statut_diffusion !== "O") continue; // diffusion restreinte : on n'affiche pas
     const etab = (r.matching_etablissements ?? []).find((e) => e.etat_administratif === "A" && e.siret && e.adresse);
     if (!etab || !etab.siret || !etab.adresse) continue;
@@ -130,12 +130,45 @@ async function searchDirectory(params: Record<string, string>): Promise<{ total:
       naf: etab.activite_principale ?? r.activite_principale ?? null,
       siret: etab.siret,
     });
-    if (items.length >= MAX_ITEMS_PER_GROUP) break;
   }
-  return { total: typeof data.total_results === "number" ? data.total_results : items.length, items };
+  return items;
 }
 
-type ScanOptions = { wideZone?: boolean };
+// `since` (veille) : l'annuaire ne trie pas par date et n'affiche que 25
+// entreprises par page. Pour ne rater AUCUNE nouvelle ouverture, on parcourt
+// les pages suivantes (une à la fois, l'annuaire limite le débit) et on
+// remonte en tête toutes celles créées depuis `since`.
+async function searchDirectory(
+  params: Record<string, string>,
+  since?: string,
+  maxPages = 1
+): Promise<{ total: number; items: MarketBusiness[] } | null> {
+  const data = await fetchDirectoryPage(params, 1);
+  if (!data || !Array.isArray(data.results)) return null;
+
+  const items = toBusinesses(data.results).slice(0, MAX_ITEMS_PER_GROUP);
+  const total = typeof data.total_results === "number" ? data.total_results : items.length;
+
+  if (since && total > 25 && maxPages > 1) {
+    const known = new Set(items.map((b) => b.siret));
+    const fresh: MarketBusiness[] = [];
+    const pages = Math.min(maxPages, Math.ceil(total / 25));
+    for (let page = 2; page <= pages; page++) {
+      const next = await fetchDirectoryPage(params, page);
+      if (!next || !Array.isArray(next.results)) break;
+      for (const b of toBusinesses(next.results)) {
+        if (!known.has(b.siret) && b.created && b.created >= since) {
+          known.add(b.siret);
+          fresh.push(b);
+        }
+      }
+    }
+    if (fresh.length > 0) items.unshift(...fresh);
+  }
+  return { total, items };
+}
+
+type ScanOptions = { wideZone?: boolean; since?: string };
 
 // Lance la recherche dans l'annuaire à partir d'une requête déjà connue
 // (activités, mot-clé, commune). Toutes les recherches partent EN MÊME TEMPS,
@@ -145,13 +178,18 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
   const { commune, keyword, activities } = query;
   const groups: MarketGroup[] = [];
   const seen = new Set<string>();
+  const since = options.since;
 
   const [activityResults, keywordResult, wideResults] = await Promise.all([
-    Promise.all(activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }))),
-    keyword ? searchDirectory({ q: keyword, departement: commune.codeDepartement }) : Promise.resolve(null),
+    Promise.all(
+      activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }, since, 8))
+    ),
+    keyword ? searchDirectory({ q: keyword, departement: commune.codeDepartement }, since, 3) : Promise.resolve(null),
     options.wideZone
       ? Promise.all(
-          activities.map((a) => searchDirectory({ activite_principale: a.naf, departement: commune.codeDepartement }))
+          activities.map((a) =>
+            searchDirectory({ activite_principale: a.naf, departement: commune.codeDepartement }, since, 6)
+          )
         )
       : Promise.resolve([]),
   ]);
@@ -233,26 +271,32 @@ export async function refreshMarket(
   options: ScanOptions = {}
 ): Promise<MarketScan | null> {
   try {
+    const since = previous && previous.groups.length > 0 ? previous.fetchedAt.slice(0, 10) : undefined;
     const next = await withTimeout(
-      previous?.query ? runQuery(previous.query, options) : scan(projectText, options),
-      15000
+      previous?.query ? runQuery(previous.query, { ...options, since }) : scan(projectText, options),
+      25000
     );
     if (!next) return null;
-    if (previous && previous.groups.length > 0) {
+    if (previous && previous.groups.length > 0 && since) {
       const before = new Set(previous.groups.flatMap((g) => g.items.map((b) => b.siret)));
+      const present = new Set(next.groups.flatMap((g) => g.items.map((b) => b.siret)));
       // Une entreprise n'est « nouvelle » que si elle a été créée après la
       // recherche précédente : évite de signaler comme nouvelle une entreprise
       // ancienne qui n'apparaissait simplement pas dans l'échantillon.
-      const since = previous.fetchedAt.slice(0, 10);
-      next.newSirets = Array.from(
-        new Set(
-          next.groups
-            .flatMap((g) => g.items)
-            .filter((b) => !before.has(b.siret) && !!b.created && b.created >= since)
-            .map((b) => b.siret)
-        )
-      );
-      next.previousFetchedAt = previous.fetchedAt;
+      const found = next.groups
+        .flatMap((g) => g.items)
+        .filter((b) => !before.has(b.siret) && !!b.created && b.created >= since)
+        .map((b) => b.siret);
+      // Les nouveautés que le client n'a pas encore vues restent signalées
+      // (tant qu'elles sont toujours en activité).
+      const carried =
+        !previous.newSeen && previous.newSirets ? previous.newSirets.filter((s) => present.has(s)) : [];
+      next.newSirets = Array.from(new Set([...carried, ...found]));
+      next.previousFetchedAt =
+        carried.length > 0 && previous.previousFetchedAt ? previous.previousFetchedAt : previous.fetchedAt;
+      next.newSeen = next.newSirets.length === 0;
+      // Mémoire des e-mails déjà envoyés, pour ne jamais annoncer deux fois.
+      next.emailedSirets = (previous.emailedSirets ?? []).filter((s) => next.newSirets!.includes(s));
     }
     return next;
   } catch (err) {

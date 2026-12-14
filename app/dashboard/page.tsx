@@ -20,7 +20,9 @@ import { countAiMessagesThisMonth } from "@/lib/usage";
 import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
-import type { WithMarket } from "@/lib/market-types";
+import type { MarketScan, WithMarket } from "@/lib/market-types";
+import { CompetitorAlert } from "@/components/CompetitorAlert";
+import { isWatchDue, marketRightsFor } from "@/lib/market-watch";
 import { ReadOnlyPlan } from "@/components/ReadOnlyPlan";
 import { schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 
@@ -139,6 +141,16 @@ export default async function DashboardPage({
 
   const progress = await computeGlobalProgress(activeIdea.id);
 
+  // Veille concurrence (Pro et plus) : alerte « nouveaux concurrents » en
+  // haut du tableau de bord, vérification automatique quand c'est le moment.
+  const watchRights = marketRightsFor(user);
+  let rawMarket: MarketScan | null = null;
+  try {
+    rawMarket = (JSON.parse(activeIdea.schemaData) as WithMarket).market ?? null;
+  } catch {
+    rawMarket = null;
+  }
+
   return (
     <div style={{ position: "relative" }}>
       <AnimatedGrid intensity="discrete" />
@@ -158,6 +170,18 @@ export default async function DashboardPage({
         {user.subscriptionStatus === "TRIAL" && (
           <div style={{ width: "100%", maxWidth: 640 }}>
             <TrialBanner trialStartedAt={user.trialStartedAt} trialMessagesUsed={user.trialMessagesUsed} />
+          </div>
+        )}
+        {rawMarket && watchRights.label && watchRights.refreshEveryDays !== null && (
+          <div style={{ width: "100%", maxWidth: 640 }}>
+            <CompetitorAlert
+              key={activeIdea.id}
+              ideaId={activeIdea.id}
+              watchLabel={watchRights.label}
+              refreshEveryDays={watchRights.refreshEveryDays}
+              due={isWatchDue(rawMarket, watchRights)}
+              initialMarket={rawMarket}
+            />
           </div>
         )}
         <div style={{ width: "100%", maxWidth: 640 }}>
@@ -194,7 +218,7 @@ export default async function DashboardPage({
           <span style={{ fontSize: 12, color: "var(--muted)" }}>Schéma complet du projet</span>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             <MarketPanel market={(schema as SchemaResult & WithMarket).market} buttonStyle={{ fontSize: 12, padding: "5px 12px" }} />
-            <ShareButton />
+            <ShareButton ideaId={activeIdea.id} />
             {canExportPdf(user) ? (
               <ExportPdfButton schema={schema} />
             ) : (

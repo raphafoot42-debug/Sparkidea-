@@ -35,6 +35,10 @@ export type MarketScan = {
   // Veille : entreprises apparues depuis la recherche précédente.
   newSirets?: string[];
   previousFetchedAt?: string;
+  // Le client a vu l'alerte « nouveaux concurrents » (bouton « OK, vu »).
+  newSeen?: boolean;
+  // Liste des SIRET déjà annoncés par e-mail (évite d'envoyer deux fois).
+  emailedSirets?: string[];
 };
 
 // Le schéma enregistré peut porter cette recherche en plus des fiches.

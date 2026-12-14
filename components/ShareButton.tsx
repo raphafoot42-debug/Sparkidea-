@@ -19,14 +19,19 @@ function ShareIcon() {
 // réseau (le geste utilisateur est considéré "trop vieux") — dans ce cas
 // on affiche le lien à l'écran pour une copie manuelle, au lieu d'afficher
 // une simple erreur qui cache que le lien existe bel et bien.
-export function ShareButton() {
+export function ShareButton({ ideaId }: { ideaId?: string } = {}) {
   const [status, setStatus] = useState<"idle" | "loading" | "copied" | "manual" | "error">("idle");
   const [link, setLink] = useState<string | null>(null);
 
   async function handleShare() {
     setStatus("loading");
     try {
-      const res = await fetch("/api/ideas/share", { method: "POST" });
+      // Partage le projet affiché (avant : toujours le dernier projet créé).
+      const res = await fetch("/api/ideas/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ideaId ? { ideaId } : {}),
+      });
       const data = await res.json();
       if (!res.ok) {
         setStatus("error");

@@ -151,6 +151,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
       { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec ton IA par mois` },
+      { text: "Veille de ta concurrence automatique chaque mois : les nouveaux concurrents déclarés près de chez toi sont signalés sur ton tableau de bord" },
       { text: "Tes actus chaque semaine, avec ce que chaque nouvelle règle change concrètement pour ton projet" },
       { text: "Une IA qui se souvient de plus de ta conversation" },
     ],
@@ -160,6 +161,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "Élite",
     tagline: "Piloter tes projets dans la durée",
     perks: [
+      { text: "Alerte nouveaux concurrents : veille automatique toutes les 2 semaines, alerte bien visible en haut de ton tableau de bord, sans rien avoir à cliquer" },
       { text: "Suivi dans le temps : tu notes tes avancées et ton chiffre, ton plan s'ajuste, l'historique de chaque version est gardé" },
       {
         text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec ton IA par mois`,
@@ -175,8 +177,8 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "Veille",
     tagline: "Garder un œil sur ton marché",
     perks: [
-      { text: "Veille de ta concurrence chaque mois : ta liste se met à jour depuis l'annuaire officiel, en un clic" },
-      { text: "Les nouvelles ouvertures près de chez toi signalées en premier, en haut de ton espace Concurrence" },
+      { text: "Veille de ta concurrence chaque semaine, automatique, depuis l'annuaire officiel des entreprises" },
+      { text: "Alerte par e-mail dès qu'un nouveau concurrent se déclare près de chez toi, même si tu ne te connectes pas" },
       { text: "Support prioritaire par email : réponse sous 48 h ouvrées", human: true },
       { text: "Plus de messages et de projets que le forfait Élite, proportionnels à ton montant" },
     ],
@@ -186,7 +188,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "VIP",
     tagline: "Tout savoir, et le savoir en premier",
     perks: [
-      { text: "Veille chaque semaine : tu sais très vite quand un concurrent s'installe près de chez toi" },
+      { text: "Veille chaque semaine avec alerte par e-mail : tu sais très vite quand un concurrent s'installe près de chez toi" },
       { text: "Zone élargie : ta concurrence dans tout ton département, pas seulement dans ta ville" },
       { text: "Ton IA personnelle connaît chaque concurrent trouvé, par son nom et son adresse, et t'aide à te positionner face à eux" },
       { text: "Les actus officielles en continu, dès leur publication : tu les as avant tout le monde" },

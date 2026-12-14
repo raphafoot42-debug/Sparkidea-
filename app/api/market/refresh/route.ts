@@ -8,10 +8,15 @@ import { marketRightsFor, nextRefreshAt } from "@/lib/market-watch";
 import type { MarketScan } from "@/lib/market-types";
 
 // Espace Concurrence : lance la première recherche (tout abonné, si le projet
-// n'en a pas encore) ou l'actualise (veille, selon le forfait : chaque mois à
-// partir de 150 €, chaque semaine à partir de 250 €). Le résultat est rangé
-// dans le schéma du projet, comme celui de l'analyse.
+// n'en a pas encore) ou l'actualise (veille selon le forfait : Pro chaque
+// mois, Élite toutes les 2 semaines, sur mesure dès 150 € chaque semaine —
+// voir lib/market-watch.ts). Appelée aussi toute seule par le tableau de bord
+// quand la veille est due : le client n'a rien à cliquer. Le résultat est
+// rangé dans le schéma du projet, comme celui de l'analyse.
 const BodySchema = z.object({ ideaId: z.string().min(1) });
+
+// La veille parcourt plusieurs pages de l'annuaire : on laisse le temps.
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   let user;
@@ -46,7 +51,7 @@ export async function POST(req: NextRequest) {
   if (previous) {
     if (rights.refreshEveryDays === null) {
       return NextResponse.json(
-        { error: "La veille (actualisation de la liste) est incluse à partir du forfait sur mesure à 150 €/mois.", upgrade: true },
+        { error: "La veille automatique de ta concurrence est incluse à partir du forfait Pro.", upgrade: true },
         { status: 403 }
       );
     }
@@ -70,9 +75,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // La recherche peut prendre plusieurs secondes : on relit le projet juste
+  // avant d'écrire, pour ne pas écraser une modification faite entre-temps.
+  const fresh = await db.idea.findUnique({ where: { id: idea.id }, select: { schemaData: true } });
+  let latest = schema;
+  try {
+    if (fresh) latest = JSON.parse(fresh.schemaData) as Record<string, unknown>;
+  } catch {
+    latest = schema;
+  }
   await db.idea.update({
     where: { id: idea.id },
-    data: { schemaData: JSON.stringify({ ...schema, market }) },
+    data: { schemaData: JSON.stringify({ ...latest, market }) },
   });
 
   return NextResponse.json({ market });

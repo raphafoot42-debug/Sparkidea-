@@ -3,7 +3,10 @@
     {
       "path": "/api/cron/daily-email",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/market-watch",
+      "schedule": "0 7 * * *"
     }
   ]
 }
- 

@@ -102,12 +102,7 @@ export function CompetitionSpace({
     }
   }
 
-  const watchLabel =
-    rights.level === 2
-      ? "Veille VIP : chaque semaine, zone élargie à tout le département"
-      : rights.level === 1
-        ? "Veille : actualisation chaque mois"
-        : null;
+  const watchLabel = rights.label;
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto", padding: "80px 20px 60px" }}>
@@ -131,7 +126,7 @@ export function CompetitionSpace({
               Dernière recherche le <strong>{dateFr(market.fetchedAt)}</strong>
               {watchLabel ? <div style={{ color: "var(--line)", fontSize: 12.5 }}>{watchLabel}</div> : null}
               {nextAt ? (
-                <div style={{ color: "var(--muted)", fontSize: 12.5 }}>Prochaine actualisation possible le {dateFr(nextAt)}</div>
+                <div style={{ color: "var(--muted)", fontSize: 12.5 }}>Prochaine vérification automatique le {dateFr(nextAt)}</div>
               ) : null}
             </>
           ) : (
@@ -209,25 +204,37 @@ export function CompetitionSpace({
       )}
 
       {/* Ce que la veille apporte, pour les forfaits qui ne l'ont pas */}
-      {rights.level < 2 && (
+      {rights.level < 4 && (
         <section className="panel" style={{ padding: "18px 20px", marginTop: 18 }}>
           <h2 style={{ fontSize: 15.5, fontWeight: 600, marginBottom: 8 }}>
-            {rights.level === 0 ? "Reste au courant de ce qui bouge autour de toi" : "Passe en VIP"}
+            {rights.level === 0 ? "Sache quand un concurrent s'installe près de chez toi" : "Sois prévenu encore plus vite"}
           </h2>
           <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 13, color: "#cbd5e1", lineHeight: 1.5 }}>
-            {rights.level === 0 && (
+            {rights.level < 1 && (
               <li>
-                <strong>Veille, dès 150 €/mois</strong> : ta liste actualisée chaque mois, et les nouvelles ouvertures
-                signalées en premier, en haut de cette page.
+                <strong>Pro, 49 €/mois</strong> : veille automatique chaque mois, les nouveaux concurrents signalés sur
+                ton tableau de bord.
+              </li>
+            )}
+            {rights.level < 2 && (
+              <li>
+                <strong>Élite, 97 €/mois</strong> : veille toutes les 2 semaines, avec une alerte bien visible en haut de
+                ton tableau de bord.
+              </li>
+            )}
+            {rights.level < 3 && (
+              <li>
+                <strong>Sur mesure, dès 150 €/mois</strong> : veille chaque semaine et alerte par e-mail, même quand tu ne
+                te connectes pas.
               </li>
             )}
             <li>
-              <strong>VIP, dès 250 €/mois</strong> : actualisation chaque semaine, recherche élargie à tout ton
-              département, et ton IA personnelle qui connaît chaque concurrent par son nom.
+              <strong>VIP, dès 250 €/mois</strong> : tout ton département, et ton IA personnelle qui connaît chaque
+              concurrent par son nom.
             </li>
           </ul>
-          <Link href="/sur-mesure" className="btn-secondary" style={{ fontSize: 13 }}>
-            Voir l&apos;abonnement sur mesure →
+          <Link href={rights.level < 2 ? "/pricing" : "/sur-mesure"} className="btn-secondary" style={{ fontSize: 13 }}>
+            {rights.level < 2 ? "Voir les forfaits →" : "Voir l'abonnement sur mesure →"}
           </Link>
         </section>
       )}

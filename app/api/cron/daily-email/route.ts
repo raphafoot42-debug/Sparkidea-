@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { hasDashboardAccess } from "@/lib/trial";
 import { sendEmail } from "@/lib/email/send";
 import { buildDailyDigestEmail } from "@/lib/email/daily-digest";
 
@@ -21,10 +22,21 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const users = await db.user.findMany({
+  // Seulement les personnes qui utilisent le service (abonnés actifs, essai
+  // en cours) : jamais les anciens comptes, ni les adresses de test. Avant,
+  // l'e-mail partait à TOUS les inscrits (risque de spam et de blocage Gmail).
+  const candidates = await db.user.findMany({
+    where: {
+      subscriptionStatus: { in: ["ACTIVE", "TRIAL"] },
+      NOT: { email: { endsWith: ".test" } },
+    },
     select: {
       id: true,
       email: true,
+      subscriptionStatus: true,
+      trialStartedAt: true,
+      plan: true,
+      isAdmin: true,
       ideas: {
         orderBy: { updatedAt: "desc" },
         take: 1,
@@ -40,6 +52,8 @@ export async function GET(req: Request) {
       },
     },
   });
+
+  const users = candidates.filter((u) => hasDashboardAccess(u));
 
   let sent = 0;
   let failed = 0;

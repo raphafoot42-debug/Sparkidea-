@@ -1,40 +1,88 @@
 // Droits « Concurrence » d'un abonné. Fichier PUR (aucun accès base ni
 // réseau) : utilisable côté serveur ET dans l'affichage.
 //
-// Décidé le 29/11 (Raphaël veut un vrai « VIP » au sommet de l'échelle, pas
-// un appel visio) :
-// - tout abonné (et l'essai) : l'espace Concurrence avec la liste complète
-//   de sa première recherche ;
-// - Sur mesure à partir de 150 € (« Veille ») : actualisation chaque mois,
-//   nouvelles ouvertures signalées en tête ;
-// - Sur mesure à partir de 250 € (« VIP ») : actualisation chaque semaine,
-//   zone élargie à tout le département, et l'IA personnelle connaît la liste
-//   détaillée des concurrents.
+// Échelle décidée avec Raphaël le 14/12 : la veille tourne TOUTE SEULE (le
+// client n'a rien à cliquer) et plus le forfait monte, plus elle est rapide
+// et complète.
+// - Starter (19 €) et essai : la liste de la première recherche, sans veille ;
+// - Pro (49 €) : veille automatique chaque mois, nouveaux concurrents
+//   signalés sur le tableau de bord ;
+// - Élite (97 € et plus) : veille automatique toutes les 2 semaines, alerte
+//   sur le tableau de bord (tout, sauf l'e-mail) ;
+// - Sur mesure dès 150 € : chaque semaine + alerte par e-mail ;
+// - VIP dès 250 € : chaque semaine + e-mail + tout le département + l'IA
+//   personnelle connaît chaque concurrent par son nom.
 
 import type { MarketScan } from "./market-types";
+import { tierLevelFor } from "./plan-rights";
 
-export const WATCH_MONTHLY_MIN_EUROS = 150;
+export const WATCH_EMAIL_MIN_EUROS = 150;
+// Ancien nom gardé pour les imports existants.
+export const WATCH_MONTHLY_MIN_EUROS = WATCH_EMAIL_MIN_EUROS;
 export const VIP_MIN_EUROS = 250;
 
 export type MarketRights = {
-  level: 0 | 1 | 2; // 0 = liste seule, 1 = Veille (mensuelle), 2 = VIP (hebdomadaire)
+  // 0 = liste seule · 1 = Pro · 2 = Élite · 3 = Veille (150 €) · 4 = VIP (250 €)
+  level: 0 | 1 | 2 | 3 | 4;
   refreshEveryDays: number | null;
   wideZone: boolean;
   chatKnowsCompetitors: boolean;
+  emailAlerts: boolean;
+  label: string | null; // ce qu'on affiche au client
 };
 
-type RightsUser = { customMonthlyAmount?: number | null; isAdmin?: boolean | null };
+type RightsUser = {
+  plan?: string | null;
+  customMonthlyAmount?: number | null;
+  subscriptionStatus?: string | null;
+  isAdmin?: boolean | null;
+};
 
 export function marketRightsFor(user: RightsUser): MarketRights {
   const cents = typeof user.customMonthlyAmount === "number" ? user.customMonthlyAmount : 0;
   const euros = Math.floor(cents / 100);
   if (user.isAdmin || euros >= VIP_MIN_EUROS) {
-    return { level: 2, refreshEveryDays: 7, wideZone: true, chatKnowsCompetitors: true };
+    return {
+      level: 4,
+      refreshEveryDays: 7,
+      wideZone: true,
+      chatKnowsCompetitors: true,
+      emailAlerts: true,
+      label: "Veille VIP chaque semaine, dans tout ton département · alerte sur ton tableau de bord et par e-mail",
+    };
   }
-  if (euros >= WATCH_MONTHLY_MIN_EUROS) {
-    return { level: 1, refreshEveryDays: 30, wideZone: false, chatKnowsCompetitors: false };
+  if (euros >= WATCH_EMAIL_MIN_EUROS) {
+    return {
+      level: 3,
+      refreshEveryDays: 7,
+      wideZone: false,
+      chatKnowsCompetitors: false,
+      emailAlerts: true,
+      label: "Veille automatique chaque semaine · alerte sur ton tableau de bord et par e-mail",
+    };
   }
-  return { level: 0, refreshEveryDays: null, wideZone: false, chatKnowsCompetitors: false };
+  const tier = tierLevelFor(user);
+  if (tier >= 2) {
+    return {
+      level: 2,
+      refreshEveryDays: 14,
+      wideZone: false,
+      chatKnowsCompetitors: false,
+      emailAlerts: false,
+      label: "Veille automatique toutes les 2 semaines · alerte sur ton tableau de bord",
+    };
+  }
+  if (tier === 1) {
+    return {
+      level: 1,
+      refreshEveryDays: 30,
+      wideZone: false,
+      chatKnowsCompetitors: false,
+      emailAlerts: false,
+      label: "Veille automatique chaque mois · alerte sur ton tableau de bord",
+    };
+  }
+  return { level: 0, refreshEveryDays: null, wideZone: false, chatKnowsCompetitors: false, emailAlerts: false, label: null };
 }
 
 // Date à partir de laquelle une nouvelle actualisation est permise (null =
@@ -45,6 +93,39 @@ export function nextRefreshAt(market: MarketScan | null | undefined, rights: Mar
   if (!Number.isFinite(last)) return null;
   const next = new Date(last + rights.refreshEveryDays * 24 * 60 * 60 * 1000);
   return next.getTime() > Date.now() ? next : null;
+}
+
+// Date de la prochaine vérification automatique (affichage).
+export function nextCheckDate(market: MarketScan | null | undefined, rights: MarketRights): Date | null {
+  if (!market || rights.refreshEveryDays === null) return null;
+  const last = new Date(market.fetchedAt).getTime();
+  if (!Number.isFinite(last)) return null;
+  return new Date(last + rights.refreshEveryDays * 24 * 60 * 60 * 1000);
+}
+
+// La veille doit-elle tourner maintenant ? Seulement si une recherche existe
+// déjà avec sa requête enregistrée : la relancer ne coûte alors rien en IA
+// (annuaire public gratuit).
+export function isWatchDue(market: MarketScan | null | undefined, rights: MarketRights): boolean {
+  if (!market || !market.query || rights.refreshEveryDays === null) return false;
+  return nextRefreshAt(market, rights) === null;
+}
+
+// Nouveaux concurrents pas encore vus par le client (alerte du tableau de bord).
+export function unseenNewcomers(market: MarketScan | null | undefined) {
+  if (!market || market.newSeen || !market.newSirets || market.newSirets.length === 0) return [];
+  const wanted = new Set(market.newSirets);
+  const seen = new Set<string>();
+  const out: { name: string; address: string; siret: string }[] = [];
+  for (const g of market.groups) {
+    for (const b of g.items) {
+      if (wanted.has(b.siret) && !seen.has(b.siret)) {
+        seen.add(b.siret);
+        out.push({ name: b.name, address: b.address, siret: b.siret });
+      }
+    }
+  }
+  return out;
 }
 
 // Ouvertures récentes (moins d'un an) : affichées en tête de l'espace.
