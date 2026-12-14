@@ -38,7 +38,18 @@ type RightsUser = {
   isAdmin?: boolean | null;
 };
 
+const NO_WATCH: MarketRights = {
+  level: 0,
+  refreshEveryDays: null,
+  wideZone: false,
+  chatKnowsCompetitors: false,
+  emailAlerts: false,
+  label: null,
+};
+
 export function marketRightsFor(user: RightsUser): MarketRights {
+  // Essai gratuit : pas de veille (économie), quel que soit l'historique.
+  if (!user.isAdmin && user.subscriptionStatus === "TRIAL") return NO_WATCH;
   const cents = typeof user.customMonthlyAmount === "number" ? user.customMonthlyAmount : 0;
   const euros = Math.floor(cents / 100);
   if (user.isAdmin || euros >= VIP_MIN_EUROS) {
@@ -82,7 +93,7 @@ export function marketRightsFor(user: RightsUser): MarketRights {
       label: "Veille automatique chaque mois · alerte sur ton tableau de bord",
     };
   }
-  return { level: 0, refreshEveryDays: null, wideZone: false, chatKnowsCompetitors: false, emailAlerts: false, label: null };
+  return NO_WATCH;
 }
 
 // Date à partir de laquelle une nouvelle actualisation est permise (null =
@@ -103,11 +114,11 @@ export function nextCheckDate(market: MarketScan | null | undefined, rights: Mar
   return new Date(last + rights.refreshEveryDays * 24 * 60 * 60 * 1000);
 }
 
-// La veille doit-elle tourner maintenant ? Seulement si une recherche existe
-// déjà avec sa requête enregistrée : la relancer ne coûte alors rien en IA
-// (annuaire public gratuit).
+// La veille doit-elle tourner maintenant ? Seulement si une première
+// recherche existe déjà. Gratuit dans tous les cas : annuaire public, sans IA
+// (les anciens projets sans requête enregistrée la retrouvent au passage).
 export function isWatchDue(market: MarketScan | null | undefined, rights: MarketRights): boolean {
-  if (!market || !market.query || rights.refreshEveryDays === null) return false;
+  if (!market || rights.refreshEveryDays === null) return false;
   return nextRefreshAt(market, rights) === null;
 }
 
