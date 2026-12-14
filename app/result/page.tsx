@@ -253,7 +253,7 @@ export default function ResultPage() {
                 ))}
               </ul>
               <button type="button" onClick={handleVoirPlus} className="btn-primary" style={{ width: "100%" }}>
-                Commencer mon essai gratuit (7 jours) →
+                Commencer mon essai gratuit (4 jours) →
               </button>
               <div style={{ fontSize: 11, color: "var(--muted)", textAlign: "center", marginTop: 6 }}>
                 Sans carte bancaire.{" "}
@@ -352,7 +352,7 @@ function PlanListView({
             <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Ton plan complet est déjà prêt</div>
             <div style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 14 }}>
               Toutes les étapes détaillées de tes {lockedCount} fiches, ta carte mentale, des actions chaque jour et une IA
-              qui connaît ton projet. Essai gratuit de 7 jours, sans carte bancaire.
+              qui connaît ton projet. Essai gratuit de 4 jours, sans carte bancaire.
             </div>
             <button type="button" onClick={onUnlock} className="btn-primary">
               Débloquer mon plan complet →
