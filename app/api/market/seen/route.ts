@@ -3,10 +3,11 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { MarketScan } from "@/lib/market-types";
+import type { NewsFeed } from "@/lib/news-types";
 
-// « OK, vu » sur l'alerte nouveaux concurrents du tableau de bord : l'alerte
-// disparaît, les entreprises restent marquées « Nouveau » dans l'espace
-// Concurrence jusqu'à la prochaine veille.
+// « OK, vu » sur l'alerte « Du nouveau pour ton projet » du tableau de bord :
+// l'alerte disparaît (nouveaux concurrents ET nouvelles actus). Les
+// entreprises restent marquées « Nouveau » dans l'espace Concurrence.
 const BodySchema = z.object({ ideaId: z.string().min(1) });
 
 export async function POST(req: NextRequest) {
@@ -27,10 +28,17 @@ export async function POST(req: NextRequest) {
   try {
     const schema = JSON.parse(idea.schemaData) as Record<string, unknown>;
     const market = schema.market as MarketScan | undefined;
-    if (market) {
+    const news = schema.news as NewsFeed | undefined;
+    if (market || news) {
       await db.idea.update({
         where: { id: idea.id },
-        data: { schemaData: JSON.stringify({ ...schema, market: { ...market, newSeen: true } }) },
+        data: {
+          schemaData: JSON.stringify({
+            ...schema,
+            ...(market ? { market: { ...market, newSeen: true } } : {}),
+            ...(news ? { news: { ...news, newSeen: true } } : {}),
+          }),
+        },
       });
     }
   } catch {

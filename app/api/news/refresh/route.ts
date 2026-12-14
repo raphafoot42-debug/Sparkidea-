@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
-import { selectNewsForProject } from "@/lib/news";
+import { refreshProjectNews } from "@/lib/news";
 import { NEWS_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
 import type { NewsFeed } from "@/lib/news-types";
 
@@ -52,11 +52,21 @@ export async function POST(req: NextRequest) {
   }
 
   const projectText = `${typeof schema.projectTitle === "string" ? schema.projectTitle : idea.title}\n${idea.rawInput}`;
-  const news = await selectNewsForProject(projectText, { count: rights.items, explain: rights.explain });
+  // Ne repasse par l'IA que si l'administration a publié du nouveau.
+  const news = await refreshProjectNews(previous, projectText, { count: rights.items, explain: rights.explain });
   if (!news) {
     return NextResponse.json({ error: "Les actualités officielles sont indisponibles pour le moment, réessaie plus tard." }, { status: 503 });
   }
 
-  await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify({ ...schema, news }) } });
+  // Relecture juste avant d'écrire : ne pas écraser une modification faite
+  // entre-temps (veille concurrence lancée en même temps, par exemple).
+  const fresh = await db.idea.findUnique({ where: { id: idea.id }, select: { schemaData: true } });
+  let latest = schema;
+  try {
+    if (fresh) latest = JSON.parse(fresh.schemaData) as Record<string, unknown>;
+  } catch {
+    latest = schema;
+  }
+  await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify({ ...latest, news }) } });
   return NextResponse.json({ news });
 }

@@ -151,7 +151,7 @@ export function CustomPlanBuilder() {
       on: amount >= 49,
     },
     {
-      label: "Alerte nouveaux concurrents par e-mail",
+      label: "Alertes par e-mail (concurrents, règles, aides)",
       value: amount >= WATCH_EMAIL_MIN_EUROS ? "Incluse" : `À partir de ${WATCH_EMAIL_MIN_EUROS} €`,
       on: amount >= WATCH_EMAIL_MIN_EUROS,
     },

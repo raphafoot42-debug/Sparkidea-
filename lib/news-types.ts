@@ -12,6 +12,12 @@ export type NewsFeed = {
   fetchedAt: string; // date ISO de la dernière actualisation
   items: NewsItem[];
   source: string;
+  // Alerte « Du nouveau pour ton projet » : actus apparues depuis la
+  // sélection précédente, pas encore vues par le client.
+  newLinks?: string[];
+  newSeen?: boolean;
+  // Actus déjà annoncées par e-mail (jamais deux fois).
+  emailedLinks?: string[];
 };
 
 export type WithNews = { news?: NewsFeed };

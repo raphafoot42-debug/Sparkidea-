@@ -21,10 +21,11 @@ import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { MarketScan, WithMarket } from "@/lib/market-types";
-import { CompetitorAlert } from "@/components/CompetitorAlert";
+import { ProjectUpdates } from "@/components/CompetitorAlert";
+import type { NewsFeed } from "@/lib/news-types";
 import { isWatchDue, marketRightsFor } from "@/lib/market-watch";
 import { ReadOnlyPlan } from "@/components/ReadOnlyPlan";
-import { schemaForClient, tierLevelFor } from "@/lib/plan-rights";
+import { NEWS_RIGHTS, schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 
 export default async function DashboardPage({
   searchParams,
@@ -145,11 +146,31 @@ export default async function DashboardPage({
   // haut du tableau de bord, vérification automatique quand c'est le moment.
   const watchRights = marketRightsFor(user);
   let rawMarket: MarketScan | null = null;
+  let rawNews: NewsFeed | null = null;
   try {
-    rawMarket = (JSON.parse(activeIdea.schemaData) as WithMarket).market ?? null;
+    const parsedSchema = JSON.parse(activeIdea.schemaData) as WithMarket & { news?: NewsFeed };
+    rawMarket = parsedSchema.market ?? null;
+    rawNews = parsedSchema.news ?? null;
   } catch {
     rawMarket = null;
   }
+  // Règles et aides officielles : vérifiées toutes seules pour les abonnés
+  // (Pro et plus). L'IA ne repasse que si l'administration a publié du
+  // nouveau, sinon c'est gratuit. Pas d'essai gratuit ici (économie).
+  const paying = user.subscriptionStatus === "ACTIVE" || user.isAdmin;
+  const newsTier = tierLevelFor(user);
+  const newsRights = NEWS_RIGHTS[newsTier];
+  const newsWatch =
+    paying && newsTier >= 1 && rawNews
+      ? {
+          label: newsRights.label,
+          due: new Date(rawNews.fetchedAt).getTime() + newsRights.refreshEveryHours * 3600 * 1000 <= Date.now(),
+        }
+      : null;
+  const marketWatch =
+    rawMarket && watchRights.refreshEveryDays !== null
+      ? { refreshEveryDays: watchRights.refreshEveryDays, due: isWatchDue(rawMarket, watchRights) }
+      : null;
 
   return (
     <div style={{ position: "relative" }}>
@@ -172,15 +193,15 @@ export default async function DashboardPage({
             <TrialBanner trialStartedAt={user.trialStartedAt} trialMessagesUsed={user.trialMessagesUsed} />
           </div>
         )}
-        {rawMarket && watchRights.label && watchRights.refreshEveryDays !== null && (
+        {(marketWatch || newsWatch) && (
           <div style={{ width: "100%", maxWidth: 640 }}>
-            <CompetitorAlert
+            <ProjectUpdates
               key={activeIdea.id}
               ideaId={activeIdea.id}
-              watchLabel={watchRights.label}
-              refreshEveryDays={watchRights.refreshEveryDays}
-              due={isWatchDue(rawMarket, watchRights)}
               initialMarket={rawMarket}
+              marketWatch={marketWatch}
+              initialNews={rawNews}
+              newsWatch={newsWatch}
             />
           </div>
         )}

@@ -151,7 +151,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
       { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec ton IA par mois` },
-      { text: "Veille de ta concurrence automatique chaque mois : les nouveaux concurrents déclarés près de chez toi sont signalés sur ton tableau de bord" },
+      { text: "« Du nouveau pour ton projet » sur ton tableau de bord : les nouveaux concurrents déclarés près de chez toi (vérifiés chaque mois) et les nouvelles règles et aides qui te concernent" },
       { text: "Tes actus chaque semaine, avec ce que chaque nouvelle règle change concrètement pour ton projet" },
       { text: "Une IA qui se souvient de plus de ta conversation" },
     ],
@@ -161,7 +161,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "Élite",
     tagline: "Piloter tes projets dans la durée",
     perks: [
-      { text: "Alerte nouveaux concurrents : veille automatique toutes les 2 semaines, alerte bien visible en haut de ton tableau de bord, sans rien avoir à cliquer" },
+      { text: "Alertes « Du nouveau pour ton projet » bien visibles en haut de ton tableau de bord : concurrents vérifiés toutes les 2 semaines, règles et aides chaque jour, sans rien avoir à cliquer" },
       { text: "Suivi dans le temps : tu notes tes avancées et ton chiffre, ton plan s'ajuste, l'historique de chaque version est gardé" },
       {
         text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec ton IA par mois`,
@@ -178,7 +178,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
     tagline: "Garder un œil sur ton marché",
     perks: [
       { text: "Veille de ta concurrence chaque semaine, automatique, depuis l'annuaire officiel des entreprises" },
-      { text: "Alerte par e-mail dès qu'un nouveau concurrent se déclare près de chez toi, même si tu ne te connectes pas" },
+      { text: "Alertes par e-mail, même si tu ne te connectes pas : nouveau concurrent près de chez toi, nouvelle règle, nouvelle aide ou obligation qui te concerne" },
       { text: "Support prioritaire par email : réponse sous 48 h ouvrées", human: true },
       { text: "Plus de messages et de projets que le forfait Élite, proportionnels à ton montant" },
     ],

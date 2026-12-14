@@ -78,9 +78,10 @@ export async function fetchOfficialNews(): Promise<NewsItem[]> {
 // L'IA choisit, parmi les actus officielles, celles qui concernent ce projet.
 export async function selectNewsForProject(
   projectText: string,
-  options: { count: number; explain: boolean }
+  options: { count: number; explain: boolean },
+  preloaded?: NewsItem[]
 ): Promise<NewsFeed | null> {
-  const candidates = await fetchOfficialNews();
+  const candidates = preloaded ?? (await fetchOfficialNews());
   if (candidates.length === 0) return null;
 
   const list = candidates
@@ -122,6 +123,43 @@ Règles : n'utilise QUE les numéros de la liste ; n'invente aucune règle, aucu
     console.error("[news] Sélection impossible :", err);
     return null;
   }
+}
+
+// Veille des actus (alerte « Du nouveau pour ton projet ») : relit le flux
+// officiel (gratuit) et ne relance la sélection par l'IA QUE si
+// l'administration a publié quelque chose depuis la dernière fois. Sinon,
+// aucun coût. Les actus nouvelles pour ce projet sont repérées dans newLinks.
+export async function refreshProjectNews(
+  previous: NewsFeed | null,
+  projectText: string,
+  options: { count: number; explain: boolean }
+): Promise<NewsFeed | null> {
+  const candidates = await fetchOfficialNews();
+  if (candidates.length === 0) return null;
+  if (previous) {
+    const since = previous.fetchedAt;
+    const published = candidates.some((c) => c.date > since);
+    if (!published) return { ...previous, fetchedAt: new Date().toISOString() };
+  }
+  const next = await selectNewsForProject(projectText, options, candidates);
+  if (!next) return null;
+  if (previous) {
+    const before = new Set(previous.items.map((n) => n.link));
+    const present = new Set(next.items.map((n) => n.link));
+    const found = next.items.filter((n) => !before.has(n.link)).map((n) => n.link);
+    const carried = !previous.newSeen && previous.newLinks ? previous.newLinks.filter((l) => present.has(l)) : [];
+    next.newLinks = Array.from(new Set([...carried, ...found]));
+    next.newSeen = next.newLinks.length === 0;
+    next.emailedLinks = (previous.emailedLinks ?? []).filter((l) => next.newLinks!.includes(l));
+  }
+  return next;
+}
+
+// Actus nouvelles pas encore vues (alerte du tableau de bord).
+export function unseenNews(feed: NewsFeed | null | undefined): NewsItem[] {
+  if (!feed || feed.newSeen || !feed.newLinks || feed.newLinks.length === 0) return [];
+  const wanted = new Set(feed.newLinks);
+  return feed.items.filter((n) => wanted.has(n.link));
 }
 
 // Pour l'IA personnelle (VIP) : les dernières actus retenues pour le projet.

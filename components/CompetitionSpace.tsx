@@ -224,8 +224,8 @@ export function CompetitionSpace({
             )}
             {rights.level < 3 && (
               <li>
-                <strong>Sur mesure, dès 150 €/mois</strong> : veille chaque semaine et alerte par e-mail, même quand tu ne
-                te connectes pas.
+                <strong>Sur mesure, dès 150 €/mois</strong> : veille chaque semaine et alertes par e-mail (concurrents,
+                règles, aides), même quand tu ne te connectes pas.
               </li>
             )}
             <li>
