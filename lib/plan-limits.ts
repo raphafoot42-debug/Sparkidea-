@@ -104,12 +104,24 @@ export function formatEuro(amount: number): string {
 
 export const PLAN_CATALOG: Record<
   PlanKey,
-  { name: string; tagline: string; features: string[]; highlight: boolean }
+  {
+    name: string;
+    tagline: string;
+    features: string[];
+    highlight: boolean;
+    // Badge au-dessus de la carte (null = aucun).
+    badge: string | null;
+    // « Pour qui » : mis en avant en haut de la carte. Uniquement des usages
+    // que le forfait permet vraiment (un compte, plusieurs projets).
+    forWho: string;
+  }
 > = {
   STARTER: {
     name: "Starter",
     tagline: "Pour lancer et tester un projet de A à Z",
     highlight: false,
+    badge: null,
+    forWho: "Toi et ton idée : tout pour passer de l'idée au lancement.",
     features: [
       `${MAX_IDEAS.STARTER} idée active`,
       "Schéma complet + carte mentale interactive",
@@ -123,6 +135,8 @@ export const PLAN_CATALOG: Record<
     name: "Pro",
     tagline: "Pour les créateurs sérieux ou multi-projets",
     highlight: true,
+    badge: "Recommandé",
+    forWho: `Toi et ton associé : jusqu'à ${MAX_IDEAS.PRO} projets, et un dossier PDF à montrer à la banque.`,
     features: [
       `Jusqu'à ${MAX_IDEAS.PRO} idées actives`,
       "Tout le forfait Starter",
@@ -136,6 +150,8 @@ export const PLAN_CATALOG: Record<
     name: "Élite",
     tagline: "Pour les serial-entrepreneurs et studios",
     highlight: false,
+    badge: "Le plus complet",
+    forWho: `Toi et ton entourage : jusqu'à ${MAX_IDEAS.STUDIO} projets sur un seul compte. Le tien, celui de ton frère, de tes potes… chacun avec son plan, ses quêtes et son suivi.`,
     features: [
       `Jusqu'à ${MAX_IDEAS.STUDIO} idées actives`,
       "Tout le forfait Pro",

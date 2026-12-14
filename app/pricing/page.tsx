@@ -57,12 +57,16 @@ export default function PricingPage() {
       if (res.status === 401) { window.location.href = "/signup"; return; }
       if (!res.ok || !data.url) {
         setError(data.error ?? "Impossible de démarrer le paiement, réessaie dans un instant.");
+        // Le message s'affiche en haut de la page : sur téléphone, sans ce
+        // défilement, on ne le voyait pas (le bouton semblait ne rien faire).
+        window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
 
       window.location.href = data.url;
     } catch {
       setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setLoadingPlan(null);
     }
@@ -76,6 +80,27 @@ export default function PricingPage() {
         <h1 style={{ fontSize: 24, fontWeight: 600, marginBottom: 6 }}>Choisis ton forfait</h1>
         <div style={{ color: "var(--muted)", fontSize: 13 }}>Ton idée est prête. Passe à l&apos;étape suivante.</div>
       </div>
+
+      {error && (
+        <div
+          id="pricing-error"
+          className="panel"
+          role="alert"
+          style={{
+            position: "relative",
+            zIndex: 2,
+            maxWidth: 560,
+            padding: "12px 18px",
+            marginBottom: 24,
+            fontSize: 13.5,
+            lineHeight: 1.55,
+            textAlign: "center",
+            border: "1px solid rgba(244,63,94,0.45)",
+          }}
+        >
+          {error}
+        </div>
+      )}
 
       {refundNotice && (
         <div
@@ -117,12 +142,6 @@ export default function PricingPage() {
       <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 1000 }}>
         <PricingPlans mode="buy" onChoose={handleChoose} loadingPlan={loadingPlan} />
       </div>
-
-      {error && (
-        <div style={{ position: "relative", zIndex: 2, marginTop: 20, textAlign: "center" }}>
-          <div className="error-text">{error}</div>
-        </div>
-      )}
     </div>
   );
 }

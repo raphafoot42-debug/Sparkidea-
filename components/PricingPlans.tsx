@@ -96,14 +96,14 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 boxShadow: plan.highlight ? "0 0 30px rgba(34,211,238,0.08)" : undefined,
               }}
             >
-              {plan.highlight && (
+              {plan.badge && (
                 <div
                   style={{
                     position: "absolute",
                     top: -11,
                     left: "50%",
                     transform: "translateX(-50%)",
-                    background: "linear-gradient(90deg, var(--line), var(--line2))",
+                    background: plan.highlight ? "linear-gradient(90deg, var(--line), var(--line2))" : "linear-gradient(90deg, #f59e0b, #f97316)",
                     color: "#05070a",
                     fontSize: 10,
                     fontWeight: 600,
@@ -112,13 +112,28 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  Recommandé
+                  {plan.badge}
                 </div>
               )}
 
               <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
               <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16, minHeight: 32, lineHeight: 1.4 }}>
                 {plan.tagline}
+              </div>
+
+              <div
+                style={{
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                  color: "#e2e8f0",
+                  background: "rgba(34,211,238,0.07)",
+                  border: "1px solid rgba(34,211,238,0.18)",
+                  borderRadius: 10,
+                  padding: "9px 11px",
+                  marginBottom: 16,
+                }}
+              >
+                👥 {plan.forWho}
               </div>
 
               <div style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
@@ -164,6 +179,22 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
             </div>
           );
         })}
+      </div>
+
+      <div
+        style={{
+          marginTop: 26,
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "8px 22px",
+          justifyContent: "center",
+          fontSize: 12.5,
+          color: "var(--muted)",
+        }}
+      >
+        <span>🔒 Paiement sécurisé par Stripe</span>
+        <span>↩️ Résiliable en 1 clic depuis ton compte</span>
+        <span>🔗 Partage ton projet par un lien avec qui tu veux</span>
       </div>
 
       <Link
