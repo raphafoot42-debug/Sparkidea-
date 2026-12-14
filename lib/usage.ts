@@ -5,8 +5,8 @@ import { startOfCurrentMonth } from "./plan-limits";
 // Quota de messages IA — UN SEUL compteur par mois pour toute l'IA conversa-
 // tionnelle (chat du schéma + chat des quêtes). Avant, chaque chat avait son
 // propre quota (donc un client pouvait consommer le double de ce qui est
-// affiché sur la page des forfaits). Maintenant, "600 messages IA par mois"
-// veut dire 600 au total, tous chats confondus.
+// affiché sur la page des forfaits). Maintenant, "200 messages IA par mois"
+// veut dire 200 au total, tous chats confondus.
 // Fichier serveur uniquement (accès base de données) : ne pas l'importer
 // depuis un composant client.
 // ---------------------------------------------------------------------------

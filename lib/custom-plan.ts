@@ -7,9 +7,10 @@
 // Règles décidées le 23/11/2026 (voir PLAN-SAMEDI.md, décisions D1 et D2) :
 // - montant M entier, entre 19 € et 500 € par mois ;
 // - niveau : M ≥ 97 → Élite, M ≥ 49 → Pro, sinon Starter ;
-// - messages IA/mois = le plus grand entre le palier du niveau et M × 70 / 3
-//   (coût IA ≈ 1,5 centime/message gardé sous ~35 % du prix), arrondi à la
-//   cinquantaine inférieure, plafonné à 10 000 ;
+// - messages IA/mois (revu le 14/12 avec Raphaël, voir customMessagesPerMonth) :
+//   Starter M × 10, Pro 500 + 2 par euro au-dessus de 49, Élite et plus M × 6
+//   (IA la plus chère), arrondi à la cinquantaine inférieure, jamais sous le
+//   palier du niveau, plafonné à 3 000 ;
 // - projets = palier du niveau + 1 par tranche de 20 € au-dessus de 97 €,
 //   plafonné à 30 ;
 // - annuel : on paie 9 mois pour 12 (3 mois offerts), mêmes droits.
@@ -29,7 +30,7 @@ export const CUSTOM_MAX_EUROS = 500;
 export const CUSTOM_DEFAULT_EUROS = 39;
 export const CUSTOM_ANNUAL_PAID_MONTHS = 9;
 export const CUSTOM_ANNUAL_FREE_MONTHS = 12 - CUSTOM_ANNUAL_PAID_MONTHS;
-export const CUSTOM_MAX_MESSAGES = 10000;
+export const CUSTOM_MAX_MESSAGES = 3000;
 export const CUSTOM_MAX_IDEAS = 30;
 
 const TIER_THRESHOLDS: { key: PlanKey; minEuros: number }[] = [
@@ -54,10 +55,15 @@ export function customLevel(euros: number): PlanKey {
 }
 
 export function customMessagesPerMonth(euros: number): number {
-  const tier = QUEST_CHAT_MESSAGE_LIMITS[customLevel(euros)];
-  // Calcul en entiers (M × 0,35 / 0,015 = M × 70 / 3) pour éviter les
-  // arrondis flottants (30 € doit donner exactement 700).
-  const byBudget = Math.floor(Math.floor((euros * 70) / 3) / 50) * 50;
+  // Revu le 14/12 : l'ancienne formule (M × 70 / 3) supposait ~1,5 centime
+  // par message, alors qu'à partir de 97 € chaque message part sur l'IA la
+  // plus chère (~6 centimes) : un gros utilisateur faisait perdre de
+  // l'argent. La grille reste croissante : payer 1 € de plus ne donne jamais
+  // moins de messages (48 € → 450, 49 € → 500, 96 € → 550, 97 € → 600).
+  const level = customLevel(euros);
+  const tier = QUEST_CHAT_MESSAGE_LIMITS[level];
+  const raw = level === "STUDIO" ? euros * 6 : level === "PRO" ? 500 + (euros - 49) * 2 : euros * 10;
+  const byBudget = Math.floor(raw / 50) * 50;
   return Math.min(CUSTOM_MAX_MESSAGES, Math.max(tier, byBudget));
 }
 

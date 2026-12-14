@@ -6,18 +6,22 @@
 // cette constante directement).
 //
 // Messages IA par mois, TOUS CHATS CONFONDUS (chat du schéma + chat des
-// quêtes : un seul compteur, voir lib/usage.ts). Décidé avec Raphaël : 600 /
-// 1000 / 2000, pour que l'utilisateur puisse parler à son IA quand il veut.
+// quêtes : un seul compteur, voir lib/usage.ts).
 //
-// Coût estimé (modèle claude-sonnet-4-6) : environ 1 à 1,5 centime par
-// message (contexte projet ~600 tokens + historique de 10 messages maximum +
-// réponse plafonnée à 700 tokens). Budget IA maximum par mois SI TOUS les
-// messages sont utilisés : Starter ~9 €, Pro ~15 €, Élite ~30 €. L'usage
-// réel est en général bien en dessous (30 à 40 % du plafond). Marge la plus
-// serrée : Starter annuel (12,99 €/mois) à 100 % d'utilisation. À surveiller
-// avec la consommation réelle (console Anthropic) avant de relever encore.
+// Revu avec Raphaël le 14/12 : 200 / 500 / 600 (avant 600 / 1000 / 2000).
+// Les anciennes limites faisaient PERDRE de l'argent sur un client qui
+// utilisait tous ses messages, surtout en Élite où chaque message part sur
+// l'IA la plus chère (Claude Opus, ~6 centimes) au lieu de ~2 à 3 centimes.
+// Avec ces limites, le bénéfice reste positif même à 100 % d'utilisation,
+// au mois comme à l'année (Élite : moins de messages que la grille « × 10 »
+// mais chacun sur la meilleure IA).
 // Le mode essai (TRIAL_MESSAGE_LIMIT, dans lib/trial.ts) est indépendant.
-export const QUEST_CHAT_MESSAGE_LIMITS = { STARTER: 600, PRO: 1000, STUDIO: 2000 } as const;
+export const QUEST_CHAT_MESSAGE_LIMITS = { STARTER: 200, PRO: 500, STUDIO: 600 } as const;
+
+// « 200 messages par mois » parle moins au client que « environ 7 par jour ».
+export function messagesPerMonthLabel(perMonth: number): string {
+  return `${perMonth.toLocaleString("fr-FR")} messages par mois avec ton IA personnelle (environ ${Math.round(perMonth / 30)} par jour)`;
+}
 export type PlanKey = keyof typeof QUEST_CHAT_MESSAGE_LIMITS;
 
 // Nombre maximum de projets ("idées") actifs conservés par forfait.
@@ -112,7 +116,7 @@ export const PLAN_CATALOG: Record<
       "Espace Concurrence : les entreprises déjà installées autour de toi (annuaire officiel)",
       "Actus & règles officielles pour ton entreprise, chaque mois",
       "Quêtes guidées chaque jour",
-      `${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages avec ton IA personnelle par mois`,
+      messagesPerMonthLabel(QUEST_CHAT_MESSAGE_LIMITS.STARTER),
     ],
   },
   PRO: {
@@ -122,7 +126,7 @@ export const PLAN_CATALOG: Record<
     features: [
       `Jusqu'à ${MAX_IDEAS.PRO} idées actives`,
       "Tout le forfait Starter",
-      `${QUEST_CHAT_MESSAGE_LIMITS.PRO} messages avec ton IA personnelle par mois`,
+      messagesPerMonthLabel(QUEST_CHAT_MESSAGE_LIMITS.PRO),
       "Plan approfondi : budget de départ, charges et seuil de rentabilité",
       "Export PDF du dossier complet",
       "Actus chaque semaine + ce que chaque règle change pour toi",
@@ -135,7 +139,7 @@ export const PLAN_CATALOG: Record<
     features: [
       `Jusqu'à ${MAX_IDEAS.STUDIO} idées actives`,
       "Tout le forfait Pro",
-      `${QUEST_CHAT_MESSAGE_LIMITS.STUDIO} messages avec ton IA personnelle par mois`,
+      messagesPerMonthLabel(QUEST_CHAT_MESSAGE_LIMITS.STUDIO),
       "Plan approfondi complet : prévisionnel 12 mois, statut juridique, démarches",
       "Suivi dans le temps + historique des versions",
       "Actus chaque jour + l'IA la plus puissante (Claude Opus)",

@@ -118,7 +118,7 @@ export function CustomPlanBuilder() {
 
   const features: { label: string; value: string; on: boolean }[] = [
     { label: "Fonctions incluses", value: `Forfait ${summary.levelName}`, on: true },
-    { label: "Messages avec ton IA personnelle", value: `${summary.messagesPerMonth.toLocaleString("fr-FR")} / mois`, on: true },
+    { label: "Messages avec ton IA personnelle", value: `${summary.messagesPerMonth.toLocaleString("fr-FR")} / mois (≈ ${Math.round(summary.messagesPerMonth / 30)} par jour)`, on: true },
     { label: "Projets actifs", value: String(summary.maxIdeas), on: true },
     { label: "Export PDF du dossier", value: summary.pdfExport ? "Inclus" : "À partir de 49 €", on: summary.pdfExport },
     { label: "Suivi dans le temps + historique", value: summary.tracking ? "Inclus" : "À partir de 97 €", on: summary.tracking },
