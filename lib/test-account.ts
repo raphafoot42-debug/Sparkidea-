@@ -6,7 +6,7 @@
 export const TEST_ACCOUNT_EMAIL = "compte-test@spark-idea.test";
 
 export const TEST_TIERS = {
-  TRIAL: { label: "Essai gratuit (7 jours)", plan: null, status: "TRIAL", customCents: null },
+  TRIAL: { label: "Essai gratuit (4 jours)", plan: null, status: "TRIAL", customCents: null },
   STARTER: { label: "Starter — 19 €", plan: "STARTER", status: "ACTIVE", customCents: null },
   PRO: { label: "Pro — 49 €", plan: "PRO", status: "ACTIVE", customCents: null },
   STUDIO: { label: "Élite — 97 €", plan: "STUDIO", status: "ACTIVE", customCents: null },

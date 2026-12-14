@@ -137,7 +137,7 @@ export function MarketPanel({
               <div className="panel" style={{ padding: "18px 20px", marginTop: 6, textAlign: "center" }}>
                 <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 6 }}>Vois qui est déjà installé près de chez toi</div>
                 <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6, marginBottom: 12 }}>
-                  Noms, adresses et dates d&apos;ouverture, avec ton plan complet. Essai gratuit de 7 jours, sans carte
+                  Noms, adresses et dates d&apos;ouverture, avec ton plan complet. Essai gratuit de 4 jours, sans carte
                   bancaire.
                 </div>
                 <button type="button" onClick={onUnlock} className="btn-primary">

@@ -1189,7 +1189,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                       : n.type === "win"
                         ? "Comment saisir cette opportunité, concrètement et dans l'ordre, est déjà prêt pour toi."
                         : "Quoi faire exactement, dans quel ordre et comment : tout est déjà prêt pour cette étape."}{" "}
-                    Débloque ton plan complet avec 7 jours d&apos;essai gratuit, sans carte bancaire.
+                    Débloque ton plan complet avec 4 jours d&apos;essai gratuit, sans carte bancaire.
                   </div>
                   {onVoirPlus && (
                     <button type="button" onClick={onVoirPlus} className="btn-primary">
