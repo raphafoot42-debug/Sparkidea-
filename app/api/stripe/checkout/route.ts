@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
+import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
 import { PLAN_CATALOG, PLAN_PRICES } from "@/lib/plan-limits";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
@@ -51,15 +51,7 @@ export async function POST(req: NextRequest) {
   const amountCents = Math.round((interval === "yearly" ? PLAN_PRICES[plan].yearly : PLAN_PRICES[plan].monthly) * 100);
 
   try {
-    let stripeCustomerId = user.stripeCustomerId;
-    if (!stripeCustomerId) {
-      const customer = await stripe.customers.create({ email: user.email });
-      stripeCustomerId = customer.id;
-      await db.user.update({
-        where: { id: user.id },
-        data: { stripeCustomerId },
-      });
-    }
+    const stripeCustomerId = await ensureStripeCustomer(user);
 
   // On stocke l'idée en attente à part (pas dans les metadata Stripe, trop
   // limitées en taille), et on ne transmet à Stripe qu'un token court pour

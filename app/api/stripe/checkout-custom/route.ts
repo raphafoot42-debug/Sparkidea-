@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
+import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
 import { CUSTOM_MAX_EUROS, CUSTOM_MIN_EUROS, summarizeCustomPlan } from "@/lib/custom-plan";
@@ -55,12 +55,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    let stripeCustomerId = user.stripeCustomerId;
-    if (!stripeCustomerId) {
-      const customer = await stripe.customers.create({ email: user.email });
-      stripeCustomerId = customer.id;
-      await db.user.update({ where: { id: user.id }, data: { stripeCustomerId } });
-    }
+    const stripeCustomerId = await ensureStripeCustomer(user);
 
     let token: string | undefined;
     if (pendingIdea) {

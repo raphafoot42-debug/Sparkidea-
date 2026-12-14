@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { isLegalIdentityPending } from "./legal-info";
+import { db } from "./db";
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", {
   apiVersion: "2024-06-20",
@@ -33,6 +34,29 @@ export function livePaymentsBlocked(): boolean {
   const key = process.env.STRIPE_SECRET_KEY ?? "";
   const live = key.startsWith("sk_live_") || key.startsWith("rk_live_");
   return live && isLegalIdentityPending();
+}
+
+// Renvoie un client Stripe valide pour cet utilisateur. Si l'identifiant
+// enregistré n'existe pas avec la clé actuelle (client créé en mode réel puis
+// passage en mode test, ou l'inverse, ou client supprimé dans Stripe), on en
+// crée un nouveau au lieu de faire échouer le paiement avec « No such customer ».
+export async function ensureStripeCustomer(user: {
+  id: string;
+  email: string;
+  stripeCustomerId: string | null;
+}): Promise<string> {
+  if (user.stripeCustomerId) {
+    try {
+      const existing = await stripe.customers.retrieve(user.stripeCustomerId);
+      if (!("deleted" in existing && existing.deleted)) return existing.id;
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code !== "resource_missing") throw err;
+    }
+  }
+  const customer = await stripe.customers.create({ email: user.email });
+  await db.user.update({ where: { id: user.id }, data: { stripeCustomerId: customer.id } });
+  return customer.id;
 }
 
 export const PAYMENTS_SOON_MESSAGE =
