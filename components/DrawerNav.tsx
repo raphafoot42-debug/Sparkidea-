@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { FeedbackWidget } from "./FeedbackWidget";
 
 // Attention : "Dashboard" et "Quêtes" pointent vers des pages qui, au
 // chargement, vérifient s'il faut générer un nouveau lot de quêtes via
@@ -34,6 +35,8 @@ export function DrawerNav() {
 
   return (
     <>
+      {/* Bouton « Donner mon avis », présent sur toutes les pages du tableau de bord. */}
+      <FeedbackWidget />
       <div
         style={{
           position: "fixed",

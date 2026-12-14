@@ -5,6 +5,7 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { AdminTable } from "./AdminTable";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 import { TestAccountPanel } from "./TestAccountPanel";
+import { FeedbackList, type AdminFeedback } from "./FeedbackList";
 import { PLAN_PRICES, toPlanKey } from "@/lib/plan-limits";
 import { CUSTOM_ANNUAL_PAID_MONTHS } from "@/lib/custom-plan";
 import { TEST_ACCOUNT_EMAIL, TEST_TIERS, testTierOf } from "@/lib/test-account";
@@ -53,6 +54,27 @@ export default async function AdminPage() {
   const active = users.filter((u) => u.subscriptionStatus === "ACTIVE");
   const trials = users.filter((u) => u.subscriptionStatus === "TRIAL");
   const mrr = Math.round(active.reduce((sum, u) => sum + monthlyRevenue(u), 0));
+
+  // Avis des clients : si la table n'existe pas encore en base, la page admin
+  // continue de s'afficher, avec un message à la place de la liste.
+  let feedbacks: AdminFeedback[] = [];
+  let feedbackUnavailable = false;
+  try {
+    const rows = await db.feedback.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
+    feedbacks = rows.map((f) => ({
+      id: f.id,
+      email: f.email,
+      rating: f.rating,
+      message: f.message,
+      page: f.page,
+      plan: f.plan,
+      createdAt: f.createdAt.toISOString(),
+      isTestAccount: f.email === TEST_ACCOUNT_EMAIL,
+    }));
+  } catch (err) {
+    console.error("[admin] Avis indisponibles (table Feedback absente ?) :", err);
+    feedbackUnavailable = true;
+  }
 
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
@@ -108,6 +130,8 @@ export default async function AdminPage() {
             />
           </div>
         </div>
+
+        <FeedbackList feedbacks={feedbacks} unavailable={feedbackUnavailable} />
       </div>
     </div>
   );

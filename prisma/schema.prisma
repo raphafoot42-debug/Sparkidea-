@@ -307,3 +307,23 @@ model TrialClaim {
   @@index([deviceHash])
   @@index([ipHash, createdAt])
 }
+
+// Avis des clients (14/12, demandé par Raphaël) : une note de 1 à 5 étoiles
+// et un commentaire libre, envoyés depuis le bouton « Donner mon avis » du
+// tableau de bord (components/FeedbackWidget.tsx), lus dans /admin.
+// Pas de relation vers User exprès : si un compte est supprimé, l'avis reste
+// (l'email est recopié au moment de l'envoi).
+// Création en production : requête SQL à lancer une fois dans Supabase
+// (SQL Editor), donnée par Claude le 14/12 — même structure que ce modèle.
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String?
+  rating    Int
+  message   String   @default("")
+  page      String?
+  plan      String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
