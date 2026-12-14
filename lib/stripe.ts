@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { isLegalIdentityPending } from "./legal-info";
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", {
   apiVersion: "2024-06-20",
@@ -22,6 +23,20 @@ export const PLAN_PRICE_IDS_YEARLY = {
   PRO: process.env.STRIPE_PRICE_PRO_YEARLY,
   STUDIO: process.env.STRIPE_PRICE_STUDIO_YEARLY,
 } as const;
+
+// Garde-fou (14/12) : avec une clé Stripe RÉELLE (sk_live_), on refuse tout
+// paiement tant que le SIRET n'est pas renseigné dans lib/legal-info.ts :
+// vendre sans immatriculation est interdit. Avec une clé de TEST (sk_test_),
+// les paiements restent ouverts (carte de test 4242…, personne n'est débité).
+// Se débloque tout seul dès que le SIRET est rempli.
+export function livePaymentsBlocked(): boolean {
+  const key = process.env.STRIPE_SECRET_KEY ?? "";
+  const live = key.startsWith("sk_live_") || key.startsWith("rk_live_");
+  return live && isLegalIdentityPending();
+}
+
+export const PAYMENTS_SOON_MESSAGE =
+  "Les abonnements ouvrent très bientôt : on finalise l'immatriculation de Spark Idea. En attendant, profite de ton essai gratuit.";
 
 export function getPriceId(
   plan: "STARTER" | "PRO" | "STUDIO",

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe } from "@/lib/stripe";
+import { stripe, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
 import { CUSTOM_MAX_EUROS, CUSTOM_MIN_EUROS, summarizeCustomPlan } from "@/lib/custom-plan";
@@ -43,6 +43,10 @@ export async function POST(req: NextRequest) {
 
   const { amount, interval, pendingIdea } = parsed.data;
   const summary = summarizeCustomPlan(amount, interval);
+
+  if (livePaymentsBlocked()) {
+    return NextResponse.json({ error: PAYMENTS_SOON_MESSAGE }, { status: 503 });
+  }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || req.headers.get("origin") || "";
   if (!baseUrl) {

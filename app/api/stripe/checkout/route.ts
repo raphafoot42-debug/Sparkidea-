@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe, getPriceId } from "@/lib/stripe";
+import { stripe, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
+import { PLAN_CATALOG, PLAN_PRICES } from "@/lib/plan-limits";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
 
@@ -38,18 +39,16 @@ export async function POST(req: NextRequest) {
   }
 
   const { plan, pendingIdea, interval } = parsed.data;
-  const priceId = getPriceId(plan, interval);
-
-  // Filet de sécurité : si le Price ID Stripe n'est pas configuré pour ce
-  // forfait (variable d'env manquante ou vide), on le dit clairement au lieu
-  // de laisser Stripe planter avec une erreur générique plus loin.
-  if (!priceId) {
-    console.error(`[stripe/checkout] Price ID manquant pour le forfait ${plan} (${interval}) — vérifie les variables d'env Vercel.`);
-    return NextResponse.json(
-      { error: "Ce forfait n'est pas encore configuré correctement, réessaie dans un instant." },
-      { status: 500 }
-    );
+  if (livePaymentsBlocked()) {
+    return NextResponse.json({ error: PAYMENTS_SOON_MESSAGE }, { status: 503 });
   }
+
+  // Prix créé à la volée (14/12), comme pour le sur-mesure : le montant vient
+  // de PLAN_PRICES, la même source que la page Tarifs, donc le client paie
+  // toujours exactement le prix affiché. Avant, le site utilisait des « Price
+  // ID » fixes de Stripe (variables STRIPE_PRICE_*) : ils avaient été archivés
+  // ou créés en paiement unique, et plus aucun forfait ne pouvait être acheté.
+  const amountCents = Math.round((interval === "yearly" ? PLAN_PRICES[plan].yearly : PLAN_PRICES[plan].monthly) * 100);
 
   try {
     let stripeCustomerId = user.stripeCustomerId;
@@ -101,7 +100,19 @@ export async function POST(req: NextRequest) {
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "eur",
+            unit_amount: amountCents,
+            recurring: { interval: interval === "yearly" ? "year" : "month" },
+            product_data: {
+              name: `Spark Idea — Forfait ${PLAN_CATALOG[plan].name} (${interval === "yearly" ? "annuel" : "mensuel"})`,
+            },
+          },
+        },
+      ],
       success_url: `${baseUrl}/dashboard?payment=success`,
       cancel_url: `${baseUrl}/pricing?payment=canceled`,
       metadata: {

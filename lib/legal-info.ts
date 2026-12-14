@@ -28,6 +28,12 @@ export const LEGAL_INFO = {
   lastUpdate: "28 novembre 2026",
 } as const;
 
+// Vrai tant que le SIRET n'est pas renseigné ci-dessus : sert à bloquer les
+// paiements réels (lib/stripe.ts) tant que l'entreprise n'est pas immatriculée.
+export function isLegalIdentityPending(): boolean {
+  return LEGAL_INFO.siret === PENDING;
+}
+
 export function contactLine(): string {
   return LEGAL_INFO.contactEmail
     ? LEGAL_INFO.contactEmail
