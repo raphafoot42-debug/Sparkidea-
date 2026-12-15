@@ -5,6 +5,7 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { PricingPlans } from "@/components/PricingPlans";
 import type { BillingInterval, PlanKey } from "@/lib/plan-limits";
 import { TRIAL_REFUSED_MESSAGE } from "@/lib/trial-guard-messages";
+import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 
 export default function PricingPage() {
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
@@ -54,7 +55,15 @@ export default function PricingPage() {
         // (page d'erreur générique par exemple) — on traite ça comme une
         // erreur propre plutôt que de planter silencieusement.
       }
-      if (res.status === 401) { window.location.href = "/signup"; return; }
+      if (res.status === 401) {
+        try {
+          localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ plan, interval, at: Date.now() }));
+        } catch {
+          // Stockage indisponible : il rechoisira son forfait après l'inscription.
+        }
+        window.location.href = "/signup";
+        return;
+      }
       if (!res.ok || !data.url) {
         setError(data.error ?? "Impossible de démarrer le paiement, réessaie dans un instant.");
         // Le message s'affiche en haut de la page : sur téléphone, sans ce
@@ -72,6 +81,23 @@ export default function PricingPage() {
     }
   }
 
+
+  // Reprise du paiement après inscription ou connexion (?resume=1).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("resume") !== "1") return;
+    try {
+      const raw = localStorage.getItem(PENDING_PLAN_KEY);
+      localStorage.removeItem(PENDING_PLAN_KEY);
+      if (!raw) return;
+      const pending = JSON.parse(raw) as { plan?: PlanKey; interval?: BillingInterval; at?: number };
+      const fresh = typeof pending.at === "number" && Date.now() - pending.at < 2 * 60 * 60 * 1000;
+      if (pending.plan && pending.interval && fresh) handleChoose(pending.plan, pending.interval);
+    } catch {
+      // Rien à reprendre.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "60px 20px" }}>
       <AnimatedGrid intensity="discrete" />

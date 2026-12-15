@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { useRouter } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 
@@ -29,6 +30,20 @@ export default function LoginPage() {
       return;
     }
 
+    // Elle avait choisi un forfait (ou composé un sur-mesure) avant de se
+    // connecter : on la ramène au paiement.
+    try {
+      if (!data.isAdmin && localStorage.getItem("spark_pending_custom")) {
+        router.push("/sur-mesure");
+        return;
+      }
+      if (!data.isAdmin && localStorage.getItem(PENDING_PLAN_KEY)) {
+        router.push("/pricing?resume=1");
+        return;
+      }
+    } catch {
+      // Stockage indisponible : parcours normal.
+    }
     router.push(data.isAdmin ? "/admin" : "/dashboard");
   }
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
+import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -61,6 +62,12 @@ export default function SignupPage() {
     try {
       if (localStorage.getItem(PENDING_CUSTOM_KEY)) {
         router.push("/sur-mesure");
+        return;
+      }
+      // Elle avait cliqué sur un forfait avant de s'inscrire : on reprend
+      // directement le paiement, sans lui imposer l'essai.
+      if (localStorage.getItem(PENDING_PLAN_KEY)) {
+        router.push("/pricing?resume=1");
         return;
       }
     } catch {
