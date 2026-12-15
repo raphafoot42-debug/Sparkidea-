@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
 import { limitOrTest } from "@/lib/test-mode";
+import { getCurrentUser } from "@/lib/auth";
 import { z } from "zod";
 import {
   askClarifyingQuestion,
@@ -153,10 +154,19 @@ export async function POST(req: NextRequest) {
     // 12 s au maximum ; ne lève jamais d'erreur (null si rien).
     // Plan complet (l'étape la plus coûteuse) : 6 par jour et par connexion
     // (une famille ou un bureau partage souvent la même connexion).
-    const planLimit = await rateLimit(`generate-plan:${ip}`, limitOrTest(6), 24 * 3600);
+    // Un abonné qui décrit son premier projet après avoir payé passe par ce
+    // même parcours : il a sa propre limite (par compte), jamais celle des
+    // visiteurs gratuits partagée par connexion.
+    const viewer = await getCurrentUser().catch(() => null);
+    const subscriber = !!viewer && (viewer.subscriptionStatus === "ACTIVE" || viewer.isAdmin);
+    const planLimit = subscriber
+      ? await rateLimit(`generate-plan-user:${viewer!.id}`, 10, 24 * 3600)
+      : await rateLimit(`generate-plan:${ip}`, limitOrTest(6), 24 * 3600);
     if (!planLimit.ok) {
       return tooMany(
-        "Tu as atteint la limite d'analyses gratuites pour aujourd'hui. Crée un compte pour continuer avec ton projet.",
+        subscriber
+          ? "Tu as lancé beaucoup d'analyses aujourd'hui. Réessaie demain, ou retrouve ton projet sur ton tableau de bord."
+          : "Tu as atteint la limite d'analyses gratuites pour aujourd'hui. Crée un compte pour continuer avec ton projet.",
         planLimit.retryAfterSeconds
       );
     }

@@ -91,7 +91,19 @@ export default function ResultPage() {
     }
   }
 
-  function handleVoirPlus() {
+  // Déjà connecté (abonné qui a payé avant de décrire son projet) : pas
+  // besoin de recréer un compte, on enregistre le projet directement.
+  async function handleVoirPlus() {
+    try {
+      const res = await fetch("/api/auth/me");
+      const data = (await res.json().catch(() => ({}))) as { loggedIn?: boolean };
+      if (data.loggedIn) {
+        router.push("/welcome");
+        return;
+      }
+    } catch {
+      // Parcours normal.
+    }
     router.push("/signup");
   }
 

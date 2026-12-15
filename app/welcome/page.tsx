@@ -20,6 +20,15 @@ function pickPriorityCategory(criteria: Record<string, { score: number }> | null
 export default function WelcomePage() {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
+  // Abonné qui a payé avant de décrire son projet : pas d'« essai » à lui
+  // proposer, juste l'accès à son tableau de bord.
+  const [subscribed, setSubscribed] = useState(false);
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d: { subscribed?: boolean }) => setSubscribed(!!d.subscribed))
+      .catch(() => {});
+  }, []);
   const [score, setScore] = useState<number | null>(null);
   const [orderedTestimonials, setOrderedTestimonials] = useState(TESTIMONIALS);
 
@@ -209,7 +218,7 @@ export default function WelcomePage() {
         </div>
 
         <button onClick={handleStart} disabled={starting} className="btn-primary" style={{ width: "100%" }}>
-          {starting ? "Un instant..." : "Commencer mon essai gratuit (4 jours) →"}
+          {starting ? "Un instant..." : subscribed ? "Accéder à mon tableau de bord →" : "Commencer mon essai gratuit (4 jours) →"}
         </button>
       </div>
     </div>

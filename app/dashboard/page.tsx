@@ -91,12 +91,28 @@ export default async function DashboardPage({
           {user.subscriptionStatus === "TRIAL" && (
             <TrialBanner trialStartedAt={user.trialStartedAt} trialMessagesUsed={user.trialMessagesUsed} />
           )}
-          <p style={{ color: "var(--muted)" }}>
-            Aucune idée pour l&apos;instant.{" "}
-            <Link href="/dashboard/new" style={{ color: "var(--line)" }}>
-              Crée-en une →
+          {/* Premier passage sans projet (par exemple, abonnement pris
+              directement depuis les forfaits) : on le guide vers les mêmes
+              questions que la page d'accueil, pour que son plan soit
+              construit sur SON projet. */}
+          <div className="panel" style={{ maxWidth: 560, margin: "40px auto 0", padding: "30px 26px", textAlign: "center" }}>
+            <div style={{ fontSize: 30, marginBottom: 8 }}>✨</div>
+            <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>
+              Bienvenue{user.firstName ? `, ${user.firstName}` : ""} !
+            </h1>
+            <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.6, marginBottom: 20 }}>
+              Ton espace est prêt. Il ne manque plus que ton projet : décris-le en quelques mots, l&apos;IA te pose
+              quelques questions, puis on te prépare ton plan, tes quêtes du jour et ta concurrence réelle.
+            </p>
+            <Link href="/" className="btn-primary" style={{ display: "inline-block", fontSize: 14, padding: "10px 20px" }}>
+              Décrire mon projet →
             </Link>
-          </p>
+            <div style={{ marginTop: 14 }}>
+              <Link href="/dashboard/new" style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                Je préfère l&apos;écrire en une phrase
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     );
