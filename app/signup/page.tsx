@@ -44,11 +44,18 @@ export default function SignupPage() {
     setLoading(true);
     setError(null);
 
-    const res = await fetch("/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, firstName: readPendingFirstName() }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, firstName: readPendingFirstName() }),
+      });
+    } catch {
+      setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      setLoading(false);
+      return;
+    }
     const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
 
     if (!res.ok) {
@@ -66,9 +73,14 @@ export default function SignupPage() {
       }
       // Elle avait cliqué sur un forfait avant de s'inscrire : on reprend
       // directement le paiement, sans lui imposer l'essai.
-      if (localStorage.getItem(PENDING_PLAN_KEY)) {
-        router.push("/pricing?resume=1");
-        return;
+      const pendingPlan = localStorage.getItem(PENDING_PLAN_KEY);
+      if (pendingPlan) {
+        const at = (JSON.parse(pendingPlan) as { at?: number }).at ?? 0;
+        if (Date.now() - at < 2 * 60 * 60 * 1000) {
+          router.push("/pricing?resume=1");
+          return;
+        }
+        localStorage.removeItem(PENDING_PLAN_KEY); // choix trop ancien : oublié
       }
     } catch {
       // Stockage indisponible : parcours normal.

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createPasswordResetToken } from "@/lib/auth";
 import { sendEmail } from "@/lib/email/send";
 
-const BodySchema = z.object({ email: z.string().email("Email invalide.") });
+const BodySchema = z.object({ email: z.string().trim().toLowerCase().email("Email invalide.") });
 
 export async function POST(req: NextRequest) {
   // Limite côté serveur, par connexion internet (lib/rate-limit.ts).
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { email } = parsed.data;
-  const user = await db.user.findUnique({ where: { email } });
+  const user = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
 
   // Toujours la même réponse, que le compte existe ou non — sinon ce
   // formulaire devient un moyen de vérifier quels emails ont un compte

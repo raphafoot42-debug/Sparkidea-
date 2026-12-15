@@ -17,11 +17,18 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
 
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      setLoading(false);
+      return;
+    }
     const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
 
     if (!res.ok) {

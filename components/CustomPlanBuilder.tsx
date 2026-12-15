@@ -113,10 +113,23 @@ export function CustomPlanBuilder() {
         return;
       }
 
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string; paymentsSoon?: boolean };
+      if (data.paymentsSoon) {
+        try {
+          localStorage.removeItem(PENDING_CUSTOM_KEY);
+        } catch {
+          // Stockage indisponible.
+        }
+      }
       if (!res.ok || !data.url) {
         setError(data.error ?? "Impossible de démarrer le paiement, réessaie dans un instant.");
         return;
+      }
+      // L'idée part avec le paiement : on l'oublie ici (pas de doublon).
+      try {
+        sessionStorage.removeItem("spark_pending_schema");
+      } catch {
+        // Stockage indisponible.
       }
       window.location.href = data.url;
     } catch {

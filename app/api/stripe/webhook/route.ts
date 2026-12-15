@@ -83,10 +83,20 @@ export async function POST(req: NextRequest) {
           // de plus en douce.
           await db.pendingCheckout.delete({ where: { id: pending.id } });
         } else if (pending) {
+          // Titre réel du projet (sinon il restait "Nouveau projet" à vie).
+          let projectTitle = "Mon projet";
+          try {
+            const parsedSchema = JSON.parse(pending.schemaData) as { projectTitle?: unknown };
+            if (typeof parsedSchema.projectTitle === "string" && parsedSchema.projectTitle.trim()) {
+              projectTitle = parsedSchema.projectTitle.trim().slice(0, 120);
+            }
+          } catch {
+            // Schéma illisible : titre par défaut.
+          }
           const idea = await db.idea.create({
             data: {
               userId: pending.userId,
-              title: "Nouveau projet", // affiné ensuite depuis schemaData.projectTitle côté front
+              title: projectTitle,
               rawInput: pending.rawInput,
               schemaData: pending.schemaData,
             },

@@ -15,5 +15,5 @@ const LANGUAGE_NAMES: Record<string, string> = {
 export function replyLanguageLine(language?: string | null): string {
   const name = language ? LANGUAGE_NAMES[language] : undefined;
   if (!name) return "";
-  return `\nLANGUE : l'utilisateur a choisi le ${name} dans ses paramètres. Réponds toujours en ${name}, même si le projet et les consignes sont rédigés en français (garde les noms officiels français, comme URSSAF ou SIRET, en les expliquant si besoin).\n`;
+  return `\nLANGUE : l'utilisateur a choisi comme langue : ${name}. Réponds toujours en ${name}, même si le projet et les consignes sont rédigés en français (garde les noms officiels français, comme URSSAF ou SIRET, en les expliquant si besoin).\n`;
 }

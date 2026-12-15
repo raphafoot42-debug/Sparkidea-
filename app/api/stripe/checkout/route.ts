@@ -27,6 +27,11 @@ const BodySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // Avant même la connexion : un visiteur ne doit pas être envoyé à
+  // l'inscription pour un paiement qui ne peut pas encore aboutir.
+  if (livePaymentsBlocked()) {
+    return NextResponse.json({ error: PAYMENTS_SOON_MESSAGE, paymentsSoon: true }, { status: 503 });
+  }
   let user;
   try {
     user = await requireUser();
@@ -41,9 +46,6 @@ export async function POST(req: NextRequest) {
   }
 
   const { plan, pendingIdea, interval } = parsed.data;
-  if (livePaymentsBlocked()) {
-    return NextResponse.json({ error: PAYMENTS_SOON_MESSAGE }, { status: 503 });
-  }
 
   if (parsed.data.acceptTerms !== true) {
     return NextResponse.json(

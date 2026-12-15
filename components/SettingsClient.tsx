@@ -39,14 +39,22 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
     if (next.theme) {
       setCurrentTheme(next.theme);
       document.documentElement.setAttribute("data-theme", next.theme);
+      // Mémorisé sur cet appareil pendant 1 an : le thème reste même en
+      // quittant le site, en se déconnectant ou sur les pages publiques.
+      document.cookie = `spark_theme=${next.theme}; path=/; max-age=31536000; samesite=lax`;
     }
     if (next.language) setCurrentLanguage(next.language);
-    await fetch("/api/account/preferences", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(next),
-    });
-    setPrefsLoading(false);
+    try {
+      await fetch("/api/account/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+    } catch {
+      // Hors ligne : le thème reste quand même appliqué sur cet appareil.
+    } finally {
+      setPrefsLoading(false);
+    }
   }
 
   // --- Formulaire email / mot de passe ---
@@ -119,7 +127,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
       const data = await res.json().catch(() => ({}));
       if (data.refundFailed) router.push("/pricing?refund=error");
       else if (data.refundedCents > 0) router.push(`/pricing?refund=${data.refundedCents}`);
-      else router.push("/pricing");
+      else router.push("/pricing?canceled=1");
     }
   }
 

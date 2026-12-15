@@ -117,7 +117,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
         stageLabel: lastStageLabel ?? "Démarrage",
         title: "Réessayer la génération de quêtes",
         detail:
-          "La génération automatique a rencontré un problème temporaire. Ouvre le chat IA du projet et écris \"relance mes quêtes\" pour réessayer manuellement.",
+          "La génération automatique a rencontré un problème temporaire. Écris à Spark \"relance mes quêtes\" pour réessayer manuellement.",
         order: 0,
       },
     });

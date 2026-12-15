@@ -8,7 +8,7 @@ export default function DashboardLoading() {
         alignItems: "center",
         justifyContent: "center",
         gap: 14,
-        background: "var(--on-accent)",
+        background: "var(--bg)",
       }} 
     >
       <div

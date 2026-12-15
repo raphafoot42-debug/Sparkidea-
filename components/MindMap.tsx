@@ -552,7 +552,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
   const posMap = new Map(positions.map((p) => [p.id, p]));
   const centerPos = posMap.get("center")!;
   const todoNumber = new Map(schema.nodes.filter((n) => n.type === "todo").map((n, i) => [n.id, i + 1]));
-  const LINK_COLOR = { step: "rgba(34,211,238,0.6)", risk: "rgba(244,114,182,0.55)", win: "rgba(192,132,252,0.55)" } as const;
+  const LINK_COLOR = { step: "rgba(var(--line-rgb), 0.6)", risk: "rgba(var(--danger-rgb), 0.55)", win: "rgba(var(--line2-rgb), 0.55)" } as const;
 
   // Courbe douce entre deux cartes (légèrement arquée, comme une carte mentale).
   function curve(a: NodePos, b: NodePos): string {
@@ -598,11 +598,10 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   key={`${l.from}-${l.to}`}
                   d={curve(a, b)}
                   fill="none"
-                  stroke={LINK_COLOR[l.kind]}
                   strokeWidth={l.kind === "step" ? 2.5 : 2}
                   strokeLinecap="round"
                   strokeDasharray={l.kind === "step" ? undefined : "5 7"}
-                  style={{ opacity: shownIds.has(l.to) ? 1 : 0, transition: "opacity 0.45s ease" }}
+                  style={{ stroke: LINK_COLOR[l.kind], opacity: shownIds.has(l.to) ? 1 : 0, transition: "opacity 0.45s ease" }}
                 />
               );
             })}
@@ -648,8 +647,8 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               n.type === "todo"
                 ? { tag: "Étape", accent: "var(--line)", soft: "rgba(var(--line-rgb), 0.14)", text: "var(--text)" }
                 : n.type === "risk"
-                  ? { tag: "⚠ À éviter", accent: "#fb7185", soft: "rgba(var(--danger-rgb), 0.13)", text: "var(--text)" }
-                  : { tag: "✦ Opportunité", accent: "#c084fc", soft: "rgba(var(--line2-rgb), 0.13)", text: "var(--text)" };
+                  ? { tag: "⚠ À éviter", accent: "var(--danger)", soft: "rgba(var(--danger-rgb), 0.13)", text: "var(--text)" }
+                  : { tag: "✦ Opportunité", accent: "var(--line2)", soft: "rgba(var(--line2-rgb), 0.13)", text: "var(--text)" };
             return (
               <div
                 key={n.id}

@@ -16,7 +16,7 @@ import {
 } from "@/lib/trial-guard";
 
 const BodySchema = z.object({
-  email: z.string().email("Email invalide."),
+  email: z.string().trim().toLowerCase().email("Email invalide."),
   password: z.string().min(8, "8 caractères minimum."),
   // Optionnel : peut être absent si quelqu'un s'inscrit sans être passé
   // par le tunnel "génère ton idée d'abord" (ex: lien direct vers /signup).
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
   const { email, password, firstName } = parsed.data;
 
-  const existing = await db.user.findUnique({ where: { email } });
+  const existing = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
   if (existing) {
     return NextResponse.json(
       { error: "Un compte existe déjà avec cet email." },

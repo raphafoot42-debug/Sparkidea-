@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 const BodySchema = z 
   .object({
     currentPassword: z.string().min(1, "Mot de passe actuel requis."),
-    newEmail: z.string().email("Email invalide.").optional(),
+    newEmail: z.string().trim().toLowerCase().email("Email invalide.").optional(),
     newPassword: z.string().min(8, "8 caractères minimum.").optional(),
   })
   .refine((d) => d.newEmail || d.newPassword, {
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest) {
 
   const data: { email?: string; passwordHash?: string } = {};
 
-  if (parsed.data.newEmail && parsed.data.newEmail !== user.email) {
-    const existing = await db.user.findUnique({ where: { email: parsed.data.newEmail } });
+  if (parsed.data.newEmail && parsed.data.newEmail !== user.email.toLowerCase()) {
+    const existing = await db.user.findFirst({ where: { email: { equals: parsed.data.newEmail, mode: "insensitive" } } });
     if (existing) {
       return NextResponse.json({ error: "Cet email est déjà utilisé." }, { status: 409 });
     }

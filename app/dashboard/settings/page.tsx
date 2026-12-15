@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
@@ -28,7 +29,11 @@ export default async function SettingsPage({
           blocked={blocked}
           subscriptionStatus={user.subscriptionStatus}
           email={user.email}
-          theme={user.theme as "dark" | "light"}
+          theme={(() => {
+            // Le thème affiché comme choisi = celui de cet appareil s'il existe.
+            const device = cookies().get("spark_theme")?.value;
+            return device === "light" || device === "dark" ? device : (user.theme as "dark" | "light");
+          })()}
           language={user.language as "fr" | "en" | "ja" | "ru"}
         />
       </div>

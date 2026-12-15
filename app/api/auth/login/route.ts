@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createSession, verifyPassword, isAccountLocked, recordFailedLogin, resetFailedLogins } from "@/lib/auth";
 
 const BodySchema = z.object({
-  email: z.string().email("Email invalide."),
+  email: z.string().trim().toLowerCase().email("Email invalide."),
   password: z.string().min(1, "Mot de passe requis."),
 });
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const { email, password } = parsed.data;
 
-  const user = await db.user.findUnique({ where: { email } });
+  const user = await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
   // Message volontairement générique (pas "email inconnu" vs "mot de passe faux")
   // pour ne pas révéler à un attaquant si un email existe dans la base.
   const invalidMsg = "Email ou mot de passe incorrect.";
