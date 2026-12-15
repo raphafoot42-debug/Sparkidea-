@@ -1,3 +1,9 @@
+import { emailFooterHtml } from "./unsubscribe";
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 const MOTIVATIONS = [
   "Chaque petit pas compte. Aujourd'hui, avance juste d'un cran.",
   "Ton projet ne se construira pas tout seul, mais tu n'es pas seul pour le construire.",
@@ -32,10 +38,10 @@ export function buildDailyDigestEmail(params: {
     ? quests
         .map(
           (q) =>
-            `<li style="margin-bottom:8px;"><strong>${q.track === "marketing" ? "Marketing" : "Technique"}</strong> — ${q.title}</li>`
+            `<li style="margin-bottom:8px;"><strong>${q.track === "marketing" ? "Marketing" : "Technique"}</strong> — ${escapeHtml(q.title)}</li>`
         )
         .join("")
-    : `<li>T'inquiète, tes prochaines quêtes t'attendent déjà — ouvre ton dashboard, elles sont prêtes.</li>`;
+    : `<li>Tes prochaines quêtes t'attendent déjà sur ton tableau de bord.</li>`;
 
   const subject = ideaTitle
     ? `Aujourd'hui, fais avancer ${ideaTitle}`
@@ -46,10 +52,11 @@ export function buildDailyDigestEmail(params: {
       <p style="font-size: 14px; color: #555;">${motivation}</p>
       <h2 style="font-size: 18px; margin-top: 20px;">Aujourd'hui, tu peux avancer sur :</h2>
       <ul style="font-size: 14px; padding-left: 18px;">${questsHtml}</ul>
-      <a href="${process.env.NEXT_PUBLIC_BASE_URL}/dashboard"
+      <a href="${process.env.NEXT_PUBLIC_BASE_URL || "https://spark-idea-two.vercel.app"}/dashboard"
          style="display:inline-block; margin-top: 20px; padding: 10px 18px; background:#111; color:#fff; text-decoration:none; border-radius: 6px; font-size: 14px;">
-        Voir mon dashboard
+        Voir mon tableau de bord
       </a>
+      ${emailFooterHtml(userId)}
     </div>
   `;
 

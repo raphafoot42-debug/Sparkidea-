@@ -1,12 +1,5 @@
-CREATE TABLE IF NOT EXISTS "Feedback" (
-  "id" TEXT PRIMARY KEY,
-  "userId" TEXT,
-  "email" TEXT,
-  "rating" INTEGER NOT NULL CHECK ("rating" BETWEEN 1 AND 5),
-  "message" TEXT NOT NULL DEFAULT '',
-  "page" TEXT,
-  "plan" TEXT,
+CREATE TABLE IF NOT EXISTS "EmailOptOut" (
+  "userId" TEXT PRIMARY KEY,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX IF NOT EXISTS "Feedback_createdAt_idx" ON "Feedback" ("createdAt");
-ALTER TABLE "Feedback" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "EmailOptOut" ENABLE ROW LEVEL SECURITY;

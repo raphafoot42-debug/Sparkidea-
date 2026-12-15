@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
+import { optedOutUserIds } from "@/lib/email/unsubscribe";
 import { sendEmail } from "@/lib/email/send";
 import { buildDailyDigestEmail } from "@/lib/email/daily-digest";
 
@@ -53,7 +54,9 @@ export async function GET(req: Request) {
     },
   });
 
-  const users = candidates.filter((u) => hasDashboardAccess(u));
+  // Jamais aux personnes qui ont cliqué « Ne plus recevoir ces e-mails ».
+  const optedOut = await optedOutUserIds();
+  const users = candidates.filter((u) => hasDashboardAccess(u) && !optedOut.has(u.id));
 
   let sent = 0;
   let failed = 0;

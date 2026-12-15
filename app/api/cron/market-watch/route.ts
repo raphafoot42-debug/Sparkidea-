@@ -9,6 +9,7 @@ import { refreshProjectNews, unseenNews } from "@/lib/news";
 import { NEWS_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
 import { sendEmail } from "@/lib/email/send";
 import { buildCompetitorAlertEmail } from "@/lib/email/competitor-alert";
+import { optedOutUserIds } from "@/lib/email/unsubscribe";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -41,6 +42,8 @@ export async function GET(req: Request) {
   const users = await db.user.findMany({
     where: { OR: [{ subscriptionStatus: "ACTIVE" }, { isAdmin: true }] },
   });
+
+  const optedOut = await optedOutUserIds();
 
   for (const user of users) {
     if (Date.now() - startedAt > budgetMs) break;
@@ -98,12 +101,13 @@ export async function GET(req: Request) {
         // tableau de bord ni annoncé.
         let emailedSirets = market?.emailedSirets ?? [];
         let emailedLinks = news?.emailedLinks ?? [];
-        if (rights.emailAlerts) {
+        if (rights.emailAlerts && !optedOut.has(user.id)) {
           const newcomers = unseenNewcomers(market).filter((b) => !emailedSirets.includes(b.siret));
           const freshNews = unseenNews(news).filter((n) => !emailedLinks.includes(n.link));
           if (newcomers.length > 0 || freshNews.length > 0) {
             const projectTitle = typeof schema.projectTitle === "string" ? schema.projectTitle : idea.title;
             const { subject, html } = buildCompetitorAlertEmail({
+              userId: user.id,
               firstName: user.firstName ?? null,
               projectTitle,
               city: market?.city ?? "",

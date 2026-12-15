@@ -3,6 +3,8 @@
 // publique, jamais de nom de personne) et nouvelles règles, aides ou
 // obligations (service-public.gouv.fr, avec leur lien officiel).
 
+import { emailFooterHtml } from "./unsubscribe";
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -12,6 +14,7 @@ function escapeHtml(text: string): string {
 }
 
 export function buildCompetitorAlertEmail(params: {
+  userId: string;
   firstName: string | null;
   projectTitle: string;
   city: string;
@@ -94,6 +97,7 @@ export function buildCompetitorAlertEmail(params: {
         Sources : Annuaire des entreprises (données INSEE et RNE) et Service-Public Entreprendre. Une entreprise déclarée sous
         ton code d'activité n'est pas forcément un concurrent direct, et seule la page officielle fait foi pour une règle.
       </p>
+      ${emailFooterHtml(params.userId)}
     </div>
   `;
 
