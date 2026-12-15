@@ -24,6 +24,9 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
   const router = useRouter();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  // Résiliation proposée seulement à un abonné payant (pas pendant l'essai).
+  const canCancel = subscriptionStatus === "ACTIVE";
 
   // --- Thème + langue ---
   const [currentTheme, setCurrentTheme] = useState(theme);
@@ -101,9 +104,17 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
 
   async function handleCancel() {
     setCancelLoading(true);
-    const res = await fetch("/api/stripe/cancel", { method: "POST" });
+    setCancelError(null);
+    const res = await fetch("/api/stripe/cancel", { method: "POST" }).catch(() => null);
     setCancelLoading(false);
-    if (res.ok) {
+    if (!res || !res.ok) {
+      const data = res ? await res.json().catch(() => ({})) : {};
+      setCancelError(
+        (data as { error?: string }).error ?? "La résiliation n'a pas pu être faite. Réessaie dans un instant ou contacte-nous."
+      );
+      return;
+    }
+    {
       // Affiche sur /pricing le résultat du remboursement (forfait annuel).
       const data = await res.json().catch(() => ({}));
       if (data.refundFailed) router.push("/pricing?refund=error");
@@ -241,8 +252,8 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
 
       {!blocked && (
         <div className="panel" style={{ marginBottom: 16, overflow: "hidden" }}>
-          <Row label={t.changePlan} sub={t.changePlanSub} onClick={() => router.push("/pricing")} />
-          {!confirmCancel ? (
+          <Row label={t.changePlan} sub={t.changePlanSub} last={!canCancel} onClick={() => router.push("/pricing")} />
+          {!canCancel ? null : !confirmCancel ? (
             <Row
               label={t.cancelPlan}
               sub={t.cancelPlanSub}
@@ -268,6 +279,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
               <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>
                 Ton plan, lui, reste consultable en lecture seule, et tout reprend si tu reviens.
               </p>
+              {cancelError && <div className="error-text" style={{ marginBottom: 10 }}>{cancelError}</div>}
               <div style={{ display: "flex", gap: 10 }}>
                 <button className="btn-secondary" onClick={() => setConfirmCancel(false)} style={{ flex: 1 }}>
                   {t.cancel}

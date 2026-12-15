@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
+import { maxIdeasFor } from "@/lib/entitlements";
+import { hasDashboardAccess } from "@/lib/trial";
 
 // Appelée une seule fois, depuis /welcome, juste avant d'entrer dans le
 // dashboard en essai gratuit (voir lib/trial.ts). Contrairement au paiement
@@ -25,19 +27,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Non connecté." }, { status: 401 });
   }
 
-  // Idempotent : si l'utilisateur a déjà un projet (ex: reload de la page,
-  // ou revient sur /welcome par erreur), on ne duplique rien.
-  const existing = await db.idea.findFirst({ where: { userId: user.id } });
-  if (existing) {
-    return NextResponse.json({ ideaId: existing.id });
-  }
-
   const json = await req.json().catch(() => null);
   const parsed = BodySchema.safeParse(json);
-  if (!parsed.success) {
-    // Pas de schéma en attente (inscription directe, sans passer par
-    // l'analyse gratuite) : rien à sauvegarder, l'utilisateur créera son
-    // premier projet depuis /dashboard/new.
+  const hasSchema = parsed.success && !!parsed.data.schemaData;
+
+  // Déjà un projet : on n'en ajoute un nouveau que s'il y a un plan à
+  // enregistrer ET de la place dans son forfait (essai : 1 projet). Sinon
+  // on le ramène sur son projet le plus récent (rechargement de /welcome,
+  // forfait plein) sans rien dupliquer. Le navigateur efface le plan en
+  // attente dès qu'il est enregistré, donc un rechargement ne duplique pas.
+  const existing = await db.idea.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  // Essai, ou compte sans accès (résilié) : 1 projet.
+  const room = user.subscriptionStatus === "TRIAL" || !hasDashboardAccess(user) ? 1 : maxIdeasFor(user);
+  if (existing.length > 0 && (!hasSchema || existing.length >= room)) {
+    return NextResponse.json({ ideaId: existing[0].id, saved: false, full: hasSchema });
+  }
+  if (!parsed.success || !hasSchema) {
+    // Pas de plan en attente (inscription directe) : il créera son premier
+    // projet depuis son tableau de bord.
     return NextResponse.json({ ideaId: null });
   }
 

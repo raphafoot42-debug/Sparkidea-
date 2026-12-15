@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -53,15 +54,37 @@ export async function POST(req: NextRequest) {
 
   const schema = JSON.parse(idea.schemaData) as SchemaResult;
 
+  // Essai : le message est réservé AVANT l'appel (atomique, impossible de
+  // dépasser en cliquant plusieurs fois). Forfait payant : 6 régénérations
+  // par jour au maximum, l'appel coûte de l'argent.
+  if (user.subscriptionStatus === "TRIAL") {
+    const claimed = await db.user.updateMany({
+      where: { id: user.id, trialMessagesUsed: { lt: TRIAL_MESSAGE_LIMIT } },
+      data: { trialMessagesUsed: { increment: 1 } },
+    });
+    if (claimed.count === 0) {
+      return NextResponse.json(
+        { error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages IA de l'essai gratuit atteinte. Passe à un forfait pour continuer.`, limitReached: true },
+        { status: 429 }
+      );
+    }
+  } else {
+    const limit = await rateLimit(`regen-analysis:${user.id}`, 6, 24 * 3600);
+    if (!limit.ok) {
+      return NextResponse.json({ error: "Tu as relancé l'analyse plusieurs fois aujourd'hui. Réessaie demain." }, { status: 429 });
+    }
+  }
+
   try {
     const analysis = await generateStrategicAnalysis(schema);
     await db.idea.update({ where: { id: idea.id }, data: { analysisData: JSON.stringify(analysis) } });
-    if (user.subscriptionStatus === "TRIAL") {
-      await db.user.update({ where: { id: user.id }, data: { trialMessagesUsed: { increment: 1 } } });
-    }
     return NextResponse.json({ analysis });
   } catch (err) {
     console.error("[regenerate-analysis] Erreur IA :", err);
+    // L'IA n'a pas répondu : le message de l'essai est rendu.
+    if (user.subscriptionStatus === "TRIAL") {
+      await db.user.update({ where: { id: user.id }, data: { trialMessagesUsed: { decrement: 1 } } }).catch(() => undefined);
+    }
     return NextResponse.json({ error: "L'analyse n'a pas pu être régénérée, réessaie." }, { status: 500 });
   }
 }

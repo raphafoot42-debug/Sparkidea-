@@ -8,6 +8,28 @@ import { DEEP_RIGHTS, nextDeepPlanAt, tierLevelFor } from "@/lib/plan-rights";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { previewOfDeepPlan, type DeepPlan } from "@/lib/deep-plan-types";
 import type { MarketScan } from "@/lib/market-types";
+import { rateLimit } from "@/lib/rate-limit";
+
+// Range le plan approfondi en RELISANT le projet juste avant d'écrire : la
+// génération peut durer 1 à 2 minutes, et pendant ce temps la veille
+// (concurrents, actus) a pu enregistrer des données qu'on ne doit pas effacer.
+// Libère le verrou si la préparation a échoué : le client peut réessayer
+// tout de suite.
+async function releaseDeepLock(ideaId: string) {
+  const key = `deep-plan:${ideaId}`;
+  await db.$executeRaw`DELETE FROM "RateLimit" WHERE "key" = ${key}`.catch(() => undefined);
+}
+
+async function saveDeep(ideaId: string, deep: DeepPlan) {
+  const fresh = await db.idea.findUnique({ where: { id: ideaId }, select: { schemaData: true } });
+  let current: Record<string, unknown> = {};
+  try {
+    current = fresh ? JSON.parse(fresh.schemaData) : {};
+  } catch {
+    current = {};
+  }
+  await db.idea.update({ where: { id: ideaId }, data: { schemaData: JSON.stringify({ ...current, deep }) } });
+}
 
 // Génère le « Plan approfondi » d'un projet selon le forfait (voir
 // lib/ai/deep-plan.ts et DEEP_RIGHTS) et le range dans le schéma du projet.
@@ -51,14 +73,18 @@ export async function POST(req: NextRequest) {
   // à Pro, mais seule la liste des postes part au navigateur.
   if (!rights.available) {
     if (schema.deep) return NextResponse.json({ preview: previewOfDeepPlan(schema.deep) });
+    // Un seul calcul à la fois par projet (double clic, deux onglets).
+    const lock = await rateLimit(`deep-plan:${idea.id}`, 1, 180);
+    if (!lock.ok) return NextResponse.json({ error: "Préparation déjà en cours, patiente une minute." }, { status: 429 });
     let prepared: DeepPlan;
     try {
       prepared = await generateDeepPlan({ schema, rawInput: idea.rawInput, market: schema.market, level: 1, model: DEEP_RIGHTS[1].model });
     } catch (err) {
       console.error("[api/plan/deep] Échec de l'aperçu :", err);
+      await releaseDeepLock(idea.id);
       return NextResponse.json({ error: "La préparation a échoué, réessaie dans un instant." }, { status: 500 });
     }
-    await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify({ ...schema, deep: prepared }) } });
+    await saveDeep(idea.id, prepared);
     return NextResponse.json({ preview: previewOfDeepPlan(prepared) });
   }
 
@@ -70,14 +96,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const lock = await rateLimit(`deep-plan:${idea.id}`, 1, 180);
+  if (!lock.ok) return NextResponse.json({ error: "Préparation déjà en cours, patiente une minute." }, { status: 429 });
+
   let deep: DeepPlan;
   try {
     deep = await generateDeepPlan({ schema, rawInput: idea.rawInput, market: schema.market, level, model: rights.model });
   } catch (err) {
     console.error("[api/plan/deep] Échec :", err);
+    await releaseDeepLock(idea.id);
     return NextResponse.json({ error: "La préparation a échoué, réessaie dans un instant." }, { status: 500 });
   }
 
-  await db.idea.update({ where: { id: idea.id }, data: { schemaData: JSON.stringify({ ...schema, deep }) } });
+  await saveDeep(idea.id, deep);
   return NextResponse.json({ deep });
 }

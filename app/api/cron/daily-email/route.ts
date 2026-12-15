@@ -4,6 +4,9 @@ import { hasDashboardAccess } from "@/lib/trial";
 import { optedOutUserIds } from "@/lib/email/unsubscribe";
 import { sendEmail } from "@/lib/email/send";
 import { buildDailyDigestEmail } from "@/lib/email/daily-digest";
+import { rateLimit } from "@/lib/rate-limit";
+
+export const maxDuration = 60;
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +64,13 @@ export async function GET(req: Request) {
   let sent = 0;
   let failed = 0;
 
+  const startedAt = Date.now();
   for (const user of users) {
+    // On s'arrête avant la limite de temps ; personne ne reçoit deux fois
+    // l'e-mail le même jour, même si la tâche est relancée.
+    if (Date.now() - startedAt > 45_000) break;
+    const once = await rateLimit(`digest:${user.id}`, 1, 20 * 3600);
+    if (!once.ok) continue;
     const latestIdea = user.ideas[0];
     const { subject, html } = buildDailyDigestEmail({
       userId: user.id,

@@ -20,7 +20,7 @@ export const settingsDict = {
     blockedTitle: "Accès bloqué",
     blockedCanceled:
       "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver ton IA, tes quêtes, tes actus et la modification de ton plan.",
-    blockedNoPlan: "Ton compte n'a pas encore de forfait actif. Choisis un forfait pour accéder à ton dashboard.",
+    blockedNoPlan: "Ton compte n'a pas encore de forfait actif. Choisis un forfait pour accéder à ton tableau de bord.",
     viewPlans: "Voir les forfaits →",
     account: "Compte",
     email: "Email",

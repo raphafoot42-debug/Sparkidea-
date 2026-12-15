@@ -56,7 +56,7 @@ export default async function IdeasPage() {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{schema.projectTitle}</div>
-                <div style={{ fontSize: 12, color: "var(--line)" }}>{schema.overallScore}/10</div>
+                <div style={{ fontSize: 12, color: "var(--line)" }}>{String(schema.overallScore).replace(".", ",")}/10</div>
               </div>
               <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
                 {idea.rawInput.slice(0, 80)}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
 import { refreshMarket } from "@/lib/competitors";
@@ -35,12 +36,16 @@ export async function GET(req: Request) {
   }
 
   const startedAt = Date.now();
-  const budgetMs = 50_000; // on s'arrête avant la limite : le reste passe demain
+  const budgetMs = 30_000; // on ne commence plus de projet après 30 s : un projet peut prendre ~25 s, le reste passe demain
   let refreshed = 0;
   let emailed = 0;
 
   const users = await db.user.findMany({
-    where: { OR: [{ subscriptionStatus: "ACTIVE" }, { isAdmin: true }] },
+    where: {
+      OR: [{ subscriptionStatus: "ACTIVE" }, { isAdmin: true }],
+      // Comptes de test (adresses en .test) : jamais d'e-mail ni d'appel IA.
+      NOT: { email: { endsWith: ".test" } },
+    },
   });
 
   const optedOut = await optedOutUserIds();
@@ -101,10 +106,14 @@ export async function GET(req: Request) {
         // tableau de bord ni annoncé.
         let emailedSirets = market?.emailedSirets ?? [];
         let emailedLinks = news?.emailedLinks ?? [];
+        // Une seule alerte par projet et par jour, même si la tâche est
+        // relancée ou coupée juste après l'envoi (vérifié seulement s'il y a
+        // quelque chose à envoyer, plus bas).
         if (rights.emailAlerts && !optedOut.has(user.id)) {
           const newcomers = unseenNewcomers(market).filter((b) => !emailedSirets.includes(b.siret));
           const freshNews = unseenNews(news).filter((n) => !emailedLinks.includes(n.link));
-          if (newcomers.length > 0 || freshNews.length > 0) {
+          const hasNews = newcomers.length > 0 || freshNews.length > 0;
+          if (hasNews && (await rateLimit(`alert-mail:${idea.id}`, 1, 20 * 3600)).ok) {
             const projectTitle = typeof schema.projectTitle === "string" ? schema.projectTitle : idea.title;
             const { subject, html } = buildCompetitorAlertEmail({
               userId: user.id,

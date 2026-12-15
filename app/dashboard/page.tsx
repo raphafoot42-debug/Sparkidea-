@@ -30,10 +30,37 @@ import { NEWS_RIGHTS, schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: { idea?: string };
+  searchParams: { idea?: string; payment?: string; n?: string };
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+
+  const waitTries = Number.parseInt(searchParams.n ?? "0", 10) || 0;
+  if (!hasDashboardAccess(user) && searchParams.payment === "success" && waitTries < 20) {
+    // Retour de Stripe : le paiement est fait mais la confirmation de
+    // Stripe peut mettre quelques secondes à arriver. On l'attend ici au
+    // lieu d'afficher « pas de forfait actif ».
+    return (
+      <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <meta httpEquiv="refresh" content={`3;url=/dashboard?payment=success&n=${waitTries + 1}`} />
+        <AnimatedGrid intensity="discrete" />
+        <div className="panel" style={{ position: "relative", zIndex: 2, maxWidth: 440, padding: "28px 24px", textAlign: "center" }}>
+          <div style={{ fontSize: 28, marginBottom: 8 }}>✅</div>
+          <h1 style={{ fontSize: 19, fontWeight: 700, marginBottom: 8 }}>Paiement reçu, merci !</h1>
+          <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>
+            On active ton forfait, ça prend quelques secondes. Cette page se met à jour toute seule.
+          </p>
+          <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 14 }}>
+            Toujours rien après une minute ?{" "}
+            <Link href="/dashboard/settings" style={{ color: "var(--line)" }}>
+              Voir mon compte
+            </Link>{" "}
+            ou écris-nous : ton paiement n&apos;est jamais perdu.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!hasDashboardAccess(user)) {
     // Ancien abonné (résilié) : il garde la lecture de son dernier plan, le
@@ -224,7 +251,7 @@ export default async function DashboardPage({
         <div style={{ width: "100%", maxWidth: 640 }}>
           {activeIdea.shareToken && activeIdea.shareViews > 0 && (
             <div style={{ textAlign: "right", marginBottom: 4 }}>
-              <span style={{ fontSize: 11, color: "var(--muted)" }}>{activeIdea.shareViews} vues</span>
+              <span style={{ fontSize: 11, color: "var(--muted)" }}>{activeIdea.shareViews} vue{activeIdea.shareViews > 1 ? "s" : ""}</span>
             </div>
           )}
         </div>

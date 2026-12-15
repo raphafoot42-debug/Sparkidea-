@@ -3,6 +3,13 @@ import { LegalLayout } from "@/components/LegalLayout";
 import { LEGAL_INFO, contactLine } from "@/lib/legal-info";
 import { MAX_IDEAS, PLAN_CATALOG, PLAN_PRICES, QUEST_CHAT_MESSAGE_LIMITS, formatEuro, type PlanKey } from "@/lib/plan-limits";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import {
+  CUSTOM_ANNUAL_PAID_MONTHS,
+  CUSTOM_MAX_EUROS,
+  CUSTOM_MIN_EUROS,
+  customMaxIdeas,
+  customMessagesPerMonth,
+} from "@/lib/custom-plan";
 
 export const metadata: Metadata = {
   title: "Conditions générales de vente — Spark Idea",
@@ -37,6 +44,7 @@ export default function CgvPage() {
           title: "2. Offres et prix",
           paragraphs: [
             ...planLines(),
+            `Abonnement sur mesure : le client choisit un montant mensuel entier entre ${CUSTOM_MIN_EUROS} et ${CUSTOM_MAX_EUROS} €. Les fonctions incluses, le nombre de projets et de messages avec l'IA personnelle dépendent du montant choisi (par exemple ${customMessagesPerMonth(CUSTOM_MIN_EUROS)} messages par mois et ${customMaxIdeas(CUSTOM_MIN_EUROS)} projet à ${CUSTOM_MIN_EUROS} €, ${customMessagesPerMonth(CUSTOM_MAX_EUROS)} messages par mois et ${customMaxIdeas(CUSTOM_MAX_EUROS)} projets à ${CUSTOM_MAX_EUROS} €) ; le détail exact est affiché sur la page Sur mesure avant le paiement. En paiement annuel, le client paie ${CUSTOM_ANNUAL_PAID_MONTHS} mois pour 12.`,
             "Les prix sont indiqués en euros, toutes taxes comprises le cas échéant. Le détail de chaque offre figure sur la page Forfaits au moment de la souscription.",
           ],
         },
@@ -59,6 +67,7 @@ export default function CgvPage() {
           paragraphs: [
             "Les abonnements sont sans engagement et peuvent être résiliés à tout moment depuis la page Paramètres du tableau de bord.",
             "La résiliation prend effet immédiatement : l'accès aux fonctionnalités payantes est coupé dès sa confirmation.",
+            "Changement de forfait : un abonné mensuel peut souscrire un autre forfait à tout moment ; l'ancien abonnement est alors arrêté automatiquement dès le paiement du nouveau, sans double prélèvement. Un abonné annuel résilie d'abord son abonnement en cours (remboursé selon l'article 6), puis choisit le nouveau.",
           ],
         },
         {
@@ -72,7 +81,7 @@ export default function CgvPage() {
           title: "7. Droit de rétractation",
           paragraphs: [
             "Conformément à l'article L221-28 du Code de la consommation, le droit de rétractation de 14 jours ne s'applique pas à un contenu numérique fourni sur un support immatériel dont l'exécution a commencé avec l'accord préalable exprès du consommateur, qui a renoncé à son droit de rétractation.",
-            "En souscrivant, l'utilisateur demande l'accès immédiat au service et reconnaît perdre son droit de rétractation dès cet accès. Les règles de remboursement de l'article 6 restent applicables.",
+            "En souscrivant, l'utilisateur demande l'accès immédiat au service et reconnaît perdre son droit de rétractation dès cet accès. Cet accord exprès est donné en cochant la case prévue à cet effet avant le paiement ; sa date est conservée. Les règles de remboursement de l'article 6 restent applicables.",
           ],
         },
         {

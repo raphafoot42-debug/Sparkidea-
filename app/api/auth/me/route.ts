@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { hasDashboardAccess } from "@/lib/trial";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +11,7 @@ export async function GET() {
   return NextResponse.json({
     loggedIn: !!user,
     subscribed: !!user && (user.subscriptionStatus === "ACTIVE" || user.isAdmin),
+    // Essai encore ouvert (ou abonné) : peut entrer sur son tableau de bord.
+    hasAccess: !!user && hasDashboardAccess(user),
   });
 }

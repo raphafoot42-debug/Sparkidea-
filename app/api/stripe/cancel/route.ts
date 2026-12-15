@@ -59,7 +59,15 @@ export async function POST() {
   //    le remboursement est géré par nous, à l'étape 3.
   //    Décision validée avec Raphaël : blocage IMMÉDIAT de l'accès.
   if (!alreadyCanceled) {
-    await stripe.subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false });
+    try {
+      await stripe.subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false });
+    } catch (err) {
+      console.error("[stripe/cancel] Résiliation refusée par Stripe :", err);
+      return NextResponse.json(
+        { error: "Impossible de résilier pour le moment, réessaie dans un instant ou contacte-nous." },
+        { status: 502 }
+      );
+    }
   }
 
   await db.user.update({

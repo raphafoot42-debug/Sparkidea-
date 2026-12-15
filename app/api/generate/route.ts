@@ -68,7 +68,12 @@ export async function POST(req: NextRequest) {
   const existingDevice = req.cookies.get(DEVICE_COOKIE)?.value;
   const { deviceId, isNew } = getOrCreateDeviceId(existingDevice);
 
-  if (isFirstCall && !isNew) {
+  // Une personne connectée (abonnée ou en essai) n'est jamais bloquée par
+  // ce verrou anti-abus des visiteurs : sinon on lui demanderait de « créer
+  // un compte » alors qu'elle en a déjà un.
+  const signedIn = isFirstCall ? !!(await getCurrentUser().catch(() => null)) : false;
+
+  if (isFirstCall && !isNew && !signedIn) {
     try {
       const locked = await isDeviceLocked(deviceId);
       if (locked) {

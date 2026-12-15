@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
+import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE, existingSubscriptionBlocksCheckout, YEARLY_SWITCH_MESSAGE } from "@/lib/stripe";
 import { PLAN_CATALOG, PLAN_PRICES } from "@/lib/plan-limits";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
@@ -12,6 +12,8 @@ const BodySchema = z.object({
   // Facturation mensuelle (par défaut, comportement historique) ou annuelle
   // (un seul paiement par an, voir PLAN_PRICES dans lib/plan-limits.ts).
   interval: z.enum(["monthly", "yearly"]).default("monthly"),
+  // Case « J'accepte les CGV… » cochée (renonciation au droit de rétractation).
+  acceptTerms: z.boolean().optional(),
   // Optionnel : un utilisateur qui s'inscrit directement (sans passer par
   // l'analyse gratuite de l'accueil) doit pouvoir payer quand même, sans
   // idée en attente — il en créera une depuis /dashboard/new après paiement.
@@ -41,6 +43,16 @@ export async function POST(req: NextRequest) {
   const { plan, pendingIdea, interval } = parsed.data;
   if (livePaymentsBlocked()) {
     return NextResponse.json({ error: PAYMENTS_SOON_MESSAGE }, { status: 503 });
+  }
+
+  if (parsed.data.acceptTerms !== true) {
+    return NextResponse.json(
+      { error: "Coche la case d'acceptation des conditions générales de vente avant de payer.", needsTerms: true },
+      { status: 400 }
+    );
+  }
+  if (await existingSubscriptionBlocksCheckout(user)) {
+    return NextResponse.json({ error: YEARLY_SWITCH_MESSAGE }, { status: 409 });
   }
 
   // Prix créé à la volée (14/12), comme pour le sur-mesure : le montant vient
@@ -91,6 +103,9 @@ export async function POST(req: NextRequest) {
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      // Carte uniquement : paiement confirmé tout de suite, jamais de
+      // prélèvement différé qui laisserait le compte inactif.
+      payment_method_types: ["card"],
       customer: stripeCustomerId,
       line_items: [
         {
@@ -109,6 +124,8 @@ export async function POST(req: NextRequest) {
       cancel_url: `${baseUrl}/pricing?payment=canceled`,
       metadata: {
         userId: user.id,
+        // Preuve de l'accord exprès (CGV + renonciation à la rétractation).
+        termsAcceptedAt: new Date().toISOString(),
         plan,
         interval,
         ...(token ? { pendingCheckoutToken: token } : {}),

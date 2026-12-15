@@ -23,7 +23,7 @@ const BodySchema = z.object({
   // pour ce chat-là, on renvoie juste ce qui existe déjà. Plafonné à 10
   // messages côté client avant l'envoi.
   history: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string() }))
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(8000) }))
     .max(10)
     .optional(),
   image: z

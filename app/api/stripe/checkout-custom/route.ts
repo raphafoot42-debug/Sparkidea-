@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE } from "@/lib/stripe";
+import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE, existingSubscriptionBlocksCheckout, YEARLY_SWITCH_MESSAGE } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
 import { CUSTOM_MAX_EUROS, CUSTOM_MIN_EUROS, summarizeCustomPlan } from "@/lib/custom-plan";
@@ -13,6 +13,8 @@ import { CUSTOM_MAX_EUROS, CUSTOM_MIN_EUROS, summarizeCustomPlan } from "@/lib/c
 // niveau et les droits (lib/custom-plan.ts). Le prix Stripe est créé à la
 // volée (price_data), aucun produit à configurer à l'avance dans Stripe.
 const BodySchema = z.object({
+  // Case « J'accepte les CGV… » cochée (renonciation au droit de rétractation).
+  acceptTerms: z.boolean().optional(),
   amount: z.number().int().min(CUSTOM_MIN_EUROS).max(CUSTOM_MAX_EUROS),
   interval: z.enum(["monthly", "yearly"]).default("monthly"),
   pendingIdea: z
@@ -48,6 +50,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: PAYMENTS_SOON_MESSAGE }, { status: 503 });
   }
 
+  if (parsed.data.acceptTerms !== true) {
+    return NextResponse.json(
+      { error: "Coche la case d'acceptation des conditions générales de vente avant de payer.", needsTerms: true },
+      { status: 400 }
+    );
+  }
+  if (await existingSubscriptionBlocksCheckout(user)) {
+    return NextResponse.json({ error: YEARLY_SWITCH_MESSAGE }, { status: 409 });
+  }
+
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || req.headers.get("origin") || "";
   if (!baseUrl) {
     console.error("[stripe/checkout-custom] URL de base introuvable (NEXT_PUBLIC_BASE_URL absent et pas d'origin).");
@@ -76,6 +88,9 @@ export async function POST(req: NextRequest) {
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      // Carte uniquement : paiement confirmé tout de suite, jamais de
+      // prélèvement différé qui laisserait le compte inactif.
+      payment_method_types: ["card"],
       customer: stripeCustomerId,
       line_items: [
         {
@@ -95,6 +110,8 @@ export async function POST(req: NextRequest) {
       cancel_url: `${baseUrl}/sur-mesure?payment=canceled`,
       metadata: {
         userId: user.id,
+        // Preuve de l'accord exprès (CGV + renonciation à la rétractation).
+        termsAcceptedAt: new Date().toISOString(),
         plan: summary.level,
         interval,
         customMonthlyAmount: String(amount * 100),

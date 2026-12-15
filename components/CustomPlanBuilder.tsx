@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { TermsConsent, TERMS_REQUIRED_MESSAGE } from "./TermsConsent";
 import {
   CUSTOM_ANNUAL_FREE_MONTHS,
   CUSTOM_DEFAULT_EUROS,
@@ -44,6 +45,8 @@ export function CustomPlanBuilder() {
     const n = Number(text);
     if (Number.isInteger(n) && n >= CUSTOM_MIN_EUROS && n <= CUSTOM_MAX_EUROS) setAmountValue(n);
   }
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [termsHighlight, setTermsHighlight] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canceled, setCanceled] = useState(false);
@@ -54,7 +57,8 @@ export function CustomPlanBuilder() {
     try {
       const raw = localStorage.getItem(PENDING_CUSTOM_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { amount?: number; interval?: BillingInterval };
+        const saved = JSON.parse(raw) as { amount?: number; interval?: BillingInterval; terms?: boolean };
+        if (saved.terms) setAcceptTerms(true);
         if (typeof saved.amount === "number") setAmount(clampCustomAmount(saved.amount));
         if (saved.interval === "yearly" || saved.interval === "monthly") setBillingInterval(saved.interval);
         localStorage.removeItem(PENDING_CUSTOM_KEY);
@@ -72,6 +76,11 @@ export function CustomPlanBuilder() {
   const beyondElite = extrasBeyondElite(amount);
 
   async function handlePay() {
+    if (!acceptTerms) {
+      setTermsHighlight(true);
+      setError(TERMS_REQUIRED_MESSAGE);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -89,13 +98,14 @@ export function CustomPlanBuilder() {
         body: JSON.stringify({
           amount,
           interval,
+          acceptTerms: true,
           ...(pending?.rawInput ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
         }),
       });
 
       if (res.status === 401) {
         try {
-          localStorage.setItem(PENDING_CUSTOM_KEY, JSON.stringify({ amount, interval }));
+          localStorage.setItem(PENDING_CUSTOM_KEY, JSON.stringify({ amount, interval, terms: true }));
         } catch {
           // Pas grave : la personne devra juste rechoisir son montant.
         }
@@ -331,6 +341,17 @@ export function CustomPlanBuilder() {
               au lieu de {euros(summary.fullYearCents)} · {CUSTOM_ANNUAL_FREE_MONTHS} mois offerts
             </div>
           )}
+
+          <div style={{ marginTop: 18 }}>
+            <TermsConsent
+              checked={acceptTerms}
+              highlight={termsHighlight}
+              onChange={(v) => {
+                setAcceptTerms(v);
+                if (v && error === TERMS_REQUIRED_MESSAGE) setError(null);
+              }}
+            />
+          </div>
 
           <button
             type="button"

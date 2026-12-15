@@ -6,17 +6,28 @@ import { PricingPlans } from "@/components/PricingPlans";
 import type { BillingInterval, PlanKey } from "@/lib/plan-limits";
 import { TRIAL_REFUSED_MESSAGE } from "@/lib/trial-guard-messages";
 import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
+import { TermsConsent, TERMS_REQUIRED_MESSAGE } from "@/components/TermsConsent";
 
 export default function PricingPage() {
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [trialUsed, setTrialUsed] = useState(false);
   const [refundNotice, setRefundNotice] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [termsHighlight, setTermsHighlight] = useState(false);
+  const [hasPendingIdea, setHasPendingIdea] = useState(false);
+  const [canceledNotice, setCanceledNotice] = useState(false);
 
   // Lecture directe de l'URL (pas useSearchParams, qui impose un <Suspense>).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setTrialUsed(params.get("trial") === "used");
+    setCanceledNotice(params.get("payment") === "canceled");
+    try {
+      setHasPendingIdea(!!sessionStorage.getItem("spark_pending_schema"));
+    } catch {
+      // Stockage indisponible.
+    }
     const refund = params.get("refund");
     if (refund === "error") {
       setRefundNotice("Ton abonnement est résilié, mais le remboursement automatique a rencontré un problème. Contacte-nous : on te rembourse manuellement.");
@@ -26,7 +37,13 @@ export default function PricingPage() {
     }
   }, []);
 
-  async function handleChoose(plan: PlanKey, interval: BillingInterval) {
+  async function handleChoose(plan: PlanKey, interval: BillingInterval, termsOk: boolean = acceptTerms) {
+    if (!termsOk) {
+      setTermsHighlight(true);
+      setError(TERMS_REQUIRED_MESSAGE);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setLoadingPlan(plan);
     setError(null);
 
@@ -43,6 +60,7 @@ export default function PricingPage() {
         body: JSON.stringify({
           plan,
           interval,
+          acceptTerms: true,
           ...(pending ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
         }),
       });
@@ -57,7 +75,7 @@ export default function PricingPage() {
       }
       if (res.status === 401) {
         try {
-          localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ plan, interval, at: Date.now() }));
+          localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ plan, interval, terms: true, at: Date.now() }));
         } catch {
           // Stockage indisponible : il rechoisira son forfait après l'inscription.
         }
@@ -90,9 +108,10 @@ export default function PricingPage() {
       const raw = localStorage.getItem(PENDING_PLAN_KEY);
       localStorage.removeItem(PENDING_PLAN_KEY);
       if (!raw) return;
-      const pending = JSON.parse(raw) as { plan?: PlanKey; interval?: BillingInterval; at?: number };
+      const pending = JSON.parse(raw) as { plan?: PlanKey; interval?: BillingInterval; terms?: boolean; at?: number };
       const fresh = typeof pending.at === "number" && Date.now() - pending.at < 2 * 60 * 60 * 1000;
-      if (pending.plan && pending.interval && fresh) handleChoose(pending.plan, pending.interval);
+      if (pending.terms) setAcceptTerms(true);
+      if (pending.plan && pending.interval && fresh) handleChoose(pending.plan, pending.interval, !!pending.terms);
     } catch {
       // Rien à reprendre.
     }
@@ -104,7 +123,11 @@ export default function PricingPage() {
 
       <div style={{ position: "relative", zIndex: 2, textAlign: "center", marginBottom: 26 }}>
         <h1 style={{ fontSize: 24, fontWeight: 600, marginBottom: 6 }}>Choisis ton forfait</h1>
-        <div style={{ color: "var(--muted)", fontSize: 13 }}>Ton idée est prête. Passe à l&apos;étape suivante.</div>
+        <div style={{ color: "var(--muted)", fontSize: 13 }}>
+          {hasPendingIdea
+            ? "Ton idée est prête. Passe à l'étape suivante."
+            : "Plan, quêtes, concurrence réelle et IA personnelle : choisis le niveau qui te va."}
+        </div>
       </div>
 
       {error && (
@@ -146,6 +169,12 @@ export default function PricingPage() {
         </div>
       )}
 
+      {canceledNotice && !error && (
+        <div className="panel" style={{ position: "relative", zIndex: 2, maxWidth: 560, padding: "12px 18px", marginBottom: 24, fontSize: 13, lineHeight: 1.55, textAlign: "center" }}>
+          Paiement annulé : rien n&apos;a été débité. Tu peux choisir un forfait quand tu veux.
+        </div>
+      )}
+
       {trialUsed && (
         <div
           className="panel"
@@ -165,9 +194,21 @@ export default function PricingPage() {
         </div>
       )}
 
-      <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 1000 }}>
-        <PricingPlans mode="buy" onChoose={handleChoose} loadingPlan={loadingPlan} />
+      <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 560, marginBottom: 22 }}>
+        <TermsConsent
+          checked={acceptTerms}
+          highlight={termsHighlight}
+          onChange={(v) => {
+            setAcceptTerms(v);
+            if (v && error === TERMS_REQUIRED_MESSAGE) setError(null);
+          }}
+        />
       </div>
+
+      <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 1000 }}>
+        <PricingPlans mode="buy" onChoose={(p, i) => handleChoose(p, i)} loadingPlan={loadingPlan} />
+      </div>
+
     </div>
   );
 }

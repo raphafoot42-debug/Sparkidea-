@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { stripe, priceIdToPlan } from "@/lib/stripe";
+import { stripe, replacePreviousSubscription } from "@/lib/stripe";
+import { maxIdeasFor } from "@/lib/entitlements";
 import { db } from "@/lib/db";
 import { toPlanKey } from "@/lib/plan-limits";
 
@@ -28,11 +29,15 @@ export async function POST(req: NextRequest) {
   }
 
   switch (event.type) {
-    case "checkout.session.completed": {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
       const { userId, plan, pendingCheckoutToken, interval, customMonthlyAmount } = session.metadata ?? {};
 
       if (!userId || !plan) break;
+      // Paiement pas encore encaissé (moyen de paiement différé) : on
+      // n'active rien ; invoice.paid prendra le relais une fois payé.
+      if (session.payment_status === "unpaid") break;
 
       // FIX CRITIQUE : ne validait que "PRO" ou repli "STARTER" — tout client
       // qui venait de payer 74€ pour Élite était silencieusement enregistré
@@ -48,7 +53,15 @@ export async function POST(req: NextRequest) {
       // /api/stripe/checkout-custom). Forfait fixe : null.
       const customCents = customMonthlyAmount ? Number.parseInt(customMonthlyAmount, 10) : NaN;
 
-      await db.user.update({
+      // Changement de forfait : l'ancien abonnement est arrêté tout de suite,
+      // le client ne paie jamais deux abonnements en même temps.
+      const before = await db.user.findUnique({
+        where: { id: userId },
+        select: { stripeSubscriptionId: true },
+      });
+      await replacePreviousSubscription(before?.stripeSubscriptionId ?? null, subscriptionId);
+
+      const updatedUser = await db.user.update({
         where: { id: userId },
         data: {
           plan: validPlan,
@@ -64,7 +77,12 @@ export async function POST(req: NextRequest) {
         const pending = await db.pendingCheckout.findUnique({
           where: { token: pendingCheckoutToken },
         });
-        if (pending) {
+        const ideaCount = pending ? await db.idea.count({ where: { userId: pending.userId } }) : 0;
+        if (pending && ideaCount >= maxIdeasFor(updatedUser)) {
+          // Déjà au maximum de projets de son forfait : on n'en crée pas un
+          // de plus en douce.
+          await db.pendingCheckout.delete({ where: { id: pending.id } });
+        } else if (pending) {
           const idea = await db.idea.create({
             data: {
               userId: pending.userId,
@@ -98,13 +116,14 @@ export async function POST(req: NextRequest) {
     }
 
     case "invoice.payment_failed": {
-      // Échec de paiement (carte refusée, etc.) → même traitement que
-      // résiliation, l'accès se rouvrira automatiquement au prochain paiement
-      // réussi (nouvel événement checkout.session.completed ou invoice.paid).
+      // Échec de paiement (carte refusée, etc.). Stripe retente pendant
+      // plusieurs jours : on laisse l'accès pendant ces nouvelles tentatives
+      // et on ne coupe qu'au DERNIER échec (plus aucune tentative prévue).
+      // L'accès revient tout seul au prochain paiement réussi (invoice.paid).
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId =
         typeof invoice.subscription === "string" ? invoice.subscription : null;
-      if (subscriptionId) {
+      if (subscriptionId && !invoice.next_payment_attempt) {
         await db.user.updateMany({
           where: { stripeSubscriptionId: subscriptionId },
           data: { subscriptionStatus: "CANCELED" },
@@ -131,8 +150,30 @@ export async function POST(req: NextRequest) {
       // Remboursement d'un paiement Stripe.
       // Affitor écoute directement le webhook Stripe connecté (charge.refunded)
       // pour révoquer/annuler la commission affiliée correspondante.
+      // Remboursement TOTAL fait depuis Stripe (geste commercial, litige…) :
+      // l'abonnement est arrêté et l'accès coupé. Les remboursements
+      // partiels (résiliation d'un annuel, voir /api/stripe/cancel) ne
+      // changent rien ici : la résiliation est déjà faite par cette route.
       const charge = event.data.object as Stripe.Charge;
       console.log(`[stripe/webhook] Charge remboursée (${charge.id}), montant: ${charge.amount_refunded}`);
+      if (charge.refunded && typeof charge.invoice === "string") {
+        try {
+          const inv = await stripe.invoices.retrieve(charge.invoice);
+          const subId = typeof inv.subscription === "string" ? inv.subscription : null;
+          if (subId) {
+            const sub = await stripe.subscriptions.retrieve(subId);
+            if (sub.status !== "canceled") {
+              await stripe.subscriptions.cancel(subId, { prorate: false, invoice_now: false });
+            }
+            await db.user.updateMany({
+              where: { stripeSubscriptionId: subId },
+              data: { subscriptionStatus: "CANCELED" },
+            });
+          }
+        } catch (err) {
+          console.error(`[stripe/webhook] Remboursement total ${charge.id} : abonnement à arrêter à la main.`, err);
+        }
+      }
       break;
     }
   }

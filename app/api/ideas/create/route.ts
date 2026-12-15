@@ -3,11 +3,11 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateSchema } from "@/lib/ai/schema-generator";
-import { MAX_IDEAS, toPlanKey } from "@/lib/plan-limits";
 import { maxIdeasFor } from "@/lib/entitlements";
 import { hasDashboardAccess } from "@/lib/trial";
 import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
 import { marketRightsFor } from "@/lib/market-watch";
+import { rateLimit } from "@/lib/rate-limit";
 
 // Contrairement à /api/generate (étape gratuite, anonyme, anti-abus par
 // device), cette route sert un utilisateur DÉJÀ connecté et payant qui veut 
@@ -15,6 +15,9 @@ import { marketRightsFor } from "@/lib/market-watch";
 // par l'accueil ni par sessionStorage.
 const BodySchema = z.object({
   idea: z.string().min(6, "Décris un peu plus ton idée.").max(500),
+  // Le client a confirmé qu'il veut remplacer son plus ancien projet
+  // (forfait au maximum de projets).
+  replaceOldest: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -56,6 +59,32 @@ export async function POST(req: NextRequest) {
   // Même concurrence réelle que dans l'analyse gratuite, ici en entier (pas
   // de verrou : l'utilisateur a déjà un accès complet). Cherchée avant le
   // plan pour que l'IA s'appuie dessus ; null si rien, jamais d'erreur.
+  // Forfait déjà au maximum de projets : on ne supprime plus rien en
+  // silence. On prévient d'abord, et on ne remplace le plus ancien que si le
+  // client l'a confirmé.
+  const maxForPlan = maxIdeasFor(user);
+  const owned = await db.idea.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, title: true },
+  });
+  if (owned.length >= maxForPlan && !parsed.data.replaceOldest) {
+    const oldest = owned[owned.length - 1];
+    return NextResponse.json(
+      {
+        error: `Ton forfait permet ${maxForPlan} projet${maxForPlan > 1 ? "s" : ""}. Créer celui-ci remplacera « ${oldest?.title ?? "ton plus ancien projet"} », qui sera supprimé.`,
+        needsReplace: true,
+      },
+      { status: 409 }
+    );
+  }
+
+  // Chaque création lance une analyse complète : 10 par jour au maximum.
+  const limit = await rateLimit(`idea-create:${user.id}`, 10, 24 * 3600);
+  if (!limit.ok) {
+    return NextResponse.json({ error: "Tu as créé beaucoup de projets aujourd'hui. Réessaie demain." }, { status: 429 });
+  }
+
   const market = await findLocalCompetitors(parsed.data.idea, { wideZone: marketRightsFor(user).wideZone });
 
   let schema;
@@ -87,10 +116,8 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  // Cap selon le forfait : on supprime les plus anciennes en trop, sans
-  // bloquer la création du nouveau projet.
+  // Le client a confirmé le remplacement : on retire les plus anciens en trop.
   try {
-    const maxForPlan = maxIdeasFor(user);
     const allIdeas = await db.idea.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },

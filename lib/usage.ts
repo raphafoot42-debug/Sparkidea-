@@ -47,7 +47,9 @@ export async function reserveAiMessage(params: {
     if (claimed.count === 0) return { ok: false };
   }
 
-  const usage = await db.usageLog.create({ data: { userId, source } });
+  // Les messages de l'essai sont notés à part ("schema-trial"…) : ils ne
+  // comptent pas dans le premier mois payé.
+  const usage = await db.usageLog.create({ data: { userId, source: isTrial ? `${source}-trial` : source } });
 
   if (!isTrial) {
     const used = await countAiMessagesThisMonth(userId);

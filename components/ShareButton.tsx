@@ -35,6 +35,7 @@ export function ShareButton({ ideaId }: { ideaId?: string } = {}) {
       const data = await res.json();
       if (!res.ok) {
         setStatus("error");
+        setTimeout(() => setStatus("idle"), 3000);
         return;
       }
       const url = `${window.location.origin}/share/${data.shareToken}`;
@@ -52,6 +53,7 @@ export function ShareButton({ ideaId }: { ideaId?: string } = {}) {
       }
     } catch {
       setStatus("error");
+      setTimeout(() => setStatus("idle"), 3000);
     }
   }
 
@@ -75,7 +77,7 @@ export function ShareButton({ ideaId }: { ideaId?: string } = {}) {
         <ShareIcon />
         {status === "loading" && "Un instant..."}
         {status === "copied" && "Copié"}
-        {status === "error" && "Erreur"}
+        {status === "error" && "Échec, réessaie"}
         {(status === "idle" || status === "manual") && "Partager"}
       </button>
 

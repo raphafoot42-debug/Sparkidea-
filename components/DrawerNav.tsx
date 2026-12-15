@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FeedbackWidget } from "./FeedbackWidget";
 
@@ -17,7 +17,7 @@ import { FeedbackWidget } from "./FeedbackWidget";
 const PAGES_WITH_PAID_SIDE_EFFECT = new Set(["/dashboard", "/dashboard/quests"]);
 
 const NAV_ITEMS = [
-  { label: "Dashboard", href: "/dashboard" },
+  { label: "Tableau de bord", href: "/dashboard" },
   { label: "Quêtes", href: "/dashboard/quests" },
   { label: "IA", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
@@ -32,6 +32,13 @@ const NAV_ITEMS = [
 // bouffe de la place en permanence).
 export function DrawerNav() {
   const [open, setOpen] = useState(false);
+  // Projet affiché (?idea=…) : gardé d'une page à l'autre, sinon chaque page
+  // retombait sur le projet le plus récent.
+  const [ideaQuery, setIdeaQuery] = useState("");
+  useEffect(() => {
+    const idea = new URLSearchParams(window.location.search).get("idea");
+    setIdeaQuery(idea ? `?idea=${encodeURIComponent(idea)}` : "");
+  }, []);
 
   return (
     <>
@@ -101,7 +108,7 @@ export function DrawerNav() {
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.href}
-            href={item.href}
+            href={item.href === "/dashboard/ideas" ? item.href : `${item.href}${ideaQuery}`}
             onClick={() => setOpen(false)}
             prefetch={!PAGES_WITH_PAID_SIDE_EFFECT.has(item.href)}
             style={{

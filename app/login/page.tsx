@@ -37,8 +37,19 @@ export default function LoginPage() {
         router.push("/sur-mesure");
         return;
       }
-      if (!data.isAdmin && localStorage.getItem(PENDING_PLAN_KEY)) {
-        router.push("/pricing?resume=1");
+      const pendingPlan = !data.isAdmin ? localStorage.getItem(PENDING_PLAN_KEY) : null;
+      if (pendingPlan) {
+        const at = (JSON.parse(pendingPlan) as { at?: number }).at ?? 0;
+        if (Date.now() - at < 2 * 60 * 60 * 1000) {
+          router.push("/pricing?resume=1");
+          return;
+        }
+        localStorage.removeItem(PENDING_PLAN_KEY); // choix trop ancien : oublié
+      }
+      // Il venait de faire analyser une idée avant de se connecter : on
+      // l'enregistre dans son compte au lieu de la perdre.
+      if (!data.isAdmin && sessionStorage.getItem("spark_pending_schema")) {
+        router.push("/welcome");
         return;
       }
     } catch {

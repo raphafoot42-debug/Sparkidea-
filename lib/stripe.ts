@@ -75,3 +75,44 @@ export function priceIdToPlan(priceId: string): "STARTER" | "PRO" | "STUDIO" | n
   if (priceId === PLAN_PRICE_IDS.STUDIO || priceId === PLAN_PRICE_IDS_YEARLY.STUDIO) return "STUDIO";
   return null;
 }
+
+
+// Un abonné qui change de forfait : on vérifie son abonnement actuel AVANT de
+// créer le nouveau paiement.
+//  - Abonnement ANNUEL encore en cours : on refuse et on l'envoie résilier
+//    depuis Paramètres (la résiliation calcule son remboursement, ce qu'un
+//    simple remplacement ne ferait pas).
+//  - Abonnement MENSUEL : autorisé ; le webhook arrête l'ancien dès que le
+//    nouveau est payé (voir replacePreviousSubscription), il n'est donc
+//    jamais facturé deux fois.
+export const YEARLY_SWITCH_MESSAGE =
+  "Tu as un abonnement annuel en cours. Pour changer de forfait, résilie-le d'abord depuis Paramètres (tu es remboursé de ce qui reste), puis choisis ton nouveau forfait.";
+
+export async function existingSubscriptionBlocksCheckout(user: {
+  stripeSubscriptionId: string | null;
+}): Promise<boolean> {
+  if (!user.stripeSubscriptionId) return false;
+  try {
+    const sub = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
+    const running = ["active", "trialing", "past_due", "unpaid"].includes(sub.status);
+    return running && sub.items.data[0]?.price?.recurring?.interval === "year";
+  } catch {
+    // Abonnement introuvable (supprimé, autre mode) : rien à protéger.
+    return false;
+  }
+}
+
+// Appelé par le webhook quand un nouvel abonnement est payé : arrête
+// l'ancien (s'il y en a un et qu'il est différent) pour qu'aucun client ne
+// paie deux abonnements en même temps.
+export async function replacePreviousSubscription(previousId: string | null, newId: string | null) {
+  if (!previousId || previousId === newId) return;
+  try {
+    const old = await stripe.subscriptions.retrieve(previousId);
+    if (old.status !== "canceled" && old.status !== "incomplete_expired") {
+      await stripe.subscriptions.cancel(previousId, { prorate: false, invoice_now: false });
+    }
+  } catch (err) {
+    console.error(`[stripe] ANCIEN ABONNEMENT NON ARRÊTÉ — à résilier à la main dans Stripe : ${previousId}`, err);
+  }
+}

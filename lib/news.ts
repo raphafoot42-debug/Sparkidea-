@@ -19,7 +19,9 @@ const FEED_URL = "https://www.service-public.gouv.fr/abonnements/rss/actu-actu-p
 export const NEWS_SOURCE = "Service-Public Entreprendre (service-public.gouv.fr), actualités pour les professionnels";
 const MAX_CANDIDATES = 60;
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+// Délai maximal : la veille tourne aussi dans la tâche automatique du matin,
+// qui doit finir à temps.
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 25_000, maxRetries: 1 });
 
 function decodeEntities(text: string): string {
   return text
@@ -97,7 +99,9 @@ Règles : n'utilise QUE les numéros de la liste ; n'invente aucune règle, aucu
 
   try {
     const message = await anthropic.messages.create({
-      model: "claude-opus-5-5",
+      // Tri d'actualités : le modèle standard suffit (plus rapide, moins
+      // cher) ; le modèle le plus puissant reste réservé au chat et au plan.
+      model: "claude-sonnet-4-6",
       max_tokens: 4000,
       system,
       messages: [{ role: "user", content: `PROJET :\n${projectText.slice(0, 2500)}\n\nACTUALITÉS OFFICIELLES :\n${list}` }],

@@ -19,6 +19,9 @@ import type { WithNews } from "@/lib/news-types";
 // à une quête sélectionnée, il connaît tout le projet et répond librement.
 // conversationId est optionnel : s'il est absent, une nouvelle conversation
 // est créée automatiquement (premier message d'un chat flambant neuf).
+
+// Le modèle le plus puissant (Élite, VIP) peut répondre lentement.
+export const maxDuration = 120;
 const BodySchema = z.object({
   ideaId: z.string(),
   conversationId: z.string().optional(),
@@ -152,13 +155,6 @@ export async function POST(req: NextRequest) {
       });
   const history = recentHistory.reverse().map((m) => ({ role: m.role as "user" | "assistant", text: m.text }));
 
-  // On enregistre le message de l'utilisateur tout de suite — même si
-  // l'appel IA échoue ensuite, on garde une trace de ce qu'il a dit (pas
-  // perdu au rafraîchissement, contrairement à avant).
-  await db.chatMessage.create({
-    data: { conversationId: conversation.id, role: "user", text: parsed.data.message },
-  });
-
   // Réservation atomique du message AVANT l'appel IA (voir lib/usage.ts) :
   // empêche de dépasser le quota avec des requêtes envoyées en parallèle.
   const isTrial = user.subscriptionStatus === "TRIAL";
@@ -181,6 +177,13 @@ export async function POST(req: NextRequest) {
       { status: 429 }
     );
   }
+
+  // Message enregistré seulement une fois le quota réservé : un message
+  // refusé ne reste plus dans la conversation. S'il est accepté mais que l'IA
+  // échoue ensuite, on garde quand même ce qu'il a écrit.
+  await db.chatMessage.create({
+    data: { conversationId: conversation.id, role: "user", text: parsed.data.message },
+  });
 
   try {
     const result = await answerProjectChatMessage(

@@ -23,10 +23,16 @@ export default function WelcomePage() {
   // Abonné qui a payé avant de décrire son projet : pas d'« essai » à lui
   // proposer, juste l'accès à son tableau de bord.
   const [subscribed, setSubscribed] = useState(false);
+  // Essai terminé ou refusé, sans abonnement : on l'envoie choisir un
+  // forfait au lieu de lui promettre un essai qu'il ne peut pas avoir.
+  const [noAccess, setNoAccess] = useState(false);
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((d: { subscribed?: boolean }) => setSubscribed(!!d.subscribed))
+      .then((d: { loggedIn?: boolean; subscribed?: boolean; hasAccess?: boolean }) => {
+        setSubscribed(!!d.subscribed);
+        setNoAccess(!!d.loggedIn && !d.hasAccess);
+      })
       .catch(() => {});
   }, []);
   const [score, setScore] = useState<number | null>(null);
@@ -65,7 +71,7 @@ export default function WelcomePage() {
     try {
       const raw = sessionStorage.getItem("spark_pending_schema");
       const pending = raw ? JSON.parse(raw) : null;
-      await fetch("/api/ideas/start-trial", {
+      const res = await fetch("/api/ideas/start-trial", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -74,7 +80,20 @@ export default function WelcomePage() {
             : { rawInput: "", schemaData: null }
         ),
       });
-      sessionStorage.removeItem("spark_pending_schema");
+      const data = (await res.json().catch(() => ({}))) as { ideaId?: string | null; full?: boolean };
+      // Le plan en attente n'est effacé qu'une fois bien enregistré.
+      if (res.ok) sessionStorage.removeItem("spark_pending_schema");
+      if (data.full) {
+        window.alert("Ton forfait est déjà au maximum de projets : ce nouveau plan n'a pas été ajouté. Tu retrouves ton projet actuel.");
+      }
+      if (noAccess) {
+        router.push("/pricing");
+        return;
+      }
+      if (data.ideaId) {
+        router.push(`/dashboard?idea=${data.ideaId}`);
+        return;
+      }
     } catch {
       // Même si la sauvegarde échoue, on laisse l'utilisateur entrer sur son
       // dashboard — il pourra créer un projet manuellement depuis /dashboard/new.
@@ -154,11 +173,11 @@ export default function WelcomePage() {
           </div>
           <div className="panel" style={{ padding: 14 }}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
-              {score !== null ? `Score de ton projet : ${score}/10` : "Vision claire"}
+              {score !== null ? `Score de ton projet : ${String(score).replace(".", ",")}/10` : "Vision claire"}
             </div>
             <div style={{ fontSize: 12, color: "var(--muted)" }}>
               {score !== null
-                ? "On va bosser précisément sur ce chiffre, semaine après semaine."
+                ? "On va bosser précisément sur ce chiffre, jour après jour."
                 : "Chiffres et progression, pas des impressions."}
             </div>
           </div>
@@ -218,7 +237,7 @@ export default function WelcomePage() {
         </div>
 
         <button onClick={handleStart} disabled={starting} className="btn-primary" style={{ width: "100%" }}>
-          {starting ? "Un instant..." : subscribed ? "Accéder à mon tableau de bord →" : "Commencer mon essai gratuit (4 jours) →"}
+          {starting ? "Un instant..." : subscribed ? "Accéder à mon tableau de bord →" : noAccess ? "Choisir mon forfait →" : "Commencer mon essai gratuit (4 jours) →"}
         </button>
       </div>
     </div>

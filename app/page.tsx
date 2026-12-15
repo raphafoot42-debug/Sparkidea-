@@ -535,7 +535,7 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Exemple réel
+          Exemple d&apos;analyse (projet de démonstration)
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 10 }}>
           Voici ce que tu reçois en quelques minutes
@@ -959,7 +959,7 @@ export default function HomePage() {
             },
             {
               q: "Que se passe-t-il à la fin de l'essai ?",
-              a: "L'accès au dashboard est mis en pause jusqu'à ce que tu choisisses un forfait. Rien n'est facturé automatiquement, puisqu'aucune carte n'est demandée pour l'essai.",
+              a: "L'accès au tableau de bord est mis en pause jusqu'à ce que tu choisisses un forfait. Rien n'est facturé automatiquement, puisqu'aucune carte n'est demandée pour l'essai.",
             },
             {
               q: "Puis-je changer ou arrêter mon abonnement ?",

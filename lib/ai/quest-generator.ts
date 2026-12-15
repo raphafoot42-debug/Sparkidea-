@@ -399,8 +399,10 @@ RÈGLES :
   });
 
   const textBlock = result.content.find((b) => b.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
-    return { reply: "Je n'ai pas pu répondre, réessaie." };
+  // Réponse vide : on lève une erreur pour que le message ne soit pas
+  // décompté (la route rend la réservation quand l'IA échoue).
+  if (!textBlock || textBlock.type !== "text" || !textBlock.text.trim()) {
+    throw new Error("Réponse IA vide");
   }
   return { reply: textBlock.text };
 }

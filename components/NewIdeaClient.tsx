@@ -14,15 +14,29 @@ export function NewIdeaClient() {
     setLoading(true);
     setError(null);
 
-    const res = await fetch("/api/ideas/create", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idea }),
-    });
-    const data = await res.json();
+    const send = (replaceOldest: boolean) =>
+      fetch("/api/ideas/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idea, replaceOldest }),
+      }).catch(() => null);
 
-    if (!res.ok) {
-      setError(data.error ?? "Une erreur est survenue.");
+    let res = await send(false);
+    let data = res ? await res.json().catch(() => ({})) : {};
+
+    // Forfait au maximum de projets : on demande confirmation avant de
+    // remplacer le plus ancien (rien n'est supprimé sans son accord).
+    if (res && res.status === 409 && data.needsReplace) {
+      if (!window.confirm(`${data.error}\n\nContinuer ?`)) {
+        setLoading(false);
+        return;
+      }
+      res = await send(true);
+      data = res ? await res.json().catch(() => ({})) : {};
+    }
+
+    if (!res || !res.ok) {
+      setError(data.error ?? "Impossible de contacter le serveur, réessaie dans un instant.");
       setLoading(false);
       return;
     }
