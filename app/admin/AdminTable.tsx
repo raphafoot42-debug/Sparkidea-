@@ -60,7 +60,7 @@ export function AdminTable({ users }: { users: Row[] }) {
               <Td>{u.email}</Td>
               <Td>{u.plan ?? "—"}</Td>
               <Td>
-                <span style={{ color: u.subscriptionStatus === "ACTIVE" ? "var(--success)" : "#fca5a5" }}>
+                <span style={{ color: u.subscriptionStatus === "ACTIVE" ? "var(--success)" : "var(--danger-text)" }}>
                   {u.subscriptionStatus === "ACTIVE" ? "Actif" : "Résilié"}
                 </span>
               </Td>
@@ -80,7 +80,7 @@ export function AdminTable({ users }: { users: Row[] }) {
                       fontSize: 11,
                       padding: "5px 10px",
                       borderRadius: 7,
-                      background: "rgba(255,255,255,0.05)",
+                      background: "rgba(var(--tint-rgb), 0.05)",
                       border: "1px solid var(--border)",
                       color: "var(--muted)",
                       cursor: "pointer",
@@ -100,7 +100,7 @@ export function AdminTable({ users }: { users: Row[] }) {
 
 function Td({ children }: { children: React.ReactNode }) {
   return (
-    <td style={{ padding: "12px 16px", fontSize: 13, borderBottom: "1px solid rgba(255,255,255,0.04)", color: "#cbd5e1" }}>
+    <td style={{ padding: "12px 16px", fontSize: 13, borderBottom: "1px solid rgba(var(--tint-rgb), 0.04)", color: "var(--text-soft)" }}>
       {children}
     </td>
   );

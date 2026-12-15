@@ -37,6 +37,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(result);
   } catch (err) {
     console.error("Erreur chat gratuit :", err);
-    return NextResponse.json({ error: "L'IA n'a pas pu répondre." }, { status: 500 });
+    return NextResponse.json({ error: "Spark n'a pas pu répondre." }, { status: 500 });
   }
 }

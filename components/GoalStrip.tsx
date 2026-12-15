@@ -82,11 +82,11 @@ export function GoalStrip({
           maxWidth: 900,
           position: "relative",
           overflow: "hidden",
-          border: "1px solid rgba(34, 211, 238, 0.35)",
+          border: "1px solid rgba(var(--line-rgb), 0.35)",
           borderRadius: 16,
           padding: "16px 18px",
           background:
-            "linear-gradient(105deg, rgba(34,211,238,0.1), rgba(168,85,247,0.1) 60%, rgba(11,14,20,0.94))",
+            "linear-gradient(105deg, rgba(var(--line-rgb), 0.1), rgba(var(--line2-rgb), 0.1) 60%, rgba(var(--panel-rgb), 0.94))",
           boxShadow: "0 16px 38px rgba(0,0,0,0.16)",
         }}
       >
@@ -154,7 +154,7 @@ export function GoalStrip({
             </h2>
             <p style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--muted)", marginBottom: 16 }}>
               {modal.mode === "create"
-                ? "Un objectif clair aide l'IA à choisir les quêtes les plus importantes, dans le bon ordre."
+                ? "Un objectif clair aide Spark à choisir les quêtes les plus importantes, dans le bon ordre."
                 : "On ne change pas de cap sur un coup de tête : une raison permet de garder une progression cohérente."}
             </p>
             <textarea
@@ -178,7 +178,7 @@ export function GoalStrip({
             )}
             {error && <div className="error-text" style={{ marginBottom: 12 }}>{error}</div>}
             <button type="button" className="btn-primary" onClick={saveGoal} disabled={busy || modal.value.trim().length < 3} style={{ width: "100%" }}>
-              {busy ? "L'IA analyse ton objectif..." : "Valider l'objectif"}
+              {busy ? "Spark analyse ton objectif..." : "Valider l'objectif"}
             </button>
           </div>
         </div>

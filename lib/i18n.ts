@@ -16,10 +16,10 @@ export const settingsDict = {
     light: "Blanc",
     language: "Langue",
     langNote:
-      "Ta préférence est enregistrée. La traduction complète de l'interface dans les 3 autres langues n'est pas encore faite — pour l'instant seul le fond d'écran change immédiatement.",
+      "Le site reste en français. Dans la langue choisie, cette page est traduite et Spark, ton assistant, te répond dans cette langue.",
     blockedTitle: "Accès bloqué",
     blockedCanceled:
-      "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver ton IA, tes quêtes, tes actus et la modification de ton plan.",
+      "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver Spark, tes quêtes, tes actus et la modification de ton plan.",
     blockedNoPlan: "Ton compte n'a pas encore de forfait actif. Choisis un forfait pour accéder à ton tableau de bord.",
     viewPlans: "Voir les forfaits →",
     account: "Compte",
@@ -36,7 +36,7 @@ export const settingsDict = {
     changePlan: "Changer d'abonnement",
     changePlanSub: "Passer à un autre forfait",
     cancelPlan: "Résilier l'abonnement",
-    cancelPlanSub: "IA, quêtes et actus en pause jusqu'à nouveau paiement ; ton plan reste lisible",
+    cancelPlanSub: "Spark, quêtes et actus en pause jusqu'à nouveau paiement ; ton plan reste lisible",
     cancelConfirmText:
       "Confirme la résiliation. Forfait annuel : tu es remboursé du temps non utilisé, moins un mois de forfait.",
     cancel: "Annuler",
@@ -58,7 +58,7 @@ export const settingsDict = {
     light: "Light",
     language: "Language",
     langNote:
-      "Your preference is saved. Full interface translation for the other 3 languages isn't done yet — for now only the background changes immediately.",
+      "The site stays in French. In the language you pick, this page is translated and Spark, your assistant, replies to you in that language.",
     blockedTitle: "Access blocked",
     blockedCanceled:
       "Your subscription was canceled. Your plan stays readable in your dashboard; pick a plan again to get back your AI, your quests, your news and plan editing.",
@@ -100,7 +100,7 @@ export const settingsDict = {
     light: "ライト",
     language: "言語",
     langNote:
-      "設定は保存されました。他の3言語への完全な翻訳はまだ完了していません — 今のところ背景だけが即座に変わります。",
+      "サイトはフランス語のままです。選んだ言語でこのページが翻訳され、アシスタントのSparkがその言語で返信します。",
     blockedTitle: "アクセス制限中",
     blockedCanceled:
       "サブスクリプションが解約されました。ダッシュボード、スキーマ、履歴を取り戻すには、もう一度プランを選んでください。",
@@ -142,7 +142,7 @@ export const settingsDict = {
     light: "Светлый",
     language: "Язык",
     langNote:
-      "Твоя настройка сохранена. Полный перевод интерфейса на остальные 3 языка пока не готов — сейчас сразу меняется только фон.",
+      "Сайт остаётся на французском. На выбранном языке переведена эта страница, а Spark, твой ассистент, отвечает тебе на этом языке.",
     blockedTitle: "Доступ заблокирован",
     blockedCanceled:
       "Твоя подписка была отменена. Выбери план снова, чтобы вернуть доступ к дашборду, схеме и истории.",

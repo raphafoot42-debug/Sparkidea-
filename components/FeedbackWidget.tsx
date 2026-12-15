@@ -80,7 +80,7 @@ export function FeedbackWidget() {
           boxShadow: "0 6px 20px rgba(0,0,0,0.25)",
         }}
       >
-        <span style={{ color: "#f59e0b" }}>★</span> Donner mon avis
+        <span style={{ color: "var(--warning)" }}>★</span> Donner mon avis
       </button>
 
       {open && (
@@ -134,7 +134,7 @@ export function FeedbackWidget() {
                       fontSize: 28,
                       lineHeight: 1,
                       cursor: "pointer",
-                      color: n <= shown ? "#f59e0b" : "var(--border)",
+                      color: n <= shown ? "var(--warning)" : "var(--border)",
                       transition: "color 0.15s",
                     }}
                   >

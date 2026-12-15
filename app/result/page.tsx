@@ -241,7 +241,7 @@ export default function ResultPage() {
             <span style={{ fontSize: 11, color: "var(--muted)" }}>{verdictOpen ? "▲" : "▼"}</span>
           </div>
           {verdictOpen && verdict && (
-            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: "#cbd5e1", maxHeight: 200, overflowY: "auto", whiteSpace: "pre-wrap" }}>
+            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: "var(--text-soft)", maxHeight: 200, overflowY: "auto", whiteSpace: "pre-wrap" }}>
               {verdict}
             </div>
           )}
@@ -255,10 +255,10 @@ export default function ResultPage() {
               <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--line)", fontWeight: 600, marginBottom: 6 }}>
                 Le forfait qu&apos;on te conseille : {recommendation.planName}
               </div>
-              <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "#cbd5e1", marginBottom: 8 }}>{recommendation.why}</div>
+              <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--text-soft)", marginBottom: 8 }}>{recommendation.why}</div>
               <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
                 {recommendation.gains.map((g) => (
-                  <li key={g} style={{ fontSize: 12, color: "#cbd5e1", lineHeight: 1.45, paddingLeft: 16, position: "relative" }}>
+                  <li key={g} style={{ fontSize: 12, color: "var(--text-soft)", lineHeight: 1.45, paddingLeft: 16, position: "relative" }}>
                     <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>✓</span>
                     {g}
                   </li>
@@ -285,7 +285,7 @@ export default function ResultPage() {
 // avant même de lire le texte du verdict.
 function scoreColor(score: number): string {
   if (score >= 7) return "var(--success)";
-  if (score >= 4.5) return "#f59e0b";
+  if (score >= 4.5) return "var(--warning)";
   return "var(--danger)";
 }
 
@@ -345,7 +345,7 @@ function PlanListView({
               <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>{n.label}</h2>
               <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 10 }}>{n.comment}</p>
               {n.detail && (
-                <p style={{ fontSize: 14, color: "#e2e8f0", lineHeight: 1.7, whiteSpace: "pre-line" }}>{n.detail}</p>
+                <p style={{ fontSize: 14, color: "var(--text-soft)", lineHeight: 1.7, whiteSpace: "pre-line" }}>{n.detail}</p>
               )}
               {n.locked && (
                 <div style={{ fontSize: 12.5, color: "var(--line)", marginTop: 10 }}>
@@ -363,7 +363,7 @@ function PlanListView({
           <div className="panel" style={{ padding: "20px 22px", marginTop: 18, textAlign: "center" }}>
             <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Ton plan complet est déjà prêt</div>
             <div style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 14 }}>
-              Toutes les étapes détaillées de tes {lockedCount} fiches, ta carte mentale, des actions chaque jour et une IA
+              Toutes les étapes détaillées de tes {lockedCount} fiches, ta carte mentale, des actions chaque jour et Spark, ton assistant
               qui connaît ton projet. Essai gratuit de 4 jours, sans carte bancaire.
             </div>
             <button type="button" onClick={onUnlock} className="btn-primary">

@@ -207,7 +207,7 @@ export default function WelcomePage() {
           {orderedTestimonials.map((t) => (
             <div key={t.name} className="panel" style={{ padding: 16 }}>
               <div style={{ color: t.color, fontSize: 12, letterSpacing: 2, marginBottom: 10 }}>★★★★★</div>
-              <div style={{ fontSize: 12.5, color: "#cbd5e1", lineHeight: 1.6, marginBottom: 14 }}>
+              <div style={{ fontSize: 12.5, color: "var(--text-soft)", lineHeight: 1.6, marginBottom: 14 }}>
                 &quot;{t.text}&quot;
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 9 }}>

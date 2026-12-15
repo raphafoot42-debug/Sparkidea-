@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       trialLimit: TRIAL_MESSAGE_LIMIT,
     });
     if (!reservation.ok) {
-      return NextResponse.json({ error: "Tu as atteint ta limite de messages IA pour ce mois-ci.", limitReached: true }, { status: 429 });
+      return NextResponse.json({ error: "Tu as atteint ta limite de messages avec Spark pour ce mois-ci.", limitReached: true }, { status: 429 });
     }
     try {
       const options = await generateNodeAlternatives({ schema, nodeId: node.id, rawInput: idea.rawInput, model: AI_RIGHTS[level].model });
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       await reservation.release();
       console.error("[api/plan/node] Alternatives impossibles :", err);
-      return NextResponse.json({ error: "L'IA n'a pas pu proposer d'options, réessaie." }, { status: 500 });
+      return NextResponse.json({ error: "Spark n'a pas pu proposer d'options, réessaie." }, { status: 500 });
     }
   }
 

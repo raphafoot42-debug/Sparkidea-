@@ -20,7 +20,7 @@ export default function ConfidentialitePage() {
           title: "Données collectées",
           paragraphs: [
             "Compte : adresse email, prénom (facultatif), mot de passe (jamais stocké en clair : seule une empreinte chiffrée est conservée), préférences d'affichage.",
-            "Projet : description de ton idée, réponses aux questions, analyses générées, quêtes, objectifs, suivis et conversations avec l'IA personnelle.",
+            "Projet : description de ton idée, réponses aux questions, analyses générées, quêtes, objectifs, suivis et conversations avec Spark.",
             "Abonnement : forfait, statut et identifiants Stripe. Les données de carte bancaire sont traitées uniquement par Stripe et ne sont jamais stockées par Spark Idea.",
             "Sécurité et anti-abus : un identifiant d'appareil aléatoire et une empreinte non réversible de l'adresse IP, utilisés pour limiter les essais gratuits et protéger le service.",
           ],
@@ -28,7 +28,7 @@ export default function ConfidentialitePage() {
         {
           title: "Pourquoi ces données sont utilisées",
           paragraphs: [
-            "Fournir le service (exécution du contrat) : créer ton compte, analyser ton projet, générer ton plan et tes quêtes, faire fonctionner l'IA personnelle.",
+            "Fournir le service (exécution du contrat) : créer ton compte, analyser ton projet, générer ton plan et tes quêtes, faire fonctionner Spark.",
             "Gérer les paiements et la facturation (exécution du contrat et obligations légales).",
             "Prévenir les abus et sécuriser le service (intérêt légitime).",
             "T'envoyer des emails liés à ton compte (réinitialisation du mot de passe) et, si tu l'acceptes, des rappels sur ton projet.",
@@ -43,7 +43,7 @@ export default function ConfidentialitePage() {
         {
           title: "Prestataires (sous-traitants)",
           paragraphs: [
-            "Vercel (hébergement du site), Supabase (base de données), Stripe (paiement), Anthropic (génération des analyses et réponses de l'IA), ainsi que le prestataire d'envoi d'emails.",
+            "Vercel (hébergement du site), Supabase (base de données), Stripe (paiement), Anthropic (génération des analyses et réponses de Spark), ainsi que le prestataire d'envoi d'emails.",
             "Certains de ces prestataires sont situés aux États-Unis. Les transferts sont encadrés par les garanties prévues par le RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis).",
             "Le contenu de ton projet est transmis à Anthropic uniquement pour générer tes analyses et réponses.",
           ],

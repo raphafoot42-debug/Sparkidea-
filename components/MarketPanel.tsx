@@ -90,7 +90,7 @@ export function MarketPanel({
                   {group.items.length > 0 && (
                     <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 10 }}>
                       {group.items.map((b) => (
-                        <li key={b.siret} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.04)" }}>
+                        <li key={b.siret} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(var(--tint-rgb), 0.04)" }}>
                           <div style={{ fontSize: 14, fontWeight: 600 }}>{b.name}</div>
                           <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{b.address}</div>
                           {yearOf(b.created) && (
@@ -107,9 +107,9 @@ export function MarketPanel({
                         marginTop: 12,
                         padding: "12px 14px",
                         borderRadius: 10,
-                        border: "1px solid rgba(34,211,238,0.35)",
+                        border: "1px solid rgba(var(--line-rgb), 0.35)",
                         fontSize: 13,
-                        color: "#cbd5e1",
+                        color: "var(--text-soft)",
                         lineHeight: 1.55,
                       }}
                     >

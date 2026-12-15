@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (user.subscriptionStatus === "TRIAL" && trialMessagesRemaining(user.trialMessagesUsed) <= 0) {
     return NextResponse.json(
       {
-        error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages IA de l'essai gratuit atteinte. Passe à un forfait pour continuer.`,
+        error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages avec Spark de l'essai gratuit atteinte. Passe à un forfait pour continuer.`,
         limitReached: true,
       },
       { status: 429 }
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     });
     if (claimed.count === 0) {
       return NextResponse.json(
-        { error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages IA de l'essai gratuit atteinte. Passe à un forfait pour continuer.`, limitReached: true },
+        { error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages avec Spark de l'essai gratuit atteinte. Passe à un forfait pour continuer.`, limitReached: true },
         { status: 429 }
       );
     }

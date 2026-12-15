@@ -27,8 +27,8 @@ export function AnimatedGrid({
         zIndex: 0,
         pointerEvents: "none",
         backgroundImage: `
-          linear-gradient(rgba(34,211,238,${opacity}) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(168,85,247,${opacity}) 1px, transparent 1px)
+          linear-gradient(rgba(var(--line-rgb), ${opacity}) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(var(--line2-rgb), ${opacity}) 1px, transparent 1px)
         `,
         backgroundSize: `${spacing}px ${spacing}px`,
       }}

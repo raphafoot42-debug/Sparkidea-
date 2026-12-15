@@ -20,7 +20,7 @@ export const QUEST_CHAT_MESSAGE_LIMITS = { STARTER: 200, PRO: 500, STUDIO: 600 }
 
 // « 200 messages par mois » parle moins au client que « environ 7 par jour ».
 export function messagesPerMonthLabel(perMonth: number): string {
-  return `${perMonth.toLocaleString("fr-FR")} messages par mois avec ton IA personnelle (environ ${Math.round(perMonth / 30)} par jour)`;
+  return `${perMonth.toLocaleString("fr-FR")} messages par mois avec Spark (environ ${Math.round(perMonth / 30)} par jour)`;
 }
 export type PlanKey = keyof typeof QUEST_CHAT_MESSAGE_LIMITS;
 
@@ -160,7 +160,7 @@ export const PLAN_CATALOG: Record<
       "Plan approfondi complet : prévisionnel 12 mois, statut juridique, démarches",
       "✨ Alertes « Du nouveau pour ton projet » en haut de ton tableau de bord : concurrents vérifiés toutes les 2 semaines, règles et aides chaque jour",
       "Suivi dans le temps + historique des versions",
-      "Actus chaque jour + l'IA la plus puissante (Claude Opus)",
+      "Actus chaque jour + Spark en version la plus puissante (Claude Opus)",
       "Accès prioritaire aux fonctionnalités",
     ],
   },

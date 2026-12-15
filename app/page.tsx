@@ -205,7 +205,7 @@ export default function HomePage() {
           transform: "translateX(-50%)",
           width: 900,
           height: 500,
-          background: "radial-gradient(closest-side, rgba(34,211,238,0.16), rgba(168,85,247,0.08), transparent)",
+          background: "radial-gradient(closest-side, rgba(var(--line-rgb), 0.16), rgba(var(--line2-rgb), 0.08), transparent)",
           filter: "blur(40px)",
           zIndex: 0,
           pointerEvents: "none",
@@ -226,10 +226,10 @@ export default function HomePage() {
           justifyContent: "space-between",
           alignItems: "center",
           padding: "12px 20px",
-          background: "rgba(6, 8, 15, 0.78)",
+          background: "rgba(var(--panel-rgb), 0.78)",
           backdropFilter: "blur(10px)",
           WebkitBackdropFilter: "blur(10px)",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+          borderBottom: "1px solid rgba(var(--tint-rgb), 0.06)",
         }}
       >
         <div style={{ fontSize: 13, fontWeight: 600 }}>◆ Spark Idea</div>
@@ -327,7 +327,7 @@ export default function HomePage() {
                   width: 19,
                   height: 19,
                   borderRadius: "50%",
-                  border: "1px solid rgba(255,255,255,0.2)",
+                  border: "1px solid rgba(var(--tint-rgb), 0.2)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -352,7 +352,7 @@ export default function HomePage() {
             style={{
               background: "transparent",
               border: "none",
-              borderBottom: "1px solid rgba(255,255,255,0.2)",
+              borderBottom: "1px solid rgba(var(--tint-rgb), 0.2)",
               color: "var(--text)",
               fontSize: 13,
               padding: "4px 2px",
@@ -421,9 +421,9 @@ export default function HomePage() {
                     <div
                       style={{
                         fontSize: 12.5,
-                        color: "#f43f5e",
-                        background: "rgba(244,63,94,0.08)",
-                        border: "1px solid rgba(244,63,94,0.3)",
+                        color: "var(--danger)",
+                        background: "rgba(var(--danger-rgb), 0.08)",
+                        border: "1px solid rgba(var(--danger-rgb), 0.3)",
                         borderRadius: 8,
                         padding: "8px 10px",
                         marginBottom: 10,
@@ -450,7 +450,7 @@ export default function HomePage() {
                       style={{
                         flex: 1,
                         background: "transparent",
-                        border: "1px solid rgba(255,255,255,0.2)",
+                        border: "1px solid rgba(var(--tint-rgb), 0.2)",
                         borderRadius: 10,
                         color: "var(--text)",
                         fontSize: 14,
@@ -491,7 +491,7 @@ export default function HomePage() {
                     animation: `pulseGhost 1.8s ease-in-out ${n * 0.2}s infinite`,
                   }}
                 >
-                  <div style={{ height: 8, width: `${40 + n * 15}%`, background: "rgba(255,255,255,0.15)", borderRadius: 4 }} />
+                  <div style={{ height: 8, width: `${40 + n * 15}%`, background: "rgba(var(--tint-rgb), 0.15)", borderRadius: 4 }} />
                 </div>
               ))}
               <div style={{ fontSize: 11, color: "var(--muted)", textAlign: "center" }}>
@@ -531,7 +531,7 @@ export default function HomePage() {
           position: "relative",
           zIndex: 2,
           padding: "8vh 24px 6vh",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+          borderTop: "1px solid rgba(var(--tint-rgb), 0.08)",
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
@@ -546,11 +546,11 @@ export default function HomePage() {
         </p>
 
         <div style={{ maxWidth: 940, margin: "0 auto", display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center" }}>
-          <div className="panel" style={{ flex: "1 1 300px", maxWidth: 440, padding: "20px 22px", borderColor: "rgba(245,158,11,0.5)" }}>
-            <div style={{ fontSize: 10.5, letterSpacing: "0.08em", textTransform: "uppercase", color: "#f59e0b", fontWeight: 600, marginBottom: 10 }}>
+          <div className="panel" style={{ flex: "1 1 300px", maxWidth: 440, padding: "20px 22px", borderColor: "rgba(var(--warning-rgb), 0.5)" }}>
+            <div style={{ fontSize: 10.5, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--warning)", fontWeight: 600, marginBottom: 10 }}>
               Avis Spark Idea · 5,4/10
             </div>
-            <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "#cbd5e1" }}>
+            <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "var(--text-soft)" }}>
               « Ton projet tient sur une logique solide : combiner vente, gonflage, révision de détendeurs et location en
               périphérie de Saint-Étienne, là où les clubs s&apos;entraînent. Mais quelques réalités méritent d&apos;être
               posées clairement. Avec 30 000 euros d&apos;apport, tu devras emprunter une part significative pour couvrir
@@ -573,13 +573,13 @@ export default function HomePage() {
                 "Les clubs locaux : ton levier principal",
                 "Zéro expérience commerce : un angle mort réel",
               ].map((t) => (
-                <li key={t} style={{ fontSize: 13.5, color: "#e2e8f0", paddingLeft: 18, position: "relative" }}>
+                <li key={t} style={{ fontSize: 13.5, color: "var(--text-soft)", paddingLeft: 18, position: "relative" }}>
                   <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>→</span>
                   {t}
                 </li>
               ))}
             </ul>
-            <div style={{ fontSize: 12.5, color: "#cbd5e1", lineHeight: 1.6, padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.04)" }}>
+            <div style={{ fontSize: 12.5, color: "var(--text-soft)", lineHeight: 1.6, padding: "10px 12px", borderRadius: 10, background: "rgba(var(--tint-rgb), 0.04)" }}>
               <strong>Étape 1 du budget :</strong> local en périphérie (100-150 m² avec réserve, ventilation pour le
               compresseur) : compte 3 à 6 mois de loyer d&apos;avance + dépôt de garantie, soit 4 000 à 8 000 € rien que
               pour l&apos;entrée dans les lieux.
@@ -603,7 +603,7 @@ export default function HomePage() {
           position: "relative",
           zIndex: 2,
           padding: "6vh 24px 6vh",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+          borderTop: "1px solid rgba(var(--tint-rgb), 0.08)",
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
@@ -646,7 +646,7 @@ export default function HomePage() {
           position: "relative",
           zIndex: 2,
           padding: "10vh 24px 6vh",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+          borderTop: "1px solid rgba(var(--tint-rgb), 0.08)",
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
@@ -679,7 +679,7 @@ export default function HomePage() {
             },
             {
               title: "Analyse",
-              desc: "L'IA étudie marché, cible, concurrence, monétisation.",
+              desc: "Spark étudie marché, cible, concurrence, monétisation.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.4" />
@@ -711,7 +711,7 @@ export default function HomePage() {
             },
             {
               title: "Assistant",
-              desc: "Une IA qui connaît ton projet en permanence, prête à t'aider.",
+              desc: "Spark, ton assistant, connaît ton projet en permanence et t'aide à chaque étape.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <path d="M5 6h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H12l-5 4v-4H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -751,7 +751,7 @@ export default function HomePage() {
                     justifyContent: "center",
                     marginBottom: 12,
                     color: "var(--line)",
-                    background: "rgba(34,211,238,0.08)",
+                    background: "rgba(var(--line-rgb), 0.08)",
                   }}
                 >
                   {step.icon}
@@ -773,7 +773,7 @@ export default function HomePage() {
           résultat" (idée fictive qui ne ressemblait pas vraiment à l'écran
           réel du produit). Chaque carte décrit une fonction qui EXISTE
           vraiment dans l'application : carte mentale, analyse en 10 points,
-          quêtes sur 2 pistes, chat IA avec mémoire du projet, objectifs
+          quêtes sur 2 pistes, Spark, l'assistant qui garde la mémoire du projet, objectifs
           chiffrés et suivi, PDF et lien de partage. (L'email quotidien n'est volontairement PAS mis en avant tant que l'envoi d'emails n'est pas configuré sur Vercel.) Ne rien
           ajouter ici qui n'existe pas dans le produit. */}
       <div
@@ -781,7 +781,7 @@ export default function HomePage() {
           position: "relative",
           zIndex: 2,
           padding: "8vh 24px 6vh",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+          borderTop: "1px solid rgba(var(--tint-rgb), 0.08)",
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
@@ -791,7 +791,7 @@ export default function HomePage() {
           Une simple conversation te répond. Spark Idea te fait avancer.
         </h2>
         <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)", maxWidth: 560, margin: "0 auto 34px", lineHeight: 1.65 }}>
-          Un plan, des actions chaque jour, une IA qui connaît ton projet et un suivi de tes vrais résultats : tout est au même endroit.
+          Un plan, des actions chaque jour, Spark qui connaît ton projet et un suivi de tes vrais résultats : tout est au même endroit.
         </p>
 
         <div
@@ -812,7 +812,7 @@ export default function HomePage() {
             {
               tag: "La carte",
               title: "Ton projet sur une carte mentale interactive",
-              text: "Déplace les éléments, zoome, et repère d'un coup d'œil ce qui est à faire, les risques et les points forts. Quand l'IA te propose un nouvel élément, c'est toi qui décides de l'ajouter ou non.",
+              text: "Déplace les éléments, zoome, et repère d'un coup d'œil ce qui est à faire, les risques et les points forts. Quand Spark te propose un nouvel élément, c'est toi qui décides de l'ajouter ou non.",
             },
             {
               tag: "Chaque jour",
@@ -820,14 +820,14 @@ export default function HomePage() {
               text: "Des actions concrètes à faire aujourd'hui, avec de nouvelles quêtes générées à mesure que tu avances. Plus de « par où je commence ? ».",
             },
             {
-              tag: "Ton IA",
-              title: "Une IA qui connaît ton projet",
+              tag: "Spark",
+              title: "Spark, l'assistant qui connaît ton projet",
               text: "Ton score, tes critères et tes quêtes en cours sont dans son contexte. Tes conversations sont gardées, tu peux joindre une capture d'écran et lui parler à la voix.",
             },
             {
               tag: "Les résultats",
               title: "Un objectif chiffré et un vrai suivi",
-              text: "Fixe une cible (clients, revenu ou audience), note tes résultats et vois ta progression : l'effort compte pour 40 %, les résultats réels pour 60 %. Objectif atteint ? L'IA te propose trois nouveaux paliers.",
+              text: "Fixe une cible (clients, revenu ou audience), note tes résultats et vois ta progression : l'effort compte pour 40 %, les résultats réels pour 60 %. Objectif atteint ? Spark te propose trois nouveaux paliers.",
             },
             {
               tag: "Pour présenter",
@@ -843,7 +843,7 @@ export default function HomePage() {
                   letterSpacing: "0.08em",
                   textTransform: "uppercase",
                   color: "var(--line)",
-                  border: "1px solid rgba(34,211,238,0.35)",
+                  border: "1px solid rgba(var(--line-rgb), 0.35)",
                   borderRadius: 20,
                   padding: "2px 9px",
                   marginBottom: 12,
@@ -870,7 +870,7 @@ export default function HomePage() {
           position: "relative",
           zIndex: 2,
           padding: "8vh 24px 8vh",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+          borderTop: "1px solid rgba(var(--tint-rgb), 0.08)",
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
@@ -942,7 +942,7 @@ export default function HomePage() {
           position: "relative",
           zIndex: 2,
           padding: "8vh 24px 12vh",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+          borderTop: "1px solid rgba(var(--tint-rgb), 0.08)",
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
@@ -955,7 +955,7 @@ export default function HomePage() {
           {[
             {
               q: "Est-ce vraiment gratuit pour commencer ?",
-              a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${TRIAL_DURATION_DAYS} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et ton IA personnelle (1 projet, ${TRIAL_MESSAGE_LIMIT} messages IA). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
+              a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${TRIAL_DURATION_DAYS} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et Spark (1 projet, ${TRIAL_MESSAGE_LIMIT} messages avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
             },
             {
               q: "Que se passe-t-il à la fin de l'essai ?",
@@ -1012,8 +1012,8 @@ function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall
   if (firstCall && seconds < 8) {
     return (
       <div>
-        <div style={{ fontSize: 13.5, color: "#cbd5e1", marginBottom: 10 }}>L'IA lit ton projet et prépare sa question…</div>
-        <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden", position: "relative" }}>
+        <div style={{ fontSize: 13.5, color: "var(--text-soft)", marginBottom: 10 }}>Spark lit ton projet et prépare sa question…</div>
+        <div style={{ height: 4, borderRadius: 999, background: "rgba(var(--tint-rgb), 0.08)", overflow: "hidden", position: "relative" }}>
           <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", borderRadius: 999, background: "linear-gradient(90deg, var(--line), var(--line2))", animation: "spark-indeterminate 1.3s ease-in-out infinite" }} />
         </div>
         <style>{`@keyframes spark-indeterminate { 0% { left: -35%; } 100% { left: 100%; } }`}</style>
@@ -1035,7 +1035,7 @@ function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden", marginBottom: 10 }}
+        style={{ height: 6, borderRadius: 999, background: "rgba(var(--tint-rgb), 0.08)", overflow: "hidden", marginBottom: 10 }}
       >
         <div
           style={{
@@ -1047,7 +1047,7 @@ function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall
           }}
         />
       </div>
-      <div style={{ fontSize: 13, color: "#cbd5e1" }}>{GENERATION_STEPS[stepIndex]}</div>
+      <div style={{ fontSize: 13, color: "var(--text-soft)" }}>{GENERATION_STEPS[stepIndex]}</div>
     </div>
   );
 }

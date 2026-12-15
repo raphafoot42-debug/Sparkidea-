@@ -63,7 +63,7 @@ function QuestOfDayCard({
         {quest ? TRACK_LABELS[quest.track] : ""}
       </div>
       {quest ? (
-        <div className="panel" style={{ padding: "18px 18px", border: "1px solid rgba(34,211,238,0.35)" }}>
+        <div className="panel" style={{ padding: "18px 18px", border: "1px solid rgba(var(--line-rgb), 0.35)" }}>
           <span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--line)" }}>
             Quête du jour · {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}
           </span>
@@ -83,7 +83,7 @@ function QuestOfDayCard({
               onClick={() => askAIAboutQuest(quest)}
               style={{ background: "transparent", border: "none", color: "var(--muted)", fontSize: 11.5, cursor: "pointer", padding: 0, textDecoration: "underline" }}
             >
-              Toujours pas clair ? Demander à l&apos;IA →
+              Toujours pas clair ? Demander à Spark →
             </button>
           </div>
         </div>
@@ -180,7 +180,7 @@ export function AllQuestsClient({
             style={{
               height: "100%",
               width: `${technicalProgress}%`,
-              background: "linear-gradient(90deg,#67e8f9,#22d3ee)",
+              background: "linear-gradient(90deg,#67e8f9,var(--line))",
               borderRadius: 4,
             }}
           />
@@ -190,9 +190,9 @@ export function AllQuestsClient({
       {justConfirmed && (
         <div
           style={{
-            background: "rgba(34,197,94,0.12)",
-            border: "1px solid rgba(34,197,94,0.35)",
-            color: "#4ade80",
+            background: "rgba(var(--success-rgb), 0.12)",
+            border: "1px solid rgba(var(--success-rgb), 0.35)",
+            color: "var(--success-text)",
             borderRadius: 10,
             padding: "10px 14px",
             fontSize: 13,
@@ -241,7 +241,7 @@ export function AllQuestsClient({
                 fontSize: 12.5,
                 cursor: "pointer",
                 background: listTrack === t ? "linear-gradient(90deg, var(--line), var(--line2))" : "transparent",
-                color: listTrack === t ? "#06111a" : "var(--muted)",
+                color: listTrack === t ? "var(--on-accent)" : "var(--muted)",
                 fontWeight: listTrack === t ? 600 : 400,
               }}
             >
@@ -263,7 +263,7 @@ export function AllQuestsClient({
               borderBottom: i === listQuests.length - 1 ? "none" : "1px solid var(--border)",
             }}
           >
-            <span style={{ fontSize: 14, color: q.status === "DONE" ? "#4ade80" : "var(--muted)" }}>
+            <span style={{ fontSize: 14, color: q.status === "DONE" ? "var(--success-text)" : "var(--muted)" }}>
               {q.status === "DONE" ? "✓" : "○"}
             </span>
             <span
@@ -273,7 +273,7 @@ export function AllQuestsClient({
                 textDecoration: q.status === "DONE" ? "line-through" : "none",
                 color:
                   q.status === "DONE"
-                    ? "#4ade80"
+                    ? "var(--success-text)"
                     : q.id === currentMarketing?.id || q.id === currentTechnique?.id
                     ? "var(--line)"
                     : "var(--text)",
@@ -345,7 +345,7 @@ export function AllQuestsClient({
               {TRACK_LABELS[detailQuest.track]}
             </div>
             <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 18, lineHeight: 1.3 }}>{detailQuest.title}</h2>
-            <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line", marginBottom: 24 }}>
+            <p style={{ fontSize: 15, lineHeight: 1.8, color: "var(--text-soft)", whiteSpace: "pre-line", marginBottom: 24 }}>
               {detailQuest.detail}
             </p>
             <button
@@ -353,7 +353,7 @@ export function AllQuestsClient({
               className="btn-secondary"
               style={{ fontSize: 12.5 }}
             >
-              Toujours pas clair ? Demander à l&apos;IA →
+              Toujours pas clair ? Demander à Spark →
             </button>
           </div>
         </div>

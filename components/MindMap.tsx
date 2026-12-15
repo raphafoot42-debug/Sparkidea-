@@ -232,7 +232,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
         body: JSON.stringify({ action: "alternatives", ideaId, nodeId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "L'IA n'a pas pu proposer d'options, réessaie.");
+      if (!res.ok) throw new Error(data.error ?? "Spark n'a pas pu proposer d'options, réessaie.");
       setAlt({ nodeId, loading: false, applying: false, error: null, options: data.options ?? [] });
     } catch (err) {
       setAlt({ nodeId, loading: false, applying: false, error: err instanceof Error ? err.message : "Erreur.", options: [] });
@@ -621,8 +621,8 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               transform: `translate(-50%,-50%) scale(${shownIds.has("center") ? 1 : 0})`,
               transition: dragState.current?.id === "center" ? "none" : "transform 0.45s cubic-bezier(.34,1.56,.64,1)",
               borderRadius: 26,
-              background: "linear-gradient(135deg, #22d3ee, #a855f7)",
-              color: "#05070a",
+              background: "linear-gradient(135deg, var(--line), var(--line2))",
+              color: "var(--on-accent)",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
@@ -630,7 +630,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               textAlign: "center",
               padding: "10px 18px",
               cursor: "grab",
-              boxShadow: "0 0 50px rgba(34,211,238,0.35), 0 12px 30px rgba(0,0,0,0.35)",
+              boxShadow: "0 0 50px rgba(var(--line-rgb), 0.35), 0 12px 30px rgba(0,0,0,0.35)",
             }}
           >
             <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.7 }}>
@@ -646,10 +646,10 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
             const isTodo = n.type === "todo";
             const theme =
               n.type === "todo"
-                ? { tag: "Étape", accent: "#22d3ee", soft: "rgba(34,211,238,0.14)", text: "#ecfeff" }
+                ? { tag: "Étape", accent: "var(--line)", soft: "rgba(var(--line-rgb), 0.14)", text: "var(--text)" }
                 : n.type === "risk"
-                  ? { tag: "⚠ À éviter", accent: "#fb7185", soft: "rgba(244,63,94,0.13)", text: "#fff1f2" }
-                  : { tag: "✦ Opportunité", accent: "#c084fc", soft: "rgba(168,85,247,0.13)", text: "#faf5ff" };
+                  ? { tag: "⚠ À éviter", accent: "#fb7185", soft: "rgba(var(--danger-rgb), 0.13)", text: "var(--text)" }
+                  : { tag: "✦ Opportunité", accent: "#c084fc", soft: "rgba(var(--line2-rgb), 0.13)", text: "var(--text)" };
             return (
               <div
                 key={n.id}
@@ -665,9 +665,9 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   opacity: shown ? 1 : 0,
                   transition: dragState.current?.id === n.id ? "none" : "transform 0.45s cubic-bezier(.34,1.56,.64,1), opacity 0.35s ease",
                   borderRadius: 16,
-                  border: `1px solid ${theme.accent}55`,
+                  border: `1px solid color-mix(in srgb, ${theme.accent} 33%, transparent)`,
                   borderLeft: `3px solid ${theme.accent}`,
-                  background: `linear-gradient(160deg, ${theme.soft}, rgba(10,14,22,0.94) 70%)`,
+                  background: `linear-gradient(160deg, ${theme.soft}, rgba(var(--panel-rgb), 0.94) 70%)`,
                   backdropFilter: "blur(6px)",
                   color: theme.text,
                   padding: "10px 13px 10px 14px",
@@ -687,7 +687,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                         height: 20,
                         borderRadius: "50%",
                         background: theme.accent,
-                        color: "#05070a",
+                        color: "var(--on-accent)",
                         fontSize: 11,
                         fontWeight: 800,
                         display: "inline-flex",
@@ -782,7 +782,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
         <div style={{ fontSize: 11, color: "var(--line)", marginBottom: 6, fontWeight: 600 }}>
           Un projet complet = des quêtes qui rapportent vraiment.
         </div>
-        <div style={{ fontSize: 13.5, lineHeight: 1.7, color: "#e2e8f0", maxHeight: 140, overflowY: "auto" }}>
+        <div style={{ fontSize: 13.5, lineHeight: 1.7, color: "var(--text-soft)", maxHeight: 140, overflowY: "auto" }}>
           {aiText ? <RichText text={aiText} /> : "En cours d'analyse de ton projet..."}
         </div>
         {aiText.trim().endsWith("?") && (
@@ -826,7 +826,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   lineHeight: 1.6,
                   maxWidth: m.role === "user" ? "85%" : "94%",
                   textAlign: "left",
-                  background: m.role === "user" ? "rgba(34,211,238,0.15)" : "var(--surface-subtle)",
+                  background: m.role === "user" ? "rgba(var(--line-rgb), 0.15)" : "var(--surface-subtle)",
                 }}
               >
                 {m.role === "assistant" ? <RichText text={m.text} /> : m.text}
@@ -920,7 +920,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           onChange={(e) => setChatInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && sendMessage()}
           disabled={freeChatLocked}
-          placeholder={recording ? "Je t'écoute..." : freeChatLocked ? "Crée ton compte pour continuer →" : "Parle à l'IA de ton projet..."}
+          placeholder={recording ? "Je t'écoute..." : freeChatLocked ? "Crée ton compte pour continuer →" : "Parle à Spark de ton projet..."}
           style={{
             flex: 1,
             minWidth: 0,
@@ -942,7 +942,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               flexShrink: 0,
               borderRadius: "50%",
               border: recording ? "1px solid var(--danger)" : "1px solid var(--border)",
-              background: recording ? "rgba(244,63,94,0.12)" : "transparent",
+              background: recording ? "rgba(var(--danger-rgb), 0.12)" : "transparent",
               color: recording ? "var(--danger)" : "var(--muted)",
               cursor: "pointer",
               display: "flex",
@@ -962,7 +962,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
             className="btn-primary"
             style={{
               whiteSpace: "nowrap",
-              boxShadow: freeChatLocked ? "0 0 0 2px rgba(34,211,238,0.5)" : undefined,
+              boxShadow: freeChatLocked ? "0 0 0 2px rgba(var(--line-rgb), 0.5)" : undefined,
             }}
           >
             Voir plus →
@@ -1044,12 +1044,12 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               )}
 
               {!freeMode && alt && alt.nodeId === n.id && (
-                <div className="panel" style={{ padding: "16px 18px", marginBottom: 20, borderColor: "rgba(34,211,238,0.4)" }}>
+                <div className="panel" style={{ padding: "16px 18px", marginBottom: 20, borderColor: "rgba(var(--line-rgb), 0.4)" }}>
                   <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 10 }}>
-                    {alt.loading ? "L'IA prépare 3 autres versions de ce point…" : "Choisis la version qui te convient"}
+                    {alt.loading ? "Spark prépare 3 autres versions de ce point…" : "Choisis la version qui te convient"}
                   </div>
                   {alt.loading && (
-                    <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden", position: "relative" }}>
+                    <div style={{ height: 4, borderRadius: 999, background: "rgba(var(--tint-rgb), 0.08)", overflow: "hidden", position: "relative" }}>
                       <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", borderRadius: 999, background: "linear-gradient(90deg, var(--line), var(--line2))", animation: "spark-indeterminate 1.3s ease-in-out infinite" }} />
                       <style>{`@keyframes spark-indeterminate { 0% { left: -35%; } 100% { left: 100%; } }`}</style>
                     </div>
@@ -1067,14 +1067,14 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                             cursor: alt.applying ? "wait" : "pointer",
                             padding: "12px 14px",
                             borderRadius: 12,
-                            border: i === 0 ? "1px solid rgba(34,211,238,0.55)" : "1px solid var(--border)",
-                            background: i === 0 ? "rgba(34,211,238,0.07)" : "rgba(255,255,255,0.03)",
+                            border: i === 0 ? "1px solid rgba(var(--line-rgb), 0.55)" : "1px solid var(--border)",
+                            background: i === 0 ? "rgba(var(--line-rgb), 0.07)" : "rgba(var(--tint-rgb), 0.03)",
                           }}
                         >
                           <div style={{ fontSize: 14, fontWeight: 600 }}>
                             {o.title}
                             {i === 0 && (
-                              <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: "#05070a", background: "var(--line)", borderRadius: 999, padding: "1px 7px" }}>
+                              <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: "var(--on-accent)", background: "var(--line)", borderRadius: 999, padding: "1px 7px" }}>
                                 Conseillé
                               </span>
                             )}
@@ -1087,8 +1087,8 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                       </button>
                     </div>
                   )}
-                  {alt.applying && <div style={{ fontSize: 12.5, color: "#cbd5e1", marginTop: 10 }}>Mise à jour de ton plan…</div>}
-                  {alt.error && <div style={{ fontSize: 12.5, color: "#fca5a5", marginTop: 10 }}>{alt.error}</div>}
+                  {alt.applying && <div style={{ fontSize: 12.5, color: "var(--text-soft)", marginTop: 10 }}>Mise à jour de ton plan…</div>}
+                  {alt.error && <div style={{ fontSize: 12.5, color: "var(--danger-text)", marginTop: 10 }}>{alt.error}</div>}
                 </div>
               )}
               {/* Photos d'exemple (banque d'images Pexels) : pour se projeter,
@@ -1121,7 +1121,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
               {n.detail ? (
                 <DetailSteps detail={n.detail} />
               ) : (
-                <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line" }}>{n.comment}</p>
+                <p style={{ fontSize: 15, lineHeight: 1.8, color: "var(--text-soft)", whiteSpace: "pre-line" }}>{n.comment}</p>
               )}
 
               {/* Exemple concret (illustratif, sans nom ni chiffre inventé). */}
@@ -1131,14 +1131,14 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                     marginTop: 16,
                     padding: "12px 14px",
                     borderRadius: 12,
-                    background: "rgba(255,255,255,0.04)",
+                    background: "rgba(var(--tint-rgb), 0.04)",
                     borderLeft: "3px solid var(--line)",
                   }}
                 >
                   <div style={{ fontSize: 11, color: "var(--line)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>
                     Exemple concret
                   </div>
-                  <div style={{ fontSize: 14, lineHeight: 1.6, color: "#e2e8f0" }}>{n.example}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.6, color: "var(--text-soft)" }}>{n.example}</div>
                 </div>
               )}
               {/* Plan gratuit : l'exemple existe mais reste verrouillé. */}
@@ -1148,7 +1148,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                     marginTop: 16,
                     padding: "12px 14px",
                     borderRadius: 12,
-                    background: "rgba(255,255,255,0.03)",
+                    background: "rgba(var(--tint-rgb), 0.03)",
                     borderLeft: "3px solid var(--line)",
                   }}
                 >
@@ -1174,8 +1174,8 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                   style={{
                     marginTop: 22,
                     padding: "18px 20px",
-                    borderColor: "rgba(34,211,238,0.4)",
-                    background: "linear-gradient(180deg, rgba(34,211,238,0.06), rgba(168,85,247,0.06))",
+                    borderColor: "rgba(var(--line-rgb), 0.4)",
+                    background: "linear-gradient(180deg, rgba(var(--line-rgb), 0.06), rgba(var(--line2-rgb), 0.06))",
                   }}
                 >
                   <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 6 }}>
@@ -1183,7 +1183,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
                       ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} concrète${n.lockedSteps > 1 ? "s" : ""} déjà prête${n.lockedSteps > 1 ? "s" : ""} pour ton projet`
                       : "La suite de cette fiche est déjà prête pour ton projet"}
                   </div>
-                  <div style={{ fontSize: 13.5, color: "#cbd5e1", lineHeight: 1.6, marginBottom: 14 }}>
+                  <div style={{ fontSize: 13.5, color: "var(--text-soft)", lineHeight: 1.6, marginBottom: 14 }}>
                     {n.type === "risk"
                       ? "Le détail de ce piège pour ton projet, et comment l'éviter pas à pas, est déjà prêt."
                       : n.type === "win"

@@ -73,7 +73,7 @@ function UnsubscribeContent() {
           >
             {state === "loading" ? "Un instant…" : "Ne plus recevoir ces e-mails"}
           </button>
-          {error && <p style={{ color: "#f87171", fontSize: 13, marginTop: 12 }}>{error}</p>}
+          {error && <p style={{ color: "var(--danger-text)", fontSize: 13, marginTop: 12 }}>{error}</p>}
         </>
       )}
       <div style={{ marginTop: 20 }}>

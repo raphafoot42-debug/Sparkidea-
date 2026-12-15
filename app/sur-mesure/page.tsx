@@ -29,7 +29,7 @@ export default function SurMesurePage() {
         <h1 style={{ fontSize: 30, fontWeight: 700, margin: "16px 0 10px" }}>Compose ton abonnement</h1>
         <p style={{ fontSize: 14.5, color: "var(--muted)", lineHeight: 1.65 }}>
           Choisis ce que tu veux investir chaque mois dans ton projet. Tu vois tout de suite ce que Spark Idea met en
-          place pour toi : ton palier, ton IA personnelle, tes projets, et ce qu&apos;il y a en plus à chaque palier.
+          place pour toi : ton palier, Spark, tes projets, et ce qu&apos;il y a en plus à chaque palier.
         </p>
       </div>
 

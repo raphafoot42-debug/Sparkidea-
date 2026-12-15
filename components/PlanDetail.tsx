@@ -24,11 +24,11 @@ function splitSteps(detail: string): { intro: string; steps: string[] } {
 export function DetailSteps({ detail }: { detail: string }) {
   const { intro, steps } = splitSteps(detail);
   if (steps.length === 0) {
-    return <p style={{ fontSize: 15, lineHeight: 1.8, color: "#e2e8f0", whiteSpace: "pre-line" }}>{detail}</p>;
+    return <p style={{ fontSize: 15, lineHeight: 1.8, color: "var(--text-soft)", whiteSpace: "pre-line" }}>{detail}</p>;
   }
   return (
     <div>
-      {intro && <p style={{ fontSize: 15, lineHeight: 1.75, color: "#e2e8f0", marginBottom: 14 }}>{intro}</p>}
+      {intro && <p style={{ fontSize: 15, lineHeight: 1.75, color: "var(--text-soft)", marginBottom: 14 }}>{intro}</p>}
       <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
         {steps.map((s, i) => (
           <li key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -43,14 +43,14 @@ export function DetailSteps({ detail }: { detail: string }) {
                 justifyContent: "center",
                 fontSize: 12,
                 fontWeight: 700,
-                color: "#05070a",
+                color: "var(--on-accent)",
                 background: "linear-gradient(135deg, var(--line), var(--line2))",
                 marginTop: 1,
               }}
             >
               {i + 1}
             </span>
-            <span style={{ fontSize: 14.5, lineHeight: 1.7, color: "#e2e8f0" }}>{s}</span>
+            <span style={{ fontSize: 14.5, lineHeight: 1.7, color: "var(--text-soft)" }}>{s}</span>
           </li>
         ))}
       </ol>
@@ -90,13 +90,13 @@ export function OfficialLinksList({ ids }: { ids?: string[] }) {
               padding: "11px 14px",
               borderRadius: 12,
               border: "1px solid var(--border)",
-              background: "rgba(255,255,255,0.03)",
+              background: "rgba(var(--tint-rgb), 0.03)",
               textDecoration: "none",
               color: "inherit",
             }}
           >
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 14, fontWeight: 600, color: "#e2e8f0" }}>{l.label}</span>
+              <span style={{ display: "block", fontSize: 14, fontWeight: 600, color: "var(--text-soft)" }}>{l.label}</span>
               <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
                 {l.source} · {hostOf(l.url)}
               </span>
@@ -118,7 +118,7 @@ export function LockedLinksNote({ count }: { count?: number }) {
         marginTop: 16,
         padding: "12px 14px",
         borderRadius: 12,
-        background: "rgba(255,255,255,0.03)",
+        background: "rgba(var(--tint-rgb), 0.03)",
         borderLeft: "3px solid var(--line)",
       }}
     >

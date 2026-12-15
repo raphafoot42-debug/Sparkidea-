@@ -48,7 +48,7 @@ export function NewIdeaClient() {
     <div style={{ width: "100%", maxWidth: 480 }}>
       <h1 style={{ fontSize: 18, fontWeight: 600, marginBottom: 6 }}>Nouveau projet</h1>
       <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 22 }}>
-        Décris ton idée en une ou deux phrases, l&apos;IA remplit le schéma.
+        Décris ton idée en une ou deux phrases, Spark remplit le schéma.
       </p>
 
       <form onSubmit={handleSubmit} className="panel" style={{ padding: "22px 20px" }}>

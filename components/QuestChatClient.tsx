@@ -291,7 +291,7 @@ export function QuestChatClient({
     setAttachWarning(null);
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      setAttachWarning("Seules les photos sont analysées par l'IA pour l'instant.");
+      setAttachWarning("Seules les photos sont analysées par Spark pour l'instant.");
       return;
     }
     const reader = new FileReader();
@@ -408,7 +408,7 @@ export function QuestChatClient({
     return (
       <button
         onClick={() => setMinimized(false)}
-        aria-label="Ouvrir l'assistant IA"
+        aria-label="Ouvrir Spark"
         className="panel"
         style={{
           position: "fixed",
@@ -471,7 +471,7 @@ export function QuestChatClient({
       <div
         style={{
           padding: "10px 14px",
-          borderBottom: "1px solid rgba(255,255,255,0.08)",
+          borderBottom: "1px solid rgba(var(--tint-rgb), 0.08)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -480,7 +480,7 @@ export function QuestChatClient({
         }}
       >
         <span style={{ fontSize: 11, color: "var(--muted)", letterSpacing: "0.04em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          IA · {projectTitle}
+          Spark · {projectTitle}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, position: "relative" }}>
           <span style={{ fontSize: 10, color: "var(--muted)" }}>
@@ -492,7 +492,7 @@ export function QuestChatClient({
               aria-label="Historique des conversations"
               style={{
                 background: "transparent",
-                border: "1px solid rgba(255,255,255,0.15)",
+                border: "1px solid rgba(var(--tint-rgb), 0.15)",
                 borderRadius: 6,
                 color: "var(--muted)",
                 width: 22,
@@ -510,7 +510,7 @@ export function QuestChatClient({
               aria-label="Nouvelle conversation"
               style={{
                 background: "transparent",
-                border: "1px solid rgba(255,255,255,0.15)",
+                border: "1px solid rgba(var(--tint-rgb), 0.15)",
                 borderRadius: 6,
                 color: "var(--muted)",
                 width: 22,
@@ -574,7 +574,7 @@ export function QuestChatClient({
             aria-label="Réduire"
             style={{
               background: "transparent",
-              border: "1px solid rgba(255,255,255,0.15)",
+              border: "1px solid rgba(var(--tint-rgb), 0.15)",
               borderRadius: 6,
               color: "var(--muted)",
               width: 22,
@@ -613,7 +613,7 @@ export function QuestChatClient({
                   fontSize: 13,
                   lineHeight: 1.5,
                   maxWidth: "85%",
-                  background: m.role === "user" ? "rgba(34,211,238,0.15)" : "var(--surface-subtle)",
+                  background: m.role === "user" ? "rgba(var(--line-rgb), 0.15)" : "var(--surface-subtle)",
                 }}
               >
                 {m.imagePreview && (
@@ -714,7 +714,7 @@ export function QuestChatClient({
               flexShrink: 0,
               borderRadius: "50%",
               border: recording ? "1px solid var(--danger)" : "1px solid var(--border)",
-              background: recording ? "rgba(244,63,94,0.12)" : "transparent",
+              background: recording ? "rgba(var(--danger-rgb), 0.12)" : "transparent",
               color: recording ? "var(--danger)" : "var(--muted)",
               cursor: "pointer",
               display: "flex",
@@ -768,7 +768,7 @@ export function QuestChatClient({
             : { position: "fixed", right: 20 + CARD_WIDTH + 12, bottom: 20, width: 320, maxHeight: "min(640px, calc(100vh - 40px))", zIndex: 21, padding: 0, display: "flex", flexDirection: "column", boxShadow: "0 20px 60px rgba(0,0,0,0.5)", overflow: "hidden" }
         }
       >
-        <div style={{ padding: "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
+        <div style={{ padding: "10px 12px", borderBottom: "1px solid rgba(var(--tint-rgb), 0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
           <span style={{ fontSize: 11, color: "var(--muted)", letterSpacing: "0.04em" }}>{artifact.language}</span>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button

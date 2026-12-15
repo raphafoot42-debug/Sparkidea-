@@ -136,6 +136,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...result, qaHistory: qa, rawInput: enrichedText(idea, qa), next });
   } catch (err) {
     console.error("[api/refine] Échec :", err);
-    return NextResponse.json({ error: "L'IA n'a pas pu mettre à jour ton plan, réessaie dans un instant." }, { status: 500 });
+    return NextResponse.json({ error: "Spark n'a pas pu mettre à jour ton plan, réessaie dans un instant." }, { status: 500 });
   }
 }

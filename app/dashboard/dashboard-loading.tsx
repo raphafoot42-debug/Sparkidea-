@@ -8,7 +8,7 @@ export default function DashboardLoading() {
         alignItems: "center",
         justifyContent: "center",
         gap: 14,
-        background: "#05070a",
+        background: "var(--on-accent)",
       }} 
     >
       <div
@@ -16,12 +16,12 @@ export default function DashboardLoading() {
           width: 34,
           height: 34,
           borderRadius: "50%",
-          border: "2.5px solid rgba(255,255,255,0.12)",
-          borderTopColor: "#22d3ee",
+          border: "2.5px solid rgba(var(--tint-rgb), 0.12)",
+          borderTopColor: "var(--line)",
           animation: "spin 0.8s linear infinite",
         }}
       />
-      <div style={{ fontSize: 13, color: "#8b8f99" }}>Préparation de ton projet...</div>
+      <div style={{ fontSize: 13, color: "var(--muted)" }}>Préparation de ton projet...</div>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
       `}</style>

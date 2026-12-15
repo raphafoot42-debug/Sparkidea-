@@ -18,7 +18,7 @@ function Stars({ rating, size = 15 }: { rating: number; size?: number }) {
   return (
     <span aria-label={`${rating} sur 5`} style={{ fontSize: size, letterSpacing: 1 }}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <span key={n} style={{ color: n <= rating ? "#f59e0b" : "var(--border)" }}>
+        <span key={n} style={{ color: n <= rating ? "var(--warning)" : "var(--border)" }}>
           ★
         </span>
       ))}
@@ -39,7 +39,7 @@ export function FeedbackList({ feedbacks, unavailable }: { feedbacks: AdminFeedb
       </p>
 
       {unavailable ? (
-        <div className="panel" style={{ padding: "14px 16px", fontSize: 13, lineHeight: 1.55, borderColor: "rgba(245,158,11,0.5)" }}>
+        <div className="panel" style={{ padding: "14px 16px", fontSize: 13, lineHeight: 1.55, borderColor: "rgba(var(--warning-rgb), 0.5)" }}>
           La table des avis n&apos;existe pas encore dans la base : lance une fois la requête SQL de création dans Supabase (SQL Editor).
         </div>
       ) : feedbacks.length === 0 ? (
@@ -68,7 +68,7 @@ export function FeedbackList({ feedbacks, unavailable }: { feedbacks: AdminFeedb
                         width: real.length ? `${(count / real.length) * 100}%` : 0,
                         height: "100%",
                         borderRadius: 3,
-                        background: "#f59e0b",
+                        background: "var(--warning)",
                       }}
                     />
                   </div>
@@ -84,7 +84,7 @@ export function FeedbackList({ feedbacks, unavailable }: { feedbacks: AdminFeedb
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px", fontSize: 12, color: "var(--muted)" }}>
                   <Stars rating={f.rating} />
                   <span style={{ color: "var(--text)" }}>{f.email ?? "Compte supprimé"}</span>
-                  {f.isTestAccount && <span style={{ color: "#f59e0b" }}>compte de test</span>}
+                  {f.isTestAccount && <span style={{ color: "var(--warning)" }}>compte de test</span>}
                   {f.plan && <span>{f.plan}</span>}
                   <span>
                     {new Date(f.createdAt).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}

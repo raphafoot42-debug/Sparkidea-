@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
 
   if (!hasDashboardAccess(user)) {
     return NextResponse.json(
-      { error: "Ton essai gratuit est terminé. Choisis un forfait pour continuer à utiliser l'IA." },
+      { error: "Ton essai gratuit est terminé. Choisis un forfait pour continuer à utiliser Spark." },
       { status: 403 }
     );
   }
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
       (history ?? []).slice(-rights.historyMessages),
       image,
       latestCheckIn,
-      { model: rights.model, maxTokens: rights.maxTokens, projectContext: idea.rawInput }
+      { model: rights.model, maxTokens: rights.maxTokens, projectContext: idea.rawInput, language: user.language }
     );
 
     // Changement de comportement volontaire : avant, un "newNode" détecté
@@ -158,6 +158,6 @@ export async function POST(req: NextRequest) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();
     console.error("Erreur chat IA :", err);
-    return NextResponse.json({ error: "L'IA n'a pas pu répondre, réessaie." }, { status: 500 });
+    return NextResponse.json({ error: "Spark n'a pas pu répondre, réessaie." }, { status: 500 });
   }
 }

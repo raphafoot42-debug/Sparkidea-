@@ -177,7 +177,7 @@ export function AnalyseClient({
               fontSize: 13,
               cursor: "pointer",
               border: `1px solid ${period === p ? "var(--line)" : "var(--border)"}`,
-              background: period === p ? "rgba(34,211,238,0.12)" : "transparent",
+              background: period === p ? "rgba(var(--line-rgb), 0.12)" : "transparent",
               color: period === p ? "var(--line)" : "var(--muted)",
             }}
           >

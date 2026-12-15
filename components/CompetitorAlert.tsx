@@ -106,8 +106,8 @@ export function ProjectUpdates({
           width: "100%",
           padding: "16px 18px",
           marginBottom: 14,
-          border: "1px solid rgba(245,158,11,0.55)",
-          boxShadow: "0 0 24px rgba(245,158,11,0.10)",
+          border: "1px solid rgba(var(--warning-rgb), 0.55)",
+          boxShadow: "0 0 24px rgba(var(--warning-rgb), 0.10)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
@@ -120,8 +120,8 @@ export function ProjectUpdates({
               fontWeight: 700,
               padding: "2px 8px",
               borderRadius: 999,
-              background: "rgba(245,158,11,0.18)",
-              color: "#fbbf24",
+              background: "rgba(var(--warning-rgb), 0.18)",
+              color: "var(--warning)",
             }}
           >
             {total}

@@ -126,7 +126,7 @@ export default function PricingPage() {
         <div style={{ color: "var(--muted)", fontSize: 13 }}>
           {hasPendingIdea
             ? "Ton idée est prête. Passe à l'étape suivante."
-            : "Plan, quêtes, concurrence réelle et IA personnelle : choisis le niveau qui te va."}
+            : "Plan, quêtes, concurrence réelle et Spark, ton assistant : choisis le niveau qui te va."}
         </div>
       </div>
 
@@ -144,7 +144,7 @@ export default function PricingPage() {
             fontSize: 13.5,
             lineHeight: 1.55,
             textAlign: "center",
-            border: "1px solid rgba(244,63,94,0.45)",
+            border: "1px solid rgba(var(--danger-rgb), 0.45)",
           }}
         >
           {error}
@@ -187,7 +187,7 @@ export default function PricingPage() {
             fontSize: 13,
             lineHeight: 1.55,
             textAlign: "center",
-            border: "1px solid rgba(244,63,94,0.45)",
+            border: "1px solid rgba(var(--danger-rgb), 0.45)",
           }}
         >
           {TRIAL_REFUSED_MESSAGE}

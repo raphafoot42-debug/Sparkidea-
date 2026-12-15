@@ -65,7 +65,7 @@ export function PrestigeClient({ ideaId }: { ideaId: string }) {
         className="btn-primary"
         style={{
           marginTop: 16,
-          background: "linear-gradient(135deg,#22d3ee,#a855f7)",
+          background: "linear-gradient(135deg,var(--line),var(--line2))",
           border: "none",
         }}
       >

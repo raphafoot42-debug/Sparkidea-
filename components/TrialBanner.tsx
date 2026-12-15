@@ -46,7 +46,7 @@ export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
         padding: "12px 18px",
         marginBottom: 20,
         fontSize: 13,
-        border: `1px solid ${urgent ? "rgba(244,63,94,0.45)" : "rgba(240,153,123,0.35)"}`,
+        border: `1px solid ${urgent ? "rgba(var(--danger-rgb), 0.45)" : "rgba(240,153,123,0.35)"}`,
       }}
     >
       <span style={{ color: "var(--muted)" }}>
@@ -54,7 +54,7 @@ export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
           {timeLabel}
         </strong>{" "}
         restantes, <strong style={{ color: "var(--text)" }}>{messagesLeft}</strong>/{TRIAL_MESSAGE_LIMIT} message
-        {messagesLeft > 1 ? "s" : ""} IA restant{messagesLeft > 1 ? "s" : ""}
+        {messagesLeft > 1 ? "s" : ""} avec Spark restant{messagesLeft > 1 ? "s" : ""}
       </span>
       <Link href="/pricing" className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
         Passer à un forfait →

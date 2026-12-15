@@ -11,7 +11,7 @@ const LABEL: Record<string, string> = { todo: "À faire", win: "Opportunité", r
 const COLOR: Record<string, string> = { todo: "var(--line)", win: "var(--success)", risk: "var(--danger)" };
 
 export const PAUSED_FEATURES = [
-  "Ton IA personnelle, qui connaît ton projet et répond à tes questions",
+  "Spark, qui connaît ton projet et répond à tes questions",
   "Tes quêtes du jour, pour avancer étape par étape",
   "Les actus et règles officielles qui concernent ton entreprise",
   "La veille de ta concurrence et ton espace Concurrence",
@@ -26,10 +26,10 @@ export function ReadOnlyPlan({ schema, projectTitle }: { schema: SchemaResult; p
     <div style={{ maxWidth: 760, margin: "0 auto", padding: "80px 20px 60px" }}>
       <div
         className="panel"
-        style={{ padding: "18px 20px", marginBottom: 24, border: "1px solid rgba(245,158,11,0.45)", background: "rgba(245,158,11,0.07)" }}
+        style={{ padding: "18px 20px", marginBottom: 24, border: "1px solid rgba(var(--warning-rgb), 0.45)", background: "rgba(var(--warning-rgb), 0.07)" }}
       >
         <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Ton abonnement est terminé : ton plan reste ici, en lecture seule</div>
-        <p style={{ fontSize: 13, color: "#cbd5e1", lineHeight: 1.6, marginBottom: 8 }}>En pause jusqu&apos;à ton retour :</p>
+        <p style={{ fontSize: 13, color: "var(--text-soft)", lineHeight: 1.6, marginBottom: 8 }}>En pause jusqu&apos;à ton retour :</p>
         <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 4, marginBottom: 14 }}>
           {PAUSED_FEATURES.map((f) => (
             <li key={f} style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
@@ -61,7 +61,7 @@ export function ReadOnlyPlan({ schema, projectTitle }: { schema: SchemaResult; p
             </div>
             <h2 style={{ fontSize: 16.5, fontWeight: 600, marginBottom: 6 }}>{n.label}</h2>
             <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: n.detail ? 8 : 0 }}>{n.comment}</p>
-            {n.detail ? <p style={{ fontSize: 14, color: "#e2e8f0", lineHeight: 1.7, whiteSpace: "pre-line" }}>{n.detail}</p> : null}
+            {n.detail ? <p style={{ fontSize: 14, color: "var(--text-soft)", lineHeight: 1.7, whiteSpace: "pre-line" }}>{n.detail}</p> : null}
           </div>
         );
       })}

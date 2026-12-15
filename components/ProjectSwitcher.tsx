@@ -32,7 +32,7 @@ export function ProjectSwitcher({ projects, activeIdeaId }: { projects: Project[
                   width: 6,
                   height: 6,
                   borderRadius: "50%",
-                  background: p.id === activeIdeaId ? "var(--line)" : "rgba(255,255,255,0.15)",
+                  background: p.id === activeIdeaId ? "var(--line)" : "rgba(var(--tint-rgb), 0.15)",
                 }}
               />
             ))}

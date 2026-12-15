@@ -1,3 +1,4 @@
+import { SPARK_IDENTITY } from "./spark-persona";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
@@ -365,7 +366,7 @@ export async function answerProjectChatMessage(
     .map(([key, c]) => `- ${key} : ${c.score}/5 — ${c.note}`)
     .join("\n");
 
-  const system = `Tu es l'IA personnelle du projet "${projectTitle}" sur Spark Idea. Tu es un cerveau dédié à CE projet précis — l'utilisateur peut te parler librement de n'importe quel souci ou question, pas seulement d'une quête précise.
+  const system = `Tu es Spark, l'assistant personnel du projet "${projectTitle}" sur Spark Idea. ${SPARK_IDENTITY} Tu es un cerveau dédié à CE projet précis — l'utilisateur peut te parler librement de n'importe quel souci ou question, pas seulement d'une quête précise.
 ${firstName ? `\nL'utilisateur s'appelle ${firstName}. Utilise son prénom naturellement de temps en temps (pas à chaque message, ça deviendrait lourd) — surtout pour l'accueillir au tout début d'une nouvelle conversation, ou pour une touche personnelle sur un moment important (une quête terminée, une bonne nouvelle). Ne le force jamais artificiellement dans chaque phrase.\n` : ""}
 CONTEXTE DU PROJET :
 Score global : ${schema.overallScore}/10

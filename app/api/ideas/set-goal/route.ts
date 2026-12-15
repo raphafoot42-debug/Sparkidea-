@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     feedback = await evaluateFinalGoal(schema, parsed.data.goal);
   } catch (err) {
     console.error("[api/ideas/set-goal] Erreur IA :", err);
-    feedback = "But enregistré — l'avis de l'IA n'a pas pu être généré, réessaie plus tard depuis Quêtes.";
+    feedback = "But enregistré — l'avis de Spark n'a pas pu être généré, réessaie plus tard depuis Quêtes.";
   }
 
   await db.idea.update({

@@ -128,7 +128,7 @@ export function CustomPlanBuilder() {
 
   const features: { label: string; value: string; on: boolean }[] = [
     { label: "Fonctions incluses", value: `Forfait ${summary.levelName}`, on: true },
-    { label: "Messages avec ton IA personnelle", value: `${summary.messagesPerMonth.toLocaleString("fr-FR")} / mois (≈ ${Math.round(summary.messagesPerMonth / 30)} par jour)`, on: true },
+    { label: "Messages avec Spark", value: `${summary.messagesPerMonth.toLocaleString("fr-FR")} / mois (≈ ${Math.round(summary.messagesPerMonth / 30)} par jour)`, on: true },
     { label: "Projets actifs", value: String(summary.maxIdeas), on: true },
     { label: "Export PDF du dossier", value: summary.pdfExport ? "Inclus" : "À partir de 49 €", on: summary.pdfExport },
     { label: "Suivi dans le temps + historique", value: summary.tracking ? "Inclus" : "À partir de 97 €", on: summary.tracking },
@@ -144,7 +144,7 @@ export function CustomPlanBuilder() {
       on: true,
     },
     {
-      label: "IA la plus puissante (Claude Opus)",
+      label: "Spark en version la plus puissante (Claude Opus)",
       value: amount >= 97 ? "Incluse" : "À partir de 97 €",
       on: amount >= 97,
     },
@@ -166,7 +166,7 @@ export function CustomPlanBuilder() {
       on: amount >= WATCH_EMAIL_MIN_EUROS,
     },
     {
-      label: "Zone élargie + IA qui connaît tes concurrents",
+      label: "Zone élargie + Spark connaît tes concurrents",
       value: amount >= VIP_MIN_EUROS ? "Inclus" : `À partir de ${VIP_MIN_EUROS} €`,
       on: amount >= VIP_MIN_EUROS,
     },
@@ -197,7 +197,7 @@ export function CustomPlanBuilder() {
                   padding: "7px 16px",
                   fontSize: 13,
                   fontWeight: 500,
-                  color: active ? "#05070a" : "var(--muted)",
+                  color: active ? "var(--on-accent)" : "var(--muted)",
                   background: active ? "linear-gradient(90deg, var(--line), var(--line2))" : "transparent",
                 }}
               >
@@ -255,7 +255,7 @@ export function CustomPlanBuilder() {
               marginTop: 18,
               padding: "12px 14px",
               borderRadius: 10,
-              border: "1px solid rgba(34,211,238,0.35)",
+              border: "1px solid rgba(var(--line-rgb), 0.35)",
               fontSize: 13,
               lineHeight: 1.55,
             }}
@@ -295,7 +295,7 @@ export function CustomPlanBuilder() {
         <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 12, marginBottom: 22 }}>
           {features.map((f) => (
             <li key={f.label} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13.5 }}>
-              <span style={{ color: f.on ? "#cbd5e1" : "var(--muted)" }}>
+              <span style={{ color: f.on ? "var(--text-soft)" : "var(--muted)" }}>
                 <span style={{ color: f.on ? "var(--line)" : "var(--muted)", marginRight: 8 }}>{f.on ? "✓" : "–"}</span>
                 {f.label}
               </span>
@@ -310,8 +310,8 @@ export function CustomPlanBuilder() {
               marginBottom: 20,
               padding: "12px 14px",
               borderRadius: 10,
-              border: "1px solid rgba(168,85,247,0.45)",
-              background: "rgba(168,85,247,0.07)",
+              border: "1px solid rgba(var(--line2-rgb), 0.45)",
+              background: "rgba(var(--line2-rgb), 0.07)",
             }}
           >
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--line2)", marginBottom: 8 }}>
@@ -319,7 +319,7 @@ export function CustomPlanBuilder() {
             </div>
             <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
               {beyondElite.map((x) => (
-                <li key={x} style={{ fontSize: 12.5, color: "#e2e8f0", paddingLeft: 16, position: "relative", lineHeight: 1.45 }}>
+                <li key={x} style={{ fontSize: 12.5, color: "var(--text-soft)", paddingLeft: 16, position: "relative", lineHeight: 1.45 }}>
                   <span style={{ position: "absolute", left: 0, color: "var(--line2)" }}>+</span>
                   {x}
                 </li>
@@ -411,7 +411,7 @@ export function CustomPlanBuilder() {
                   padding: "14px 14px 16px",
                   borderRadius: 12,
                   border: isCurrent ? "1.5px solid var(--line)" : "1px solid var(--border)",
-                  background: isCurrent ? "rgba(34,211,238,0.07)" : "transparent",
+                  background: isCurrent ? "rgba(var(--line-rgb), 0.07)" : "transparent",
                   color: "var(--text)",
                   opacity: reached ? 1 : 0.6,
                   fontFamily: "inherit",
@@ -426,7 +426,7 @@ export function CustomPlanBuilder() {
                 <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>{tier.tagline}</div>
                 <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
                   {tier.perks.map((p) => (
-                    <li key={p.text} style={{ fontSize: 12, color: "#cbd5e1", lineHeight: 1.45, paddingLeft: 12, position: "relative" }}>
+                    <li key={p.text} style={{ fontSize: 12, color: "var(--text-soft)", lineHeight: 1.45, paddingLeft: 12, position: "relative" }}>
                       <span style={{ position: "absolute", left: 0, color: reached ? "var(--line)" : "var(--muted)" }}>•</span>
                       {p.text}
                       {p.human && <span style={{ color: "var(--muted)" }}> (assuré par le fondateur)</span>}
@@ -438,7 +438,7 @@ export function CustomPlanBuilder() {
           })}
         </div>
         <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14, lineHeight: 1.55 }}>
-          Les messages IA et le nombre de projets augmentent aussi avec ton montant, même entre deux paliers.
+          Les messages avec Spark et le nombre de projets augmentent aussi avec ton montant, même entre deux paliers.
         </div>
       </div>
     </div>

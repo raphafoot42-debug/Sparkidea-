@@ -128,7 +128,7 @@ export default async function DashboardPage({
               Bienvenue{user.firstName ? `, ${user.firstName}` : ""} !
             </h1>
             <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.6, marginBottom: 20 }}>
-              Ton espace est prêt. Il ne manque plus que ton projet : décris-le en quelques mots, l&apos;IA te pose
+              Ton espace est prêt. Il ne manque plus que ton projet : décris-le en quelques mots, Spark te pose
               quelques questions, puis on te prépare ton plan, tes quêtes du jour et ta concurrence réelle.
             </p>
             <Link href="/" className="btn-primary" style={{ display: "inline-block", fontSize: 14, padding: "10px 20px" }}>

@@ -177,11 +177,11 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
           style={{
             marginBottom: 16,
             padding: "16px 18px",
-            border: "1px solid rgba(244,63,94,0.4)",
-            background: "rgba(244,63,94,0.08)",
+            border: "1px solid rgba(var(--danger-rgb), 0.4)",
+            background: "rgba(var(--danger-rgb), 0.08)",
           }}
         >
-          <div style={{ fontSize: 13.5, fontWeight: 600, color: "#fca5a5", marginBottom: 6 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--danger-text)", marginBottom: 6 }}>
             {t.blockedTitle}
           </div>
           <p style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 14 }}>
@@ -242,7 +242,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
 
         {accountError && <div className="error-text" style={{ marginBottom: 10 }}>{accountError}</div>}
         {accountSuccess && (
-          <div style={{ fontSize: 12.5, color: "#4ade80", marginBottom: 10 }}>{accountSuccess}</div>
+          <div style={{ fontSize: 12.5, color: "var(--success-text)", marginBottom: 10 }}>{accountSuccess}</div>
         )}
 
         <button type="submit" disabled={accountLoading} className="btn-primary" style={{ width: "100%" }}>
@@ -268,7 +268,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
               </p>
               {/* Ce que la résiliation met en pause (le plan reste lisible). Une
                   simple information : la résiliation reste à un clic. */}
-              <div style={{ fontSize: 12.5, color: "#cbd5e1", marginBottom: 6 }}>Ce qui sera mis en pause :</div>
+              <div style={{ fontSize: 12.5, color: "var(--text-soft)", marginBottom: 6 }}>Ce qui sera mis en pause :</div>
               <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 3, marginBottom: 8 }}>
                 {PAUSED_FEATURES.map((f) => (
                   <li key={f} style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
@@ -298,7 +298,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
           <div style={{ fontSize: 13, color: "var(--text)", marginBottom: 4 }}>
             {t.telegramTeaser}
           </div>
-          <a href="https://t.me/Raphael42r" target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: "var(--accent, #22d3ee)" }}>
+          <a href="https://t.me/Raphael42r" target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: "var(--accent, var(--line))" }}>
             {t.telegramLink}
           </a>
         </div>
@@ -338,7 +338,7 @@ function Row({
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ color: danger ? "#fca5a5" : "var(--text)" }}>{label}</span>
+        <span style={{ color: danger ? "var(--danger-text)" : "var(--text)" }}>{label}</span>
         {sub && <span style={{ color: "var(--muted)", fontSize: 11.5 }}>{sub}</span>}
       </div>
       {onClick && <span style={{ color: "var(--muted)" }}>›</span>}

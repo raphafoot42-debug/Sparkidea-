@@ -91,7 +91,7 @@ export default async function AdminPage() {
         </div>
 
         {isTestMode() && (
-          <div className="panel" style={{ padding: "12px 16px", marginBottom: 20, borderColor: "rgba(245,158,11,0.5)", background: "rgba(245,158,11,0.07)", fontSize: 13, lineHeight: 1.55 }}>
+          <div className="panel" style={{ padding: "12px 16px", marginBottom: 20, borderColor: "rgba(var(--warning-rgb), 0.5)", background: "rgba(var(--warning-rgb), 0.07)", fontSize: 13, lineHeight: 1.55 }}>
             <strong>Mode test actif</strong> jusqu&apos;au{" "}
             {new Date(TEST_MODE_UNTIL).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} : les limites
             d&apos;essais gratuits (par appareil et par connexion) sont coupées. Elles se remettent en place toutes seules à

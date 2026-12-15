@@ -16,7 +16,7 @@ export default function ContactPage() {
           ← Retour à l&apos;accueil
         </Link>
         <h1 style={{ fontSize: 28, fontWeight: 700, margin: "18px 0 10px" }}>Contact</h1>
-        <p style={{ fontSize: 14.5, lineHeight: 1.7, color: "#cbd5e1", marginBottom: 24 }}>
+        <p style={{ fontSize: 14.5, lineHeight: 1.7, color: "var(--text-soft)", marginBottom: 24 }}>
           Une question sur ton projet, ton abonnement ou un problème sur le site ? Écris-nous, on te répond
           personnellement.
         </p>
@@ -38,7 +38,7 @@ export default function ContactPage() {
           <div style={{ fontSize: 12, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>
             Avant d&apos;écrire
           </div>
-          <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, fontSize: 14, color: "#cbd5e1", lineHeight: 1.6 }}>
+          <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, fontSize: 14, color: "var(--text-soft)", lineHeight: 1.6 }}>
             <li>
               • Mot de passe oublié : <Link href="/forgot-password" style={{ color: "var(--line)" }}>réinitialise-le ici</Link>.
             </li>

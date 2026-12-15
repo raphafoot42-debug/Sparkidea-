@@ -35,7 +35,7 @@ export function LegalLayout({
           <section key={section.title} className="panel" style={{ padding: "20px 22px", marginBottom: 14 }}>
             <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 10 }}>{section.title}</h2>
             {section.paragraphs.map((p, i) => (
-              <p key={i} style={{ fontSize: 14, lineHeight: 1.7, color: "#cbd5e1", marginTop: i === 0 ? 0 : 10 }}>
+              <p key={i} style={{ fontSize: 14, lineHeight: 1.7, color: "var(--text-soft)", marginTop: i === 0 ? 0 : 10 }}>
                 {p}
               </p>
             ))}

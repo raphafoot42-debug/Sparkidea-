@@ -1,3 +1,4 @@
+import { SPARK_IDENTITY, replyLanguageLine } from "./spark-persona";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { searchExamplePhotos } from "@/lib/images";
@@ -478,7 +479,7 @@ export async function answerChatMessage(
   // contexte du projet (réponses du créateur). Avant le 07/12, ce chat
   // utilisait toujours le modèle standard avec des réponses courtes, même
   // pour Élite et VIP.
-  opts: { model?: string; maxTokens?: number; projectContext?: string } = {}
+  opts: { model?: string; maxTokens?: number; projectContext?: string; language?: string | null } = {}
 ): Promise<{ reply: string; newNode?: z.infer<typeof NodeSchema> }> {
   const checkInLine = latestCheckIn
     ? `\nCHIFFRES RÉELS DÉCLARÉS : ${latestCheckIn.clients} clients, ${latestCheckIn.revenue}€ de revenu, ${latestCheckIn.audience} d'audience. S'il y a du revenu réel (> 0€), ne pose plus de questions de démarrage (cible, différenciation de base) — pose plutôt des questions de palier suivant : automatisation, délégation, structure pour encaisser plus sans plus travailler, ou nouveau canal de revenu. Adapte-toi précisément à ce stade, pas à un stade générique.\n`
@@ -496,7 +497,7 @@ export async function answerChatMessage(
   }));
   const contextLine = opts.projectContext ? `\nCE QUE LE CRÉATEUR A DIT DE SON PROJET :\n${opts.projectContext.slice(0, 3000)}\n` : "";
 
-  const system = `Tu es l'assistant IA de Spark Idea. Tu discutes avec l'utilisateur UNIQUEMENT à propos du projet "${currentSchema.projectTitle}", dont voici l'état actuel du schéma :
+  const system = `Tu es Spark, l'assistant de Spark Idea. ${SPARK_IDENTITY}${replyLanguageLine(opts.language)} Tu discutes avec l'utilisateur UNIQUEMENT à propos du projet "${currentSchema.projectTitle}", dont voici l'état actuel du schéma :
 
 ${JSON.stringify(slimNodes, null, 2)}
 ${contextLine}${checkInLine}

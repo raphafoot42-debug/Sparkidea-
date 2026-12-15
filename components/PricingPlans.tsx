@@ -61,7 +61,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 padding: "7px 16px",
                 fontSize: 13,
                 fontWeight: 500,
-                color: active ? "#05070a" : "var(--muted)",
+                color: active ? "var(--on-accent)" : "var(--muted)",
                 background: active ? "linear-gradient(90deg, var(--line), var(--line2))" : "transparent",
               }}
             >
@@ -73,7 +73,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
 
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 30, textAlign: "center", maxWidth: 520, lineHeight: 1.6 }}>
         {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes quêtes, ta concurrence
-        réelle et ton IA personnelle (1 projet, {TRIAL_MESSAGE_LIMIT} messages IA). Le PDF pour la banque et le plan approfondi
+        réelle et Spark (1 projet, {TRIAL_MESSAGE_LIMIT} messages avec Spark). Le PDF pour la banque et le plan approfondi
         chiffré sont réservés aux abonnés.
       </div>
 
@@ -92,8 +92,8 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 position: "relative",
                 display: "flex",
                 flexDirection: "column",
-                borderColor: plan.highlight ? "rgba(34,211,238,0.4)" : undefined,
-                boxShadow: plan.highlight ? "0 0 30px rgba(34,211,238,0.08)" : undefined,
+                borderColor: plan.highlight ? "rgba(var(--line-rgb), 0.4)" : undefined,
+                boxShadow: plan.highlight ? "0 0 30px rgba(var(--line-rgb), 0.08)" : undefined,
               }}
             >
               {plan.badge && (
@@ -103,8 +103,8 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                     top: -11,
                     left: "50%",
                     transform: "translateX(-50%)",
-                    background: plan.highlight ? "linear-gradient(90deg, var(--line), var(--line2))" : "linear-gradient(90deg, #f59e0b, #f97316)",
-                    color: "#05070a",
+                    background: plan.highlight ? "linear-gradient(90deg, var(--line), var(--line2))" : "linear-gradient(90deg, var(--warning), #f97316)",
+                    color: "var(--on-accent)",
                     fontSize: 10,
                     fontWeight: 600,
                     padding: "4px 10px",
@@ -125,9 +125,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 style={{
                   fontSize: 12.5,
                   lineHeight: 1.5,
-                  color: "#e2e8f0",
-                  background: "rgba(34,211,238,0.07)",
-                  border: "1px solid rgba(34,211,238,0.18)",
+                  color: "var(--text-soft)",
+                  background: "rgba(var(--line-rgb), 0.07)",
+                  border: "1px solid rgba(var(--line-rgb), 0.18)",
                   borderRadius: 10,
                   padding: "9px 11px",
                   marginBottom: 16,
@@ -159,7 +159,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 }}
               >
                 {plan.features.map((f) => (
-                  <li key={f} style={{ fontSize: 13, color: "#cbd5e1", paddingLeft: 18, position: "relative", lineHeight: 1.45 }}>
+                  <li key={f} style={{ fontSize: 13, color: "var(--text-soft)", paddingLeft: 18, position: "relative", lineHeight: 1.45 }}>
                     <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>✓</span>
                     {f}
                   </li>

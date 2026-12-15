@@ -120,7 +120,7 @@ export function RefinePanel({
       const { ok, data } = await call(qaHistory, { answer: turn });
       if (!ok) {
         setPhase("asking");
-        setNotice(data.error ?? "L'IA n'a pas pu mettre à jour ton plan, réessaie.");
+        setNotice(data.error ?? "Spark n'a pas pu mettre à jour ton plan, réessaie.");
         return;
       }
       if (data.clarityError) {
@@ -166,7 +166,7 @@ export function RefinePanel({
     : { position: "fixed", top: 72, right: 16, zIndex: 18, width: 350, padding: "18px 18px 16px" };
 
   return (
-    <div className="panel" style={{ ...box, borderRadius: 18, borderColor: "rgba(34,211,238,0.35)", boxShadow: "0 24px 60px rgba(0,0,0,0.5)" }}>
+    <div className="panel" style={{ ...box, borderRadius: 18, borderColor: "rgba(var(--line-rgb), 0.35)", boxShadow: "0 24px 60px rgba(0,0,0,0.5)" }}>
       {/* En-tête : titre, progression, replier */}
       <button
         type="button"
@@ -186,7 +186,7 @@ export function RefinePanel({
                 flex: 1,
                 height: 4,
                 borderRadius: 999,
-                background: i < answered ? "linear-gradient(90deg, #22d3ee, #a855f7)" : i === answered && phase !== "done" ? "rgba(34,211,238,0.35)" : "rgba(255,255,255,0.08)",
+                background: i < answered ? "linear-gradient(90deg, var(--line), var(--line2))" : i === answered && phase !== "done" ? "rgba(var(--line-rgb), 0.35)" : "rgba(var(--tint-rgb), 0.08)",
               }}
             />
           ))}
@@ -198,9 +198,9 @@ export function RefinePanel({
           {justUpdated && <div style={{ fontSize: 12.5, color: "var(--success)", marginBottom: 10 }}>✓ Ton plan a été mis à jour.</div>}
 
           {phase === "loading" && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, color: "#cbd5e1" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, color: "var(--text-soft)" }}>
               <span className="spark-spinner" />
-              L&apos;IA prépare la question suivante…
+              Spark prépare la question suivante…
             </div>
           )}
 
@@ -208,11 +208,11 @@ export function RefinePanel({
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600, marginBottom: 6 }}>
                 <span className="spark-spinner" />
-                L&apos;IA met à jour ton plan
+                Spark met à jour ton plan
               </div>
-              <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 10 }}>{WORKING_STEPS[stepIndex]}</div>
-              <div style={{ height: 5, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${progress}%`, background: "linear-gradient(90deg, #22d3ee, #a855f7)", transition: "width 0.4s ease" }} />
+              <div style={{ fontSize: 13, color: "var(--text-soft)", marginBottom: 10 }}>{WORKING_STEPS[stepIndex]}</div>
+              <div style={{ height: 5, borderRadius: 999, background: "rgba(var(--tint-rgb), 0.08)", overflow: "hidden" }}>
+                <div style={{ height: "100%", width: `${progress}%`, background: "linear-gradient(90deg, var(--line), var(--line2))", transition: "width 0.4s ease" }} />
               </div>
               <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>Environ une minute : tu peux lire ton plan en attendant.</div>
             </div>
@@ -221,7 +221,7 @@ export function RefinePanel({
           {phase === "asking" && next && (
             <div>
               <div style={{ fontSize: 11, color: "var(--line)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6 }}>
-                {next.kind === "choice" ? "L'IA te propose" : `Question ${Math.min(answered + 1, TOTAL)} sur ${TOTAL}`}
+                {next.kind === "choice" ? "Spark te propose" : `Question ${Math.min(answered + 1, TOTAL)} sur ${TOTAL}`}
               </div>
               <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45, marginBottom: 12 }}>{next.question}</div>
 
@@ -243,8 +243,8 @@ export function RefinePanel({
                           gap: 10,
                           padding: "11px 12px",
                           borderRadius: 12,
-                          border: recommended ? "1px solid rgba(34,211,238,0.55)" : "1px solid var(--border)",
-                          background: recommended ? "rgba(34,211,238,0.07)" : "rgba(255,255,255,0.03)",
+                          border: recommended ? "1px solid rgba(var(--line-rgb), 0.55)" : "1px solid var(--border)",
+                          background: recommended ? "rgba(var(--line-rgb), 0.07)" : "rgba(var(--tint-rgb), 0.03)",
                           fontSize: 13.5,
                           lineHeight: 1.4,
                         }}
@@ -253,7 +253,7 @@ export function RefinePanel({
                         <span style={{ flex: 1 }}>
                           {label}
                           {recommended && (
-                            <span style={{ display: "inline-block", marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: "#05070a", background: "var(--line)", borderRadius: 999, padding: "1px 7px", verticalAlign: "middle" }}>
+                            <span style={{ display: "inline-block", marginLeft: 8, fontSize: 10.5, fontWeight: 700, color: "var(--on-accent)", background: "var(--line)", borderRadius: 999, padding: "1px 7px", verticalAlign: "middle" }}>
                               Conseillé
                             </span>
                           )}
@@ -287,7 +287,7 @@ export function RefinePanel({
                       padding: "10px 12px",
                       borderRadius: 12,
                       border: "1px solid var(--border)",
-                      background: "rgba(255,255,255,0.04)",
+                      background: "rgba(var(--tint-rgb), 0.04)",
                       color: "inherit",
                       fontSize: 14,
                       fontFamily: "inherit",
@@ -304,20 +304,20 @@ export function RefinePanel({
                   </div>
                 </form>
               )}
-              {notice && <div style={{ fontSize: 12.5, color: "#fca5a5", marginTop: 10 }}>{notice}</div>}
+              {notice && <div style={{ fontSize: 12.5, color: "var(--danger-text)", marginTop: 10 }}>{notice}</div>}
             </div>
           )}
 
           {phase === "done" && (
-            <div style={{ fontSize: 13.5, color: "#cbd5e1", lineHeight: 1.55 }}>
+            <div style={{ fontSize: 13.5, color: "var(--text-soft)", lineHeight: 1.55 }}>
               Ton plan est construit sur tes réponses. Inscris-toi pour débloquer toutes les étapes détaillées, ta concurrence
-              réelle et ton IA personnelle.
+              réelle et Spark.
             </div>
           )}
         </div>
       )}
 
-      <style>{`.spark-spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(34,211,238,.25);border-top-color:#22d3ee;display:inline-block;animation:spark-spin .8s linear infinite;flex-shrink:0}@keyframes spark-spin{to{transform:rotate(360deg)}}`}</style>
+      <style>{`.spark-spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(var(--line-rgb), .25);border-top-color:var(--line);display:inline-block;animation:spark-spin .8s linear infinite;flex-shrink:0}@keyframes spark-spin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 }

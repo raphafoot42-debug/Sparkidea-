@@ -1,3 +1,4 @@
+import { replyLanguageLine } from "@/lib/ai/spark-persona";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
 
   if (!hasDashboardAccess(user)) {
     return NextResponse.json(
-      { error: "Ton essai gratuit est terminé. Choisis un forfait pour continuer à utiliser l'IA." },
+      { error: "Ton essai gratuit est terminé. Choisis un forfait pour continuer à utiliser Spark." },
       { status: 403 }
     );
   }
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
     if (usedThisMonth >= limit) {
       return NextResponse.json(
         {
-          error: `Limite de ${limit} messages atteinte ce mois-ci sur l'aide IA. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
+          error: `Limite de ${limit} messages atteinte ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
           limitReached: true,
         },
         { status: 429 }
@@ -171,7 +172,7 @@ export async function POST(req: NextRequest) {
       {
         error: isTrial
           ? `Limite de ${TRIAL_MESSAGE_LIMIT} messages de l'essai gratuit atteinte. Passe à un forfait pour continuer.`
-          : `Limite de ${limit} messages atteinte ce mois-ci sur l'aide IA. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
+          : `Limite de ${limit} messages atteinte ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
         limitReached: true,
       },
       { status: 429 }
@@ -199,7 +200,9 @@ export async function POST(req: NextRequest) {
         ? marketDetailForChat((schema as SchemaResult & WithMarket).market)
         : "") +
         // VIP : l'IA connaît aussi les dernières actus officielles du projet.
-        (tierLevelFor(user) >= 3 ? newsBriefForChat((schema as SchemaResult & WithNews).news) : ""),
+        (tierLevelFor(user) >= 3 ? newsBriefForChat((schema as SchemaResult & WithNews).news) : "") +
+        // Langue choisie dans Paramètres : Spark répond dans cette langue.
+        replyLanguageLine(user.language),
       { model: aiRights.model, maxTokens: aiRights.maxTokens }
     );
     await db.chatMessage.create({
@@ -213,7 +216,7 @@ export async function POST(req: NextRequest) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();
     console.error("[api/quests/chat] Erreur IA :", err);
-    return NextResponse.json({ error: "L'IA n'a pas pu répondre, réessaie.", conversationId: conversation.id }, { status: 500 });
+    return NextResponse.json({ error: "Spark n'a pas pu répondre, réessaie.", conversationId: conversation.id }, { status: 500 });
   }
 }
 

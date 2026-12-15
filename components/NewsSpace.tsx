@@ -94,7 +94,7 @@ export function NewsSpace({
             {loading ? "Recherche en cours…" : news ? "Voir les dernières actus" : "Voir mes actus"}
           </button>
         )}
-        {message && <div style={{ width: "100%", fontSize: 13, color: "#cbd5e1" }}>{message}</div>}
+        {message && <div style={{ width: "100%", fontSize: 13, color: "var(--text-soft)" }}>{message}</div>}
       </div>
 
       {news && news.items.length > 0 && (
@@ -107,7 +107,7 @@ export function NewsSpace({
               </a>
               <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6, marginTop: 6 }}>{n.summary}</p>
               {n.why ? (
-                <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: "rgba(34,211,238,0.07)", border: "1px solid rgba(34,211,238,0.3)", fontSize: 13, lineHeight: 1.55, color: "#e2e8f0" }}>
+                <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: "rgba(var(--line-rgb), 0.07)", border: "1px solid rgba(var(--line-rgb), 0.3)", fontSize: 13, lineHeight: 1.55, color: "var(--text-soft)" }}>
                   <strong style={{ color: "var(--line)" }}>Ce que ça change pour toi : </strong>
                   {n.why}
                 </div>
@@ -119,7 +119,7 @@ export function NewsSpace({
 
       {news && (
         <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14, lineHeight: 1.6 }}>
-          Source : {news.source}. « Ce que ça change pour toi » est une explication générée par l&apos;IA pour t&apos;aider
+          Source : {news.source}. « Ce que ça change pour toi » est une explication générée par Spark pour t&apos;aider
           à repérer ce qui te concerne : ce n&apos;est pas un conseil juridique. En cas de doute, la page officielle et un
           professionnel (expert-comptable, CCI) font foi.
         </p>
@@ -128,7 +128,7 @@ export function NewsSpace({
       {level < 3 && (
         <section className="panel" style={{ padding: "18px 20px", marginTop: 18 }}>
           <h2 style={{ fontSize: 15.5, fontWeight: 600, marginBottom: 8 }}>Sois prévenu plus vite</h2>
-          <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 13, color: "#cbd5e1", lineHeight: 1.5 }}>
+          <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 13, color: "var(--text-soft)", lineHeight: 1.5 }}>
             {level < 1 && (
               <li>
                 <strong>Pro</strong> : {NEWS_RIGHTS[1].items} actus {NEWS_RIGHTS[1].label}, avec ce que chacune change pour ton projet.
@@ -140,7 +140,7 @@ export function NewsSpace({
               </li>
             )}
             <li>
-              <strong>VIP</strong> : les actus {NEWS_RIGHTS[3].label}, et ton IA personnelle les connaît pour répondre à tes questions.
+              <strong>VIP</strong> : les actus {NEWS_RIGHTS[3].label}, et Spark les connaît pour répondre à tes questions.
             </li>
           </ul>
           <Link href="/sur-mesure" className="btn-secondary" style={{ fontSize: 13 }}>

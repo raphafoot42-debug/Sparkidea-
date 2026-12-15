@@ -61,7 +61,7 @@ function PreviewPanel({
         <button type="button" className="btn-primary" onClick={onPrepare} disabled={loading} style={{ fontSize: 13 }}>
           {loading ? "Préparation en cours (environ 1 min)…" : "Voir ce que contient mon chiffrage"}
         </button>
-        {message && <div style={{ fontSize: 13, color: "#cbd5e1", marginTop: 10 }}>{message}</div>}
+        {message && <div style={{ fontSize: 13, color: "var(--text-soft)", marginTop: 10 }}>{message}</div>}
       </section>
     );
   }
@@ -69,7 +69,7 @@ function PreviewPanel({
   const lockedRow = (label: string) => (
     <li
       key={label}
-      style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 10px", borderRadius: 8, background: "rgba(255,255,255,0.04)", fontSize: 13.5 }}
+      style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 10px", borderRadius: 8, background: "rgba(var(--tint-rgb), 0.04)", fontSize: 13.5 }}
     >
       <span>{label}</span>
       <span style={{ color: "var(--muted)", whiteSpace: "nowrap", filter: "blur(0.5px)" }}>🔒 ••• €</span>
@@ -77,7 +77,7 @@ function PreviewPanel({
   );
 
   return (
-    <section className="panel" style={{ padding: "18px 20px", marginBottom: 12, border: "1px solid rgba(34,211,238,0.4)" }}>
+    <section className="panel" style={{ padding: "18px 20px", marginBottom: 12, border: "1px solid rgba(var(--line-rgb), 0.4)" }}>
       <h2 style={sectionTitle}>🔒 Ton chiffrage est prêt</h2>
       <p style={{ ...muted, marginBottom: 12 }}>
         On a déjà calculé le budget de ton projet. Voici ce qu&apos;il contient : les montants, les charges, ton seuil de
@@ -111,7 +111,7 @@ function MoneyTable({ lines, title, totalLabel }: { lines: MoneyLine[]; title: s
       <h2 style={sectionTitle}>{title}</h2>
       <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
         {lines.map((l) => (
-          <li key={l.poste} style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "rgba(255,255,255,0.04)" }}>
+          <li key={l.poste} style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", justifyContent: "space-between", padding: "8px 10px", borderRadius: 8, background: "rgba(var(--tint-rgb), 0.04)" }}>
             <span style={{ fontSize: 13.5, flex: "1 1 220px" }}>
               {l.poste}
               {l.note ? <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{l.note}</span> : null}
@@ -206,7 +206,7 @@ export function DeepPlanSpace({
       {rights.available && (
         <div className="panel" style={{ padding: "16px 18px", marginBottom: 18, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-            Forfait {tierName} : {rights.advanced ? "plan approfondi complet, écrit par l'IA la plus puissante" : "le chiffrage de ton projet"}
+            Forfait {tierName} : {rights.advanced ? "plan approfondi complet, écrit par Spark en version la plus puissante" : "le chiffrage de ton projet"}
             {deep ? <div style={muted}>Version du {new Date(deep.generatedAt).toLocaleDateString("fr-FR")}</div> : null}
             {nextAt ? <div style={muted}>Nouvelle version possible le {new Date(nextAt).toLocaleDateString("fr-FR")}</div> : null}
           </div>
@@ -215,7 +215,7 @@ export function DeepPlanSpace({
               {loading ? "Préparation en cours (1 à 2 min)…" : deep ? "Mettre à jour" : "Préparer mon plan approfondi"}
             </button>
           )}
-          {message && <div style={{ width: "100%", fontSize: 13, color: "#cbd5e1" }}>{message}</div>}
+          {message && <div style={{ width: "100%", fontSize: 13, color: "var(--text-soft)" }}>{message}</div>}
         </div>
       )}
 
@@ -226,7 +226,7 @@ export function DeepPlanSpace({
           <MoneyTable lines={deep.costing.chargesMensuelles} title="Charges mensuelles" totalLabel="Total estimé par mois" />
           <section className="panel" style={{ padding: "16px 18px", marginBottom: 12 }}>
             <h2 style={sectionTitle}>Seuil de rentabilité</h2>
-            <p style={{ fontSize: 14, lineHeight: 1.65, color: "#e2e8f0", marginTop: 6 }}>{deep.costing.seuilRentabilite}</p>
+            <p style={{ fontSize: 14, lineHeight: 1.65, color: "var(--text-soft)", marginTop: 6 }}>{deep.costing.seuilRentabilite}</p>
             <div style={{ ...muted, marginTop: 10 }}>Hypothèses :</div>
             <ul style={{ listStyle: "disc", paddingLeft: 18, ...muted }}>
               {deep.costing.hypotheses.map((h) => (
@@ -256,15 +256,15 @@ export function DeepPlanSpace({
                   <span style={{ color: "var(--muted)" }}>Mois {m.mois}</span>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <div style={{ height: 7, borderRadius: 4, background: "var(--line)", width: `${(m.ca / maxBar) * 100}%` }} title={`Chiffre d'affaires ${eur(m.ca)}`} />
-                    <div style={{ height: 7, borderRadius: 4, background: "rgba(244,63,94,0.7)", width: `${(m.charges / maxBar) * 100}%` }} title={`Charges ${eur(m.charges)}`} />
+                    <div style={{ height: 7, borderRadius: 4, background: "rgba(var(--danger-rgb), 0.7)", width: `${(m.charges / maxBar) * 100}%` }} title={`Charges ${eur(m.charges)}`} />
                   </div>
-                  <span style={{ whiteSpace: "nowrap", color: cash[i] < 0 ? "#fca5a5" : "var(--success)" }}>{eur(cash[i])}</span>
+                  <span style={{ whiteSpace: "nowrap", color: cash[i] < 0 ? "var(--danger-text)" : "var(--success)" }}>{eur(cash[i])}</span>
                 </div>
               ))}
             </div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10, ...muted }}>
               <span><span style={{ color: "var(--line)" }}>■</span> Chiffre d&apos;affaires</span>
-              <span><span style={{ color: "rgba(244,63,94,0.9)" }}>■</span> Charges</span>
+              <span><span style={{ color: "rgba(var(--danger-rgb), 0.9)" }}>■</span> Charges</span>
               <span>À droite : trésorerie en fin de mois</span>
             </div>
             <div style={{ ...muted, marginTop: 10 }}>Hypothèses :</div>
@@ -277,13 +277,13 @@ export function DeepPlanSpace({
 
           <section className="panel" style={{ padding: "16px 18px", marginBottom: 12 }}>
             <h2 style={sectionTitle}>Statut juridique conseillé : {adv.statut.conseille}</h2>
-            <p style={{ fontSize: 14, lineHeight: 1.65, color: "#e2e8f0", marginTop: 6 }}>{adv.statut.pourquoi}</p>
+            <p style={{ fontSize: 14, lineHeight: 1.65, color: "var(--text-soft)", marginTop: 6 }}>{adv.statut.pourquoi}</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, marginTop: 12 }}>
               {adv.statut.comparaison.map((s) => (
-                <div key={s.statut} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.04)" }}>
+                <div key={s.statut} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(var(--tint-rgb), 0.04)" }}>
                   <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 4 }}>{s.statut}</div>
                   <div style={{ fontSize: 12.5, color: "var(--success)", lineHeight: 1.5 }}>+ {s.pour}</div>
-                  <div style={{ fontSize: 12.5, color: "#fca5a5", lineHeight: 1.5, marginTop: 4 }}>− {s.contre}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--danger-text)", lineHeight: 1.5, marginTop: 4 }}>− {s.contre}</div>
                 </div>
               ))}
             </div>
@@ -293,7 +293,7 @@ export function DeepPlanSpace({
             <h2 style={sectionTitle}>Tes démarches, dans l&apos;ordre</h2>
             <ol style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, marginTop: 10, counterReset: "step" }}>
               {adv.demarches.map((d, i) => (
-                <li key={d.etape} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,0.04)" }}>
+                <li key={d.etape} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(var(--tint-rgb), 0.04)" }}>
                   <div style={{ fontSize: 13.5, fontWeight: 600 }}>
                     {i + 1}. {d.etape}
                   </div>

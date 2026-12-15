@@ -138,7 +138,7 @@ export function CompetitionSpace({
             {loading ? "Recherche en cours…" : market ? "Actualiser maintenant" : "Lancer la recherche"}
           </button>
         )}
-        {message && <div style={{ width: "100%", fontSize: 13, color: "#cbd5e1" }}>{message}</div>}
+        {message && <div style={{ width: "100%", fontSize: 13, color: "var(--text-soft)" }}>{message}</div>}
       </div>
 
       {market && (
@@ -155,7 +155,7 @@ export function CompetitionSpace({
 
           {/* Nouveautés en tête */}
           {highlights.length > 0 && (
-            <section className="panel" style={{ padding: "18px 20px", marginBottom: 18, borderColor: "rgba(34,211,238,0.45)" }}>
+            <section className="panel" style={{ padding: "18px 20px", marginBottom: 18, borderColor: "rgba(var(--line-rgb), 0.45)" }}>
               <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Nouveautés et ouvertures récentes</h2>
               <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
                 Entreprises repérées depuis ta dernière recherche, ou ouvertes il y a moins d&apos;un an.
@@ -169,7 +169,7 @@ export function CompetitionSpace({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filtrer par nom ou par adresse (ex. une rue, un code postal)"
-            style={{ width: "100%", marginBottom: 14, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "rgba(255,255,255,0.03)", color: "inherit", fontSize: 13.5 }}
+            style={{ width: "100%", marginBottom: 14, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "rgba(var(--tint-rgb), 0.03)", color: "inherit", fontSize: 13.5 }}
           />
 
           {market.groups.map((g) => {
@@ -209,7 +209,7 @@ export function CompetitionSpace({
           <h2 style={{ fontSize: 15.5, fontWeight: 600, marginBottom: 8 }}>
             {rights.level === 0 ? "Sache quand un concurrent s'installe près de chez toi" : "Sois prévenu encore plus vite"}
           </h2>
-          <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 13, color: "#cbd5e1", lineHeight: 1.5 }}>
+          <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 13, color: "var(--text-soft)", lineHeight: 1.5 }}>
             {rights.level < 1 && (
               <li>
                 <strong>Pro, 49 €/mois</strong> : veille automatique chaque mois, les nouveaux concurrents signalés sur
@@ -229,7 +229,7 @@ export function CompetitionSpace({
               </li>
             )}
             <li>
-              <strong>VIP, dès 250 €/mois</strong> : tout ton département, et ton IA personnelle qui connaît chaque
+              <strong>VIP, dès 250 €/mois</strong> : tout ton département, et Spark qui connaît chaque
               concurrent par son nom.
             </li>
           </ul>
@@ -255,7 +255,7 @@ function BusinessRows({ items, newSet }: { items: MarketBusiness[]; newSet: Set<
             alignItems: "baseline",
             padding: "10px 12px",
             borderRadius: 10,
-            background: "rgba(255,255,255,0.04)",
+            background: "rgba(var(--tint-rgb), 0.04)",
           }}
         >
           <a

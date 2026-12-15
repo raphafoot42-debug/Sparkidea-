@@ -136,7 +136,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Ton plan complet débloqué : chaque fiche avec toutes ses étapes détaillées, et ta carte mentale interactive" },
       { text: "Des quêtes concrètes chaque jour, côté marketing et côté technique, dans l'ordre réel où il faut agir" },
       {
-        text: `Ton IA personnelle, qui connaît ton projet et répond à toute heure (au moins ${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages par mois)`,
+        text: `Spark, qui connaît ton projet et répond à toute heure (au moins ${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages par mois)`,
       },
       { text: "Ton espace Concurrence : les entreprises déjà installées autour de toi, avec nom, adresse et année d'ouverture, tirées de l'annuaire officiel" },
       { text: "Actus & règles : les nouvelles règles, aides et obligations officielles qui concernent ton entreprise, chaque mois" },
@@ -150,10 +150,10 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Plan approfondi : le chiffrage de ton projet, budget de départ poste par poste, charges mensuelles et seuil de rentabilité" },
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
-      { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec ton IA par mois` },
+      { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec Spark par mois` },
       { text: "« Du nouveau pour ton projet » sur ton tableau de bord : les nouveaux concurrents déclarés près de chez toi (vérifiés chaque mois) et les nouvelles règles et aides qui te concernent" },
       { text: "Tes actus chaque semaine, avec ce que chaque nouvelle règle change concrètement pour ton projet" },
-      { text: "Une IA qui se souvient de plus de ta conversation" },
+      { text: "Spark se souvient de plus de ta conversation" },
     ],
   },
   {
@@ -164,10 +164,10 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Alertes « Du nouveau pour ton projet » bien visibles en haut de ton tableau de bord : concurrents vérifiés toutes les 2 semaines, règles et aides chaque jour, sans rien avoir à cliquer" },
       { text: "Suivi dans le temps : tu notes tes avancées et ton chiffre, ton plan s'ajuste, l'historique de chaque version est gardé" },
       {
-        text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec ton IA par mois`,
+        text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec Spark par mois`,
       },
       { text: "Plan approfondi complet : prévisionnel sur 12 mois, statut juridique conseillé comparé aux autres, démarches dans l'ordre avec délais et coûts" },
-      { text: "L'IA la plus puissante (Claude Opus) pour tes questions les plus complexes, avec une mémoire encore plus longue" },
+      { text: "Spark en version la plus puissante (Claude Opus) pour tes questions les plus complexes, avec une mémoire encore plus longue" },
       { text: "Tes actus chaque jour : tu apprends les changements dès le lendemain" },
       { text: "Accès prioritaire aux nouvelles fonctionnalités" },
     ],
@@ -190,9 +190,9 @@ export const CUSTOM_TIERS: CustomTier[] = [
     perks: [
       { text: "Veille chaque semaine avec alerte par e-mail : tu sais très vite quand un concurrent s'installe près de chez toi" },
       { text: "Zone élargie : ta concurrence dans tout ton département, pas seulement dans ta ville" },
-      { text: "Ton IA personnelle connaît chaque concurrent trouvé, par son nom et son adresse, et t'aide à te positionner face à eux" },
+      { text: "Spark connaît chaque concurrent trouvé, par son nom et son adresse, et t'aide à te positionner face à eux" },
       { text: "Les actus officielles en continu, dès leur publication : tu les as avant tout le monde" },
-      { text: "Ton IA connaît aussi ces actus et s'en sert pour répondre à tes questions, avec sa mémoire maximale" },
+      { text: "Spark connaît aussi ces actus et s'en sert pour répondre à tes questions, avec sa mémoire maximale" },
     ],
   },
 ];
@@ -216,7 +216,7 @@ export function extrasBeyondElite(euros: number): string[] {
   const extras: string[] = [];
   const moreMessages = customMessagesPerMonth(euros) - QUEST_CHAT_MESSAGE_LIMITS.STUDIO;
   const moreIdeas = customMaxIdeas(euros) - MAX_IDEAS.STUDIO;
-  if (moreMessages > 0) extras.push(`+${moreMessages.toLocaleString("fr-FR")} messages IA par mois`);
+  if (moreMessages > 0) extras.push(`+${moreMessages.toLocaleString("fr-FR")} messages avec Spark par mois`);
   if (moreIdeas > 0) extras.push(`+${moreIdeas} projet${moreIdeas > 1 ? "s" : ""} actif${moreIdeas > 1 ? "s" : ""}`);
   CUSTOM_TIERS.filter((t) => t.minEuros > 97 && euros >= t.minEuros).forEach((t) =>
     t.perks.filter((p) => !p.text.startsWith("Plus de messages")).forEach((p) => extras.push(p.text))

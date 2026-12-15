@@ -74,7 +74,7 @@ export default async function IdeasPage() {
                     style={{
                       height: "100%",
                       width: `${progressByIdea[idea.id]}%`,
-                      background: "linear-gradient(90deg,#22d3ee,#a855f7)",
+                      background: "linear-gradient(90deg,var(--line),var(--line2))",
                       borderRadius: 4,
                     }}
                   />

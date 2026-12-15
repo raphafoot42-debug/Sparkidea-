@@ -30,7 +30,7 @@ export function TermsConsent({
         textAlign: "left",
         padding: "10px 12px",
         borderRadius: 10,
-        border: `1px solid ${highlight && !checked ? "rgba(244,63,94,0.6)" : "var(--border)"}`,
+        border: `1px solid ${highlight && !checked ? "rgba(var(--danger-rgb), 0.6)" : "var(--border)"}`,
         background: "var(--panel)",
         cursor: "pointer",
       }}
