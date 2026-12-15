@@ -11,7 +11,16 @@ type Props = {
   email: string;
   theme: "dark" | "light";
   language: "fr" | "en" | "ja" | "ru";
+  // Infos Stripe de l'abonnement payant (null pendant l'essai ou si Stripe
+  // n'a pas répondu).
+  billing?: { yearly: boolean; periodEndMs: number; cancelScheduled: boolean } | null;
 };
+
+// Date lisible, identique côté serveur et navigateur (fuseau de Paris).
+function formatEndDate(ms: number, lang: string): string {
+  const locale = lang === "en" ? "en-GB" : lang === "ja" ? "ja-JP" : lang === "ru" ? "ru-RU" : "fr-FR";
+  return new Date(ms).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+}
 
 const LANGUAGES: { value: "fr" | "en" | "ja" | "ru"; label: string }[] = [
   { value: "fr", label: "Français" },
@@ -20,13 +29,16 @@ const LANGUAGES: { value: "fr" | "en" | "ja" | "ru"; label: string }[] = [
   { value: "ru", label: "Русский" },
 ];
 
-export function SettingsClient({ blocked, subscriptionStatus, email, theme, language }: Props) {
+export function SettingsClient({ blocked, subscriptionStatus, email, theme, language, billing = null }: Props) {
   const router = useRouter();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   // Résiliation proposée seulement à un abonné payant (pas pendant l'essai).
-  const canCancel = subscriptionStatus === "ACTIVE";
+  const [cancelScheduled, setCancelScheduled] = useState(!!billing?.cancelScheduled);
+  const [scheduledEndMs, setScheduledEndMs] = useState<number | null>(billing?.periodEndMs ?? null);
+  const [resumeLoading, setResumeLoading] = useState(false);
+  const canCancel = subscriptionStatus === "ACTIVE" && !cancelScheduled;
 
   // --- Thème + langue ---
   const [currentTheme, setCurrentTheme] = useState(theme);
@@ -125,11 +137,40 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
     {
       // Affiche sur /pricing le résultat du remboursement (forfait annuel).
       const data = await res.json().catch(() => ({}));
+      // Mensuel : résiliation programmée à la fin du mois payé, le client
+      // garde l'accès d'ici là — on reste sur cette page avec l'info.
+      if (data.scheduled) {
+        if (typeof data.endsAt === "number" && data.endsAt > 0) setScheduledEndMs(data.endsAt);
+        setCancelScheduled(true);
+        setConfirmCancel(false);
+        router.refresh();
+        return;
+      }
       if (data.refundFailed) router.push("/pricing?refund=error");
       else if (data.refundedCents > 0) router.push(`/pricing?refund=${data.refundedCents}`);
       else router.push("/pricing?canceled=1");
     }
   }
+
+  async function handleResume() {
+    setResumeLoading(true);
+    setCancelError(null);
+    const res = await fetch("/api/stripe/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resume: true }),
+    }).catch(() => null);
+    setResumeLoading(false);
+    if (!res || !res.ok) {
+      const data = res ? await res.json().catch(() => ({})) : {};
+      setCancelError((data as { error?: string }).error ?? t.genericError);
+      return;
+    }
+    setCancelScheduled(false);
+    router.refresh();
+  }
+
+  const endDate = scheduledEndMs ? formatEndDate(scheduledEndMs, currentLanguage) : "";
 
   return (
     <div style={{ width: "100%", maxWidth: 480 }}>
@@ -258,7 +299,20 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
         </button>
       </form>
 
-      {!blocked && (
+      {!blocked && cancelScheduled && (
+        <div className="panel" style={{ marginBottom: 16, padding: "16px 18px", border: "1px solid rgba(var(--warning-rgb), 0.45)" }}>
+          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>{t.scheduledTitle}</div>
+          <p suppressHydrationWarning style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 12 }}>
+            {t.scheduledText.replace("{date}", endDate || "—")}
+          </p>
+          {cancelError && <div className="error-text" style={{ marginBottom: 10 }}>{cancelError}</div>}
+          <button className="btn-primary" onClick={handleResume} disabled={resumeLoading}>
+            {resumeLoading ? "..." : t.keepPlan}
+          </button>
+        </div>
+      )}
+
+      {!blocked && !cancelScheduled && (
         <div className="panel" style={{ marginBottom: 16, overflow: "hidden" }}>
           <Row label={t.changePlan} sub={t.changePlanSub} last={!canCancel} onClick={() => router.push("/pricing")} />
           {!canCancel ? null : !confirmCancel ? (
@@ -272,11 +326,11 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
           ) : (
             <div style={{ padding: "15px 18px" }}>
               <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>
-                {t.cancelConfirmText}
+                {billing?.yearly ? t.cancelConfirmText : billing ? t.cancelConfirmMonthly.replace("{date}", endDate) : t.cancelConfirmGeneric}
               </p>
               {/* Ce que la résiliation met en pause (le plan reste lisible). Une
                   simple information : la résiliation reste à un clic. */}
-              <div style={{ fontSize: 12.5, color: "var(--text-soft)", marginBottom: 6 }}>Ce qui sera mis en pause :</div>
+              <div style={{ fontSize: 12.5, color: "var(--text-soft)", marginBottom: 6 }}>{t.pausedTitle}</div>
               <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 3, marginBottom: 8 }}>
                 {PAUSED_FEATURES.map((f) => (
                   <li key={f} style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
@@ -285,7 +339,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
                 ))}
               </ul>
               <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>
-                Ton plan, lui, reste consultable en lecture seule, et tout reprend si tu reviens.
+                {t.pausedNote}
               </p>
               {cancelError && <div className="error-text" style={{ marginBottom: 10 }}>{cancelError}</div>}
               <div style={{ display: "flex", gap: 10 }}>

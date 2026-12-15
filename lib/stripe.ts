@@ -88,17 +88,26 @@ export function priceIdToPlan(priceId: string): "STARTER" | "PRO" | "STUDIO" | n
 export const YEARLY_SWITCH_MESSAGE =
   "Tu as un abonnement annuel en cours. Pour changer de forfait, résilie-le d'abord depuis Paramètres (tu es remboursé de ce qui reste), puis choisis ton nouveau forfait.";
 
+export const SCHEDULED_CANCEL_MESSAGE =
+  "Ta résiliation est programmée et ton mois payé n'est pas fini. Pour continuer, clique « Garder mon abonnement » dans Paramètres ; pour changer de forfait, attends la fin du mois payé.";
+
+// Renvoie le message à afficher si un nouveau paiement doit être refusé,
+// sinon null : abonnement annuel en cours, ou résiliation mensuelle
+// programmée (payer à nouveau ferait perdre le reste du mois déjà payé).
 export async function existingSubscriptionBlocksCheckout(user: {
   stripeSubscriptionId: string | null;
-}): Promise<boolean> {
-  if (!user.stripeSubscriptionId) return false;
+}): Promise<string | null> {
+  if (!user.stripeSubscriptionId) return null;
   try {
     const sub = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
     const running = ["active", "trialing", "past_due", "unpaid"].includes(sub.status);
-    return running && sub.items.data[0]?.price?.recurring?.interval === "year";
+    if (!running) return null;
+    if (sub.items.data[0]?.price?.recurring?.interval === "year") return YEARLY_SWITCH_MESSAGE;
+    if (sub.cancel_at_period_end) return SCHEDULED_CANCEL_MESSAGE;
+    return null;
   } catch {
     // Abonnement introuvable (supprimé, autre mode) : rien à protéger.
-    return false;
+    return null;
   }
 }
 

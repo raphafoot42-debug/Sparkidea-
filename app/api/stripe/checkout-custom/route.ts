@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import crypto from "crypto";
 import { requireUser } from "@/lib/auth";
-import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE, existingSubscriptionBlocksCheckout, YEARLY_SWITCH_MESSAGE } from "@/lib/stripe";
+import { stripe, ensureStripeCustomer, livePaymentsBlocked, PAYMENTS_SOON_MESSAGE, existingSubscriptionBlocksCheckout } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { restoreFullSchema } from "@/lib/redact";
 import { CUSTOM_MAX_EUROS, CUSTOM_MIN_EUROS, summarizeCustomPlan } from "@/lib/custom-plan";
@@ -58,8 +58,9 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  if (await existingSubscriptionBlocksCheckout(user)) {
-    return NextResponse.json({ error: YEARLY_SWITCH_MESSAGE }, { status: 409 });
+  const blockedMessage = await existingSubscriptionBlocksCheckout(user);
+  if (blockedMessage) {
+    return NextResponse.json({ error: blockedMessage }, { status: 409 });
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || req.headers.get("origin") || "";

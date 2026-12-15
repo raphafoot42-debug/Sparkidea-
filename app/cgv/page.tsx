@@ -66,14 +66,15 @@ export default function CgvPage() {
           title: "5. Durée et résiliation",
           paragraphs: [
             "Les abonnements sont sans engagement et peuvent être résiliés à tout moment depuis la page Paramètres du tableau de bord.",
-            "La résiliation prend effet immédiatement : l'accès aux fonctionnalités payantes est coupé dès sa confirmation.",
-            "Changement de forfait : un abonné mensuel peut souscrire un autre forfait à tout moment ; l'ancien abonnement est alors arrêté automatiquement dès le paiement du nouveau, sans double prélèvement. Un abonné annuel résilie d'abord son abonnement en cours (remboursé selon l'article 6), puis choisit le nouveau.",
+            "Abonnement mensuel : la résiliation prend effet à la fin de la période mensuelle déjà payée. L'abonné conserve l'accès à toutes les fonctionnalités de son forfait jusqu'à cette date, puis aucun nouveau prélèvement n'a lieu. Jusqu'à cette date, il peut annuler la résiliation depuis la page Paramètres.",
+            "Abonnement annuel : la résiliation prend effet immédiatement, l'accès aux fonctionnalités payantes est coupé dès sa confirmation et le temps non utilisé est remboursé selon l'article 6.",
+            "Changement de forfait : un abonné mensuel peut souscrire un autre forfait à tout moment ; l'ancien abonnement est alors arrêté automatiquement dès le paiement du nouveau, sans double prélèvement (le reste du mois en cours de l'ancien forfait n'est pas remboursé). Ce changement n'est pas possible pendant une résiliation programmée : l'abonné peut alors annuler la résiliation, ou attendre la fin du mois payé. Un abonné annuel résilie d'abord son abonnement en cours (remboursé selon l'article 6), puis choisit le nouveau.",
           ],
         },
         {
           title: "6. Remboursement",
           paragraphs: [
-            "Abonnement mensuel : le mois en cours n'est pas remboursé.",
+            "Abonnement mensuel : le mois en cours n'est pas remboursé ; en contrepartie, l'accès est conservé jusqu'à la fin de ce mois.",
             "Abonnement annuel : en cas de résiliation, le montant payé est remboursé, déduction faite du plus élevé de ces deux montants : un douzième du montant payé (un mois), ou la part correspondant au temps réellement écoulé depuis le paiement. Le remboursement est effectué sur la carte utilisée, via Stripe.",
           ],
         },

@@ -167,7 +167,7 @@ export const HOME_FR = {
     },
     {
       q: "Puis-je changer ou arrêter mon abonnement ?",
-      a: "Oui, tu peux résilier depuis les réglages de ton compte : l'accès s'arrête immédiatement. En mensuel, il n'y a aucun engagement et le mois en cours n'est pas remboursé. En annuel, tu paies une fois pour 12 mois à un tarif plus avantageux ; si tu résilies, on te rembourse ce que tu as payé, moins un mois de forfait (ou moins le temps déjà utilisé, s'il est plus long).",
+      a: "Oui, tu peux résilier en 1 clic depuis les réglages de ton compte. En mensuel, il n'y a aucun engagement : tu gardes tout ton forfait jusqu'à la fin du mois déjà payé, puis plus aucun prélèvement (le mois en cours n'est pas remboursé). En annuel, tu paies une fois pour 12 mois à un tarif plus avantageux ; si tu résilies, l'accès s'arrête et on te rembourse ce que tu as payé, moins un mois de forfait (ou moins le temps déjà utilisé, s'il est plus long).",
     },
     {
       q: "D'où viennent les chiffres de mon plan ?",
@@ -344,7 +344,7 @@ export const HOME_EN: HomeDict = {
     },
     {
       q: "Can I change or cancel my subscription?",
-      a: "Yes, you can cancel from your account settings: access ends immediately. On the monthly plan, there is no commitment and the current month is not refunded. On the annual plan, you pay once for 12 months at a better rate; if you cancel, we refund what you paid, minus one month of your plan (or minus the time already used, if that is longer).",
+      a: "Yes, you can cancel in 1 click from your account settings. On the monthly plan, there is no commitment: you keep your full plan until the end of the month you've already paid for, then you're never charged again (the current month is not refunded). On the annual plan, you pay once for 12 months at a better rate; if you cancel, access ends and we refund what you paid, minus one month of your plan (or minus the time already used, if that is longer).",
     },
     {
       q: "Where do the figures in my plan come from?",

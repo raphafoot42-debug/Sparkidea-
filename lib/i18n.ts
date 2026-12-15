@@ -36,9 +36,18 @@ export const settingsDict = {
     changePlan: "Changer d'abonnement",
     changePlanSub: "Passer à un autre forfait",
     cancelPlan: "Résilier l'abonnement",
-    cancelPlanSub: "Spark, quêtes et actus en pause jusqu'à nouveau paiement ; ton plan reste lisible",
+    cancelPlanSub: "Plus aucun prélèvement ; ton plan reste lisible",
     cancelConfirmText:
-      "Confirme la résiliation. Forfait annuel : tu es remboursé du temps non utilisé, moins un mois de forfait.",
+      "Confirme la résiliation. Forfait annuel : tu es remboursé du temps non utilisé, moins un mois de forfait, et l'accès s'arrête maintenant.",
+    cancelConfirmGeneric:
+      "Confirme la résiliation. Forfait mensuel : tu gardes ton forfait jusqu'à la fin du mois payé. Forfait annuel : l'accès s'arrête et tu es remboursé du temps non utilisé, moins un mois.",
+    cancelConfirmMonthly:
+      "Confirme la résiliation. Tu gardes tout ton forfait jusqu'au {date}, la fin du mois déjà payé. Ensuite, plus aucun prélèvement.",
+    scheduledTitle: "Résiliation programmée",
+    scheduledText: "Ton abonnement s'arrête le {date}. D'ici là, tu gardes tout ton forfait, et aucun nouveau prélèvement n'aura lieu.",
+    keepPlan: "Garder mon abonnement",
+    pausedTitle: "Ce qui sera mis en pause :",
+    pausedNote: "Ton plan, lui, reste consultable en lecture seule, et tout reprend si tu reviens.",
     cancel: "Annuler",
     confirm: "Confirmer",
     confirming: "...",
@@ -78,9 +87,18 @@ export const settingsDict = {
     changePlan: "Change plan",
     changePlanSub: "Switch to a different plan",
     cancelPlan: "Cancel subscription",
-    cancelPlanSub: "AI, quests and news paused until you pay again; your plan stays readable",
+    cancelPlanSub: "No more payments; your plan stays readable",
     cancelConfirmText:
-      "Confirm cancellation. Annual plan: you're refunded for the unused time, minus one month of the plan.",
+      "Confirm cancellation. Annual plan: you're refunded for the unused time, minus one month of the plan, and access stops now.",
+    cancelConfirmGeneric:
+      "Confirm cancellation. Monthly plan: you keep your plan until the end of the paid month. Annual plan: access ends and you're refunded for the unused time, minus one month.",
+    cancelConfirmMonthly:
+      "Confirm cancellation. You keep your full plan until {date}, the end of the month you've already paid for. No further payments after that.",
+    scheduledTitle: "Cancellation scheduled",
+    scheduledText: "Your subscription ends on {date}. Until then you keep your full plan, and you won't be charged again.",
+    keepPlan: "Keep my subscription",
+    pausedTitle: "What will be paused:",
+    pausedNote: "Your plan stays available read-only, and everything comes back if you return.",
     cancel: "Cancel",
     confirm: "Confirm",
     confirming: "...",
@@ -120,9 +138,18 @@ export const settingsDict = {
     changePlan: "プランを変更",
     changePlanSub: "別のプランに切り替える",
     cancelPlan: "サブスクリプションを解約",
-    cancelPlanSub: "再度支払うまで即座にアクセスがブロックされます",
+    cancelPlanSub: "今後の請求はありません。プランは閲覧のみ可能です",
     cancelConfirmText:
-      "解約を確認：再度支払うまでAI、スキーマ、履歴へのアクセスを失います。",
+      "解約を確認：年額プランは未使用期間分から1か月分を差し引いて返金され、アクセスは今すぐ終了します。",
+    cancelConfirmGeneric:
+      "解約を確認：月額プランは支払い済みの月の終わりまで使えます。年額プランはアクセスが終了し、未使用期間分から1か月分を差し引いて返金されます。",
+    cancelConfirmMonthly:
+      "解約を確認：支払い済みの月の終わり（{date}）まですべての機能を使えます。その後の請求はありません。",
+    scheduledTitle: "解約予定",
+    scheduledText: "サブスクリプションは{date}に終了します。それまではすべての機能を使え、新たな請求はありません。",
+    keepPlan: "サブスクリプションを続ける",
+    pausedTitle: "一時停止されるもの：",
+    pausedNote: "プランは閲覧のみで残り、戻ればすべて再開します。",
     cancel: "キャンセル",
     confirm: "確認",
     confirming: "...",
@@ -162,9 +189,18 @@ export const settingsDict = {
     changePlan: "Сменить план",
     changePlanSub: "Перейти на другой план",
     cancelPlan: "Отменить подписку",
-    cancelPlanSub: "Доступ будет заблокирован немедленно до следующей оплаты",
+    cancelPlanSub: "Больше никаких списаний; план остаётся доступным для чтения",
     cancelConfirmText:
-      "Подтверди отмену: ты потеряешь доступ к ИИ, схеме и истории до следующей оплаты.",
+      "Подтверди отмену. Годовой тариф: возвращается неиспользованное время за вычетом одного месяца, доступ прекращается сразу.",
+    cancelConfirmGeneric:
+      "Подтверди отмену. Месячный тариф: доступ сохраняется до конца оплаченного месяца. Годовой тариф: доступ прекращается, неиспользованное время возвращается за вычетом одного месяца.",
+    cancelConfirmMonthly:
+      "Подтверди отмену. Весь тариф остаётся у тебя до {date} — конца уже оплаченного месяца. После этого списаний не будет.",
+    scheduledTitle: "Отмена запланирована",
+    scheduledText: "Подписка закончится {date}. До этого весь тариф остаётся у тебя, новых списаний не будет.",
+    keepPlan: "Сохранить подписку",
+    pausedTitle: "Что будет приостановлено:",
+    pausedNote: "План остаётся доступным для чтения, и всё вернётся, если ты вернёшься.",
     cancel: "Отмена",
     confirm: "Подтвердить",
     confirming: "...",

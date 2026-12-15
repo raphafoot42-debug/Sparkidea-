@@ -1,10 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { computeRefundCents } from "@/lib/refund";
 
-export async function POST() {
+export async function POST(req: NextRequest) {
+  // { resume: true } : annule une résiliation programmée (forfait mensuel)
+  // tant que le mois payé n'est pas fini — le client garde son abonnement.
+  const body = (await req.json().catch(() => null)) as { resume?: boolean } | null;
   let user;
   try {
     user = await requireUser();
@@ -17,6 +20,16 @@ export async function POST() {
   }
   const subscriptionId = user.stripeSubscriptionId;
 
+  if (body?.resume === true) {
+    try {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: false });
+    } catch (err) {
+      console.error("[stripe/cancel] Reprise refusée par Stripe :", err);
+      return NextResponse.json({ error: "Impossible de reprendre l'abonnement pour le moment, réessaie dans un instant." }, { status: 502 });
+    }
+    return NextResponse.json({ ok: true, resumed: true });
+  }
+
   // 1) On lit l'abonnement AVANT de l'annuler, pour savoir s'il est annuel et
   //    combien rembourser (règle : tout sauf un mois, voir lib/refund.ts).
   //    Si on n'arrive pas à le lire, on n'annule rien : mieux vaut un échec
@@ -24,11 +37,14 @@ export async function POST() {
   //    rattraper proprement.
   let refund: { chargeId: string; cents: number; invoiceId: string } | null = null;
   let alreadyCanceled = false;
+  let isYearly = false;
+  let periodEndMs = 0;
   try {
     const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["latest_invoice"] });
     alreadyCanceled = sub.status === "canceled";
 
-    const isYearly = sub.items.data[0]?.price?.recurring?.interval === "year";
+    isYearly = sub.items.data[0]?.price?.recurring?.interval === "year";
+    periodEndMs = sub.current_period_end * 1000;
     const invoice = typeof sub.latest_invoice === "object" ? sub.latest_invoice : null;
     const chargeId = invoice ? (typeof invoice.charge === "string" ? invoice.charge : invoice.charge?.id) : null;
 
@@ -55,9 +71,26 @@ export async function POST() {
     );
   }
 
-  // 2) Résiliation immédiate, sans facture de régularisation automatique :
-  //    le remboursement est géré par nous, à l'étape 3.
-  //    Décision validée avec Raphaël : blocage IMMÉDIAT de l'accès.
+  // 2a) Forfait MENSUEL (décidé avec Raphaël le 16/12) : pas de
+  //     remboursement, donc le client garde l'accès jusqu'à la fin du mois
+  //     qu'il a payé. Stripe arrête l'abonnement à cette date et envoie
+  //     customer.subscription.deleted : c'est le webhook qui coupe l'accès.
+  if (!alreadyCanceled && !isYearly) {
+    try {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: true });
+    } catch (err) {
+      console.error("[stripe/cancel] Résiliation programmée refusée par Stripe :", err);
+      return NextResponse.json(
+        { error: "Impossible de résilier pour le moment, réessaie dans un instant ou contacte-nous." },
+        { status: 502 }
+      );
+    }
+    return NextResponse.json({ ok: true, scheduled: true, endsAt: periodEndMs, refundedCents: 0, refundFailed: false });
+  }
+
+  // 2b) Forfait ANNUEL : résiliation immédiate, sans facture de
+  //     régularisation automatique ; le temps non utilisé est remboursé
+  //     (moins un mois) à l'étape 3, donc l'accès s'arrête tout de suite.
   if (!alreadyCanceled) {
     try {
       await stripe.subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false });

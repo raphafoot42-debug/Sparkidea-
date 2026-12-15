@@ -7,11 +7,19 @@ import { Footer } from "@/components/Footer";
 import { LangProvider } from "@/components/LangProvider";
 import { SITE_LANG_COOKIE, toSiteLang } from "@/lib/site-lang";
 
-export const metadata: Metadata = {
-  title: "Spark Idea — Ton idée, ta destinée",
-  description: 
-    "Décris ton idée de projet, obtiens un plan précis pour la lancer.",
-};
+// Titre de l'onglet dans la langue choisie (bouton FR / EN).
+export async function generateMetadata(): Promise<Metadata> {
+  const en = toSiteLang(cookies().get(SITE_LANG_COOKIE)?.value) === "en";
+  return en
+    ? {
+        title: "Spark Idea — Your idea, your future",
+        description: "Describe your business idea and get a precise plan to launch it in France.",
+      }
+    : {
+        title: "Spark Idea — Ton idée, ta destinée",
+        description: "Décris ton idée de projet, obtiens un plan précis pour la lancer.",
+      };
+}
 
 export default async function RootLayout({
   children,
