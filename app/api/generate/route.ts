@@ -35,6 +35,9 @@ const BodySchema = z.object({
   // encore dans qaHistory tant qu'elle n'est pas jugée claire (voir
   // checkAnswerClarity). Absent au tout premier appel.
   pendingAnswer: z.object({ question: z.string(), answer: z.string() }).optional(),
+  // Langue choisie avec le bouton FR / EN de l'accueil : l'analyse et les
+  // questions sont rédigées dans cette langue. Français par défaut.
+  lang: z.enum(["fr", "en"]).optional(),
 });
 
 // Étape GRATUITE : rien n'est sauvegardé en base ici. L'IA pose d'abord ses
@@ -106,7 +109,8 @@ export async function POST(req: NextRequest) {
     if (parsed.data.pendingAnswer) {
       const clarity = await checkAnswerClarity(
         parsed.data.pendingAnswer.question,
-        parsed.data.pendingAnswer.answer
+        parsed.data.pendingAnswer.answer,
+        parsed.data.lang
       );
       if (!clarity.clear) {
         return NextResponse.json({
@@ -127,7 +131,7 @@ export async function POST(req: NextRequest) {
     const forcedDone = qaHistory.length >= 1;
     const decision = forcedDone
       ? { done: true as const }
-      : await askClarifyingQuestion(parsed.data.idea, qaHistory);
+      : await askClarifyingQuestion(parsed.data.idea, qaHistory, parsed.data.lang);
 
     if (!decision.done) {
       // Pas encore de schéma à ce stade — on n'enregistre pas encore l'usage
@@ -178,14 +182,14 @@ export async function POST(req: NextRequest) {
 
     const market = await findLocalCompetitors(enrichedInput);
 
-    const schema = await generateSchema(enrichedInput + marketBriefForAI(market));
+    const schema = await generateSchema(enrichedInput + marketBriefForAI(market), parsed.data.lang);
 
     // Verdict honnête et personnalisé (voir generateVerdict) : un échec ici
     // ne doit jamais faire échouer tout le parcours, juste laisser le champ
     // vide.
     let verdict = "";
     try {
-      verdict = await generateVerdict(schema, qaHistory);
+      verdict = await generateVerdict(schema, qaHistory, parsed.data.lang);
     } catch (err) {
       console.error("[api/generate] Erreur génération du verdict (non bloquant) :", err);
     }

@@ -165,3 +165,66 @@ export const PLAN_CATALOG: Record<
     ],
   },
 };
+
+// ---------------------------------------------------------------------------
+// Version anglaise (bouton FR / EN des pages publiques). Mêmes chiffres, même
+// structure : seul le texte change.
+// ---------------------------------------------------------------------------
+export function messagesPerMonthLabelEn(perMonth: number): string {
+  return `${perMonth.toLocaleString("en-GB")} messages a month with Spark (about ${Math.round(perMonth / 30)} a day)`;
+}
+
+export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
+  STARTER: {
+    name: "Starter",
+    tagline: "To launch and test one project from A to Z",
+    highlight: false,
+    badge: null,
+    forWho: "You and your idea: everything to go from idea to launch.",
+    features: [
+      `${MAX_IDEAS.STARTER} active idea`,
+      "Full plan + interactive mind map",
+      "Competition space: the businesses already set up around you (official French business register)",
+      "Official news & rules for your business, every month",
+      "Guided daily quests",
+      messagesPerMonthLabelEn(QUEST_CHAT_MESSAGE_LIMITS.STARTER),
+    ],
+  },
+  PRO: {
+    name: "Pro",
+    tagline: "For serious founders and multi-project builders",
+    highlight: true,
+    badge: "Recommended",
+    forWho: `You and your partner: up to ${MAX_IDEAS.PRO} projects, and a PDF file to show your bank.`,
+    features: [
+      `Up to ${MAX_IDEAS.PRO} active ideas`,
+      "Everything in Starter",
+      messagesPerMonthLabelEn(QUEST_CHAT_MESSAGE_LIMITS.PRO),
+      "In-depth plan: startup budget, running costs and break-even point",
+      "PDF export of the full file",
+      "✨ “What's new for your project” on your dashboard: new competitors (checked every month), new rules and grants that concern you",
+      "Weekly news + what each rule changes for you",
+    ],
+  },
+  STUDIO: {
+    name: "Élite",
+    tagline: "For serial entrepreneurs and studios",
+    highlight: false,
+    badge: "Most complete",
+    forWho: `You and the people around you: up to ${MAX_IDEAS.STUDIO} projects on one account. Yours, your brother's, your friends'… each with its own plan, quests and follow-up.`,
+    features: [
+      `Up to ${MAX_IDEAS.STUDIO} active ideas`,
+      "Everything in Pro",
+      messagesPerMonthLabelEn(QUEST_CHAT_MESSAGE_LIMITS.STUDIO),
+      "Full in-depth plan: 12-month forecast, legal status, paperwork",
+      "✨ “What's new for your project” alerts at the top of your dashboard: competitors checked every 2 weeks, rules and grants every day",
+      "Tracking over time + version history",
+      "Daily news + Spark in its most powerful version (Claude Opus)",
+      "Priority access to features",
+    ],
+  },
+};
+
+export function planCatalogFor(lang: "fr" | "en"): typeof PLAN_CATALOG {
+  return lang === "en" ? PLAN_CATALOG_EN : PLAN_CATALOG;
+}

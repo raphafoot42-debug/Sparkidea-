@@ -8,16 +8,21 @@ import Link from "next/link";
 // Sans cet accord exprès, la renonciation écrite dans les CGV ne tiendrait pas.
 export const TERMS_REQUIRED_MESSAGE =
   "Coche la case d'acceptation des conditions générales de vente avant de payer.";
+export const TERMS_REQUIRED_MESSAGE_EN = "Please tick the box to accept the terms of sale before paying.";
 
 export function TermsConsent({
   checked,
   onChange,
   highlight = false,
+  lang = "fr",
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   highlight?: boolean;
+  // Anglais seulement sur /pricing (bouton FR / EN) ; ailleurs, toujours français.
+  lang?: "fr" | "en";
 }) {
+  const en = lang === "en";
   return (
     <label
       style={{
@@ -41,14 +46,25 @@ export function TermsConsent({
         onChange={(e) => onChange(e.target.checked)}
         style={{ marginTop: 3, width: 16, height: 16, flexShrink: 0 }}
       />
-      <span>
-        J&apos;accepte les{" "}
-        <Link href="/cgv" target="_blank" style={{ color: "var(--line)" }}>
-          conditions générales de vente
-        </Link>{" "}
-        et je demande l&apos;accès immédiat au service. Je reconnais perdre ainsi mon droit de rétractation de
-        14 jours.
-      </span>
+      {en ? (
+        <span>
+          I accept the{" "}
+          <Link href="/cgv" target="_blank" style={{ color: "var(--line)" }}>
+            terms of sale
+          </Link>{" "}
+          (in French) and ask for immediate access to the service. I acknowledge that I thereby lose my 14-day right of
+          withdrawal.
+        </span>
+      ) : (
+        <span>
+          J&apos;accepte les{" "}
+          <Link href="/cgv" target="_blank" style={{ color: "var(--line)" }}>
+            conditions générales de vente
+          </Link>{" "}
+          et je demande l&apos;accès immédiat au service. Je reconnais perdre ainsi mon droit de rétractation de
+          14 jours.
+        </span>
+      )}
     </label>
   );
 }

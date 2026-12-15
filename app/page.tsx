@@ -8,11 +8,15 @@ import { AnimatedNumber } from "@/components/AnimatedNumber";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { PricingPlans } from "@/components/PricingPlans";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { LangSwitch, useSiteLang } from "@/components/LangProvider";
+import { homeDict, type HomeDict } from "@/lib/i18n-home";
 
 type QaTurn = { question: string; answer: string };
 
 export default function HomePage() {
   const router = useRouter();
+  const siteLang = useSiteLang();
+  const t = homeDict(siteLang);
   const [name, setName] = useState("");
   const [idea, setIdea] = useState("");
   const [heroImageUrl, setHeroImageUrl] = useState<string | null>(null);
@@ -104,12 +108,12 @@ export default function HomePage() {
     const res = await fetch("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idea, name, qaHistory: history, pendingAnswer }),
+      body: JSON.stringify({ idea, name, qaHistory: history, pendingAnswer, lang: siteLang }),
     });
-    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
+    const data = await res.json().catch(() => ({ error: t.errorBadResponse }));
 
     if (!res.ok) {
-      setError(data.error ?? "Une erreur est survenue.");
+      setError(data.error ?? t.errorGeneric);
       setLoading(false);
       if (res.status === 429) {
         setNeedsAccount(true);
@@ -163,7 +167,7 @@ export default function HomePage() {
     try {
       await callGenerate([]);
     } catch {
-      setError("Impossible de contacter le serveur. Réessaie.");
+      setError(t.errorNetwork);
       setLoading(false);
     }
   }
@@ -175,7 +179,7 @@ export default function HomePage() {
     try {
       await callGenerate(qaHistory, { question: currentQuestion, answer: answer.trim() });
     } catch {
-      setError("Impossible de contacter le serveur. Réessaie.");
+      setError(t.errorNetwork);
       setLoading(false);
     }
   }
@@ -233,9 +237,13 @@ export default function HomePage() {
         }}
       >
         <div style={{ fontSize: 13, fontWeight: 600 }}>◆ Spark Idea</div>
-        <a href="/login" className="btn-secondary" style={{ borderRadius: 20 }}>
-          Connexion
-        </a>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {/* Caché pendant les questions : changer de langue recharge la page. */}
+          {!started && <LangSwitch />}
+          <a href="/login" className="btn-secondary" style={{ borderRadius: 20 }}>
+            {t.login}
+          </a>
+        </div>
       </div>
 
       <div
@@ -258,7 +266,7 @@ export default function HomePage() {
             marginBottom: 22,
           }}
         >
-          Créer son entreprise en France
+          {t.eyebrow}
         </div>
 
         <h1
@@ -270,7 +278,7 @@ export default function HomePage() {
             maxWidth: 820,
           }}
         >
-          Ton idée,{" "}
+          {t.heroTitleA}{" "}
           <span
             style={{
               background: "linear-gradient(90deg, var(--line), var(--line2))",
@@ -279,7 +287,7 @@ export default function HomePage() {
               color: "transparent",
             }}
           >
-            ta destinée.
+            {t.heroTitleB}
           </span>
         </h1>
 
@@ -293,8 +301,7 @@ export default function HomePage() {
             lineHeight: 1.6,
           }}
         >
-          Décris ton projet, réponds à quelques questions : en quelques minutes, tu reçois un avis honnête, les
-          premières étapes de ton plan et ce qu&apos;il faut chiffrer avant de te lancer. Gratuit, sans inscription.
+          {t.heroSubtitle}
         </p>
 
         {heroImageUrl && (
@@ -315,12 +322,12 @@ export default function HomePage() {
 
         {monthlyCount !== null && (
           <div style={{ marginTop: 10, fontSize: 12, color: "var(--line)" }}>
-            +<AnimatedNumber value={monthlyCount} /> projets déjà analysés ce mois-ci
+            +<AnimatedNumber value={monthlyCount} /> {t.monthlyCountSuffix}
           </div>
         )}
 
         <div style={{ display: "flex", gap: 26, marginTop: 34, flexWrap: "wrap", justifyContent: "center" }}>
-          {["Décris ton projet", "Réponds à quelques questions", "Reçois ton avis et ton plan"].map((s, i) => (
+          {t.heroSteps.map((s, i) => (
             <div key={s} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--muted)" }}>
               <span
                 style={{
@@ -343,12 +350,12 @@ export default function HomePage() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 42, fontSize: 13, color: "var(--muted)" }}>
-          C&apos;est comment ton prénom ?
+          {t.firstNameQuestion}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={16}
-            placeholder="Prénom"
+            placeholder={t.firstNamePlaceholder}
             style={{
               background: "transparent",
               border: "none",
@@ -372,7 +379,7 @@ export default function HomePage() {
               <textarea
                 value={idea}
                 onChange={(e) => setIdea(e.target.value)}
-                placeholder="Ex : ouvrir un magasin de matériel de plongée à Saint-Étienne, ou donner des cours de maths à mon compte…"
+                placeholder={t.ideaPlaceholder}
                 rows={2}
                 style={{
                   width: "100%",
@@ -392,7 +399,7 @@ export default function HomePage() {
                 className="btn-primary"
                 style={{ position: "absolute", right: 8, bottom: 8 }}
               >
-                {loading ? "Analyse..." : "Analyser →"}
+                {loading ? t.analyzing : t.analyze}
               </button>
             </div>
           )}
@@ -401,13 +408,13 @@ export default function HomePage() {
             <div className="panel" style={{ padding: 20, borderRadius: 16 }}>
               {(currentQuestion || loading) && (
                 <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
-                  {qaHistory.length === 0 ? "Une question, puis ton plan s'affiche" : "Ton plan arrive"}
+                  {qaHistory.length === 0 ? t.firstQuestionHint : t.planComing}
                 </div>
               )}
-              {qaHistory.map((t, i) => (
+              {qaHistory.map((turn, i) => (
                 <div key={i} style={{ marginBottom: 14, fontSize: 13.5 }}>
-                  <div style={{ color: "var(--muted)", marginBottom: 4 }}>{t.question}</div>
-                  <div style={{ color: "var(--text)" }}>→ {t.answer}</div>
+                  <div style={{ color: "var(--muted)", marginBottom: 4 }}>{turn.question}</div>
+                  <div style={{ color: "var(--text)" }}>→ {turn.answer}</div>
                 </div>
               ))}
 
@@ -415,7 +422,7 @@ export default function HomePage() {
                 <div>
                   <div style={{ fontSize: 14.5, marginBottom: 6 }}>{currentQuestion}</div>
                   <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>
-                    Quelques mots suffisent : tu pourras préciser ensuite, directement sur ton plan.
+                    {t.answerHint}
                   </div>
                   {clarityError && (
                     <div
@@ -445,7 +452,7 @@ export default function HomePage() {
                           handleAnswerSubmit();
                         }
                       }}
-                      placeholder="Ta réponse... (Maj+Entrée pour aller à la ligne)"
+                      placeholder={t.answerPlaceholder}
                       rows={3}
                       style={{
                         flex: 1,
@@ -471,7 +478,7 @@ export default function HomePage() {
                 </div>
               )}
 
-              {loading && <GenerationProgress seconds={waitSeconds} firstCall={qaHistory.length === 0 && !currentQuestion} />}
+              {loading && <GenerationProgress t={t} seconds={waitSeconds} firstCall={qaHistory.length === 0 && !currentQuestion} />}
             </div>
           )}
 
@@ -495,7 +502,7 @@ export default function HomePage() {
                 </div>
               ))}
               <div style={{ fontSize: 11, color: "var(--muted)", textAlign: "center" }}>
-                Ton schéma se construit en tâche de fond...
+                {t.schemaBuilding}
               </div>
             </div>
           )}
@@ -510,13 +517,13 @@ export default function HomePage() {
           {needsAccount && (
             <div style={{ textAlign: "center", marginTop: 12 }}>
               <Link href="/signup" className="btn-primary" style={{ display: "inline-block" }}>
-                Créer mon compte et continuer →
+                {t.createAccount}
               </Link>
             </div>
           )}
           {!started && (
             <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", marginTop: 12 }}>
-              Aucune carte bancaire nécessaire pour voir ton plan
+              {t.noCard}
             </div>
           )}
         </div>
@@ -535,63 +542,50 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Exemple d&apos;analyse (projet de démonstration)
+          {t.exampleEyebrow}
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 10 }}>
-          Voici ce que tu reçois en quelques minutes
+          {t.exampleTitle}
         </h2>
         <p style={{ textAlign: "center", fontSize: 13.5, color: "var(--muted)", maxWidth: 620, margin: "0 auto 28px", lineHeight: 1.6 }}>
-          Thomas, plongeur depuis 8 ans, veut ouvrir un magasin de matériel de plongée à Saint-Étienne avec 30 000 €
-          d&apos;économies. Après quelques questions, Spark Idea lui a répondu ceci.
+          {t.exampleIntro}
         </p>
 
         <div style={{ maxWidth: 940, margin: "0 auto", display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center" }}>
           <div className="panel" style={{ flex: "1 1 300px", maxWidth: 440, padding: "20px 22px", borderColor: "rgba(var(--warning-rgb), 0.5)" }}>
             <div style={{ fontSize: 10.5, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--warning)", fontWeight: 600, marginBottom: 10 }}>
-              Avis Spark Idea · 5,4/10
+              {t.exampleVerdictLabel}
             </div>
             <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "var(--text-soft)" }}>
-              « Ton projet tient sur une logique solide : combiner vente, gonflage, révision de détendeurs et location en
-              périphérie de Saint-Étienne, là où les clubs s&apos;entraînent. Mais quelques réalités méritent d&apos;être
-              posées clairement. Avec 30 000 euros d&apos;apport, tu devras emprunter une part significative pour couvrir
-              le local, le compresseur, le stock initial et le fonds de roulement… »
+              {t.exampleVerdict}
             </p>
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)", fontSize: 12.5, color: "var(--line)" }}>
-              Forfait conseillé : Pro, pour préparer le dossier à présenter à la banque.
+              {t.examplePlanAdvice}
             </div>
           </div>
 
           <div className="panel" style={{ flex: "1 1 300px", maxWidth: 440, padding: "20px 22px" }}>
             <div style={{ fontSize: 10.5, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 12 }}>
-              Son plan d&apos;action
+              {t.examplePlanLabel}
             </div>
             <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
-              {[
-                "Valider la demande locale avant tout",
-                "Chiffrer précisément le budget réel",
-                "Obtenir les agréments obligatoires",
-                "Les clubs locaux : ton levier principal",
-                "Zéro expérience commerce : un angle mort réel",
-              ].map((t) => (
-                <li key={t} style={{ fontSize: 13.5, color: "var(--text-soft)", paddingLeft: 18, position: "relative" }}>
+              {t.examplePlanItems.map((item) => (
+                <li key={item} style={{ fontSize: 13.5, color: "var(--text-soft)", paddingLeft: 18, position: "relative" }}>
                   <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>→</span>
-                  {t}
+                  {item}
                 </li>
               ))}
             </ul>
             <div style={{ fontSize: 12.5, color: "var(--text-soft)", lineHeight: 1.6, padding: "10px 12px", borderRadius: 10, background: "rgba(var(--tint-rgb), 0.04)" }}>
-              <strong>Étape 1 du budget :</strong> local en périphérie (100-150 m² avec réserve, ventilation pour le
-              compresseur) : compte 3 à 6 mois de loyer d&apos;avance + dépôt de garantie, soit 4 000 à 8 000 € rien que
-              pour l&apos;entrée dans les lieux.
+              <strong>{t.exampleBudgetLabel}</strong> {t.exampleBudgetText}
             </div>
             <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 10 }}>
-              🔒 + 4 étapes détaillées par fiche avec l&apos;essai gratuit
+              {t.exampleLocked}
             </div>
           </div>
         </div>
         <p style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", marginTop: 16 }}>
-          Extrait d&apos;une analyse réelle générée par Spark Idea pour un projet de test. Les montants sont des
-          estimations à vérifier avec des devis et un expert-comptable.
+          {t.exampleDisclaimer}
         </p>
       </section>
 
@@ -607,26 +601,13 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Pour qui
+          {t.forWhoEyebrow}
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 26 }}>
-          Fait pour toi si…
+          {t.forWhoTitle}
         </h2>
         <div style={{ maxWidth: 940, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
-          {[
-            {
-              title: "Tu veux quitter ton job pour te lancer",
-              text: "Rupture conventionnelle, chômage, aides à la création : tu veux savoir si ton projet peut te faire vivre avant de sauter le pas.",
-            },
-            {
-              title: "Tu as un projet près de chez toi",
-              text: "Un commerce, un atelier, des cours, un service : tu veux savoir où t'installer, combien prévoir et par où commencer.",
-            },
-            {
-              title: "Tu veux tester une idée avant d'y mettre ton argent",
-              text: "Un avis franc sur ce qui tient et ce qui coince, avant de signer un bail ou de demander un prêt.",
-            },
-          ].map((item) => (
+          {t.forWhoItems.map((item) => (
             <div key={item.title} className="panel" style={{ padding: "18px 20px" }}>
               <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 8 }}>{item.title}</div>
               <div style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>{item.text}</div>
@@ -650,10 +631,10 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Comment ça marche
+          {t.howEyebrow}
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 40 }}>
-          Ton idée, transformée étape par étape
+          {t.howTitle}
         </h2>
 
         <div
@@ -668,8 +649,6 @@ export default function HomePage() {
         >
           {[
             {
-              title: "Idée",
-              desc: "Tu décris ton projet en une phrase.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <path d="M13 4a7 7 0 0 0-4 12.7V19a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 13 4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -678,8 +657,6 @@ export default function HomePage() {
               ),
             },
             {
-              title: "Analyse",
-              desc: "Spark étudie marché, cible, concurrence, monétisation.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.4" />
@@ -688,8 +665,6 @@ export default function HomePage() {
               ),
             },
             {
-              title: "Schéma",
-              desc: "Un plan visuel structuré : forces, risques, opportunités.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <circle cx="13" cy="6" r="3" stroke="currentColor" strokeWidth="1.4" />
@@ -700,8 +675,6 @@ export default function HomePage() {
               ),
             },
             {
-              title: "Quêtes",
-              desc: "Des actions concrètes chaque jour, techniques et marketing.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <rect x="4" y="4" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="1.4" />
@@ -710,8 +683,6 @@ export default function HomePage() {
               ),
             },
             {
-              title: "Assistant",
-              desc: "Spark, ton assistant, connaît ton projet en permanence et t'aide à chaque étape.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <path d="M5 6h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H12l-5 4v-4H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -719,8 +690,6 @@ export default function HomePage() {
               ),
             },
             {
-              title: "Progression",
-              desc: "Tu suis tes clients, ton revenu, ton avancée réelle.",
               icon: (
                 <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
                   <path d="M3 20h20" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
@@ -728,7 +697,9 @@ export default function HomePage() {
                 </svg>
               ),
             },
-          ].map((step, i) => (
+          ]
+            .map((s, i) => ({ title: t.howSteps[i]?.title ?? "", desc: t.howSteps[i]?.desc ?? "", icon: s.icon }))
+            .map((step, i) => (
             <div key={step.title} style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <div
                 className="panel"
@@ -785,13 +756,13 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Ce que tu as à l&apos;intérieur
+          {t.insideEyebrow}
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 10 }}>
-          Une simple conversation te répond. Spark Idea te fait avancer.
+          {t.insideTitle}
         </h2>
         <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)", maxWidth: 560, margin: "0 auto 34px", lineHeight: 1.65 }}>
-          Un plan, des actions chaque jour, Spark qui connaît ton projet et un suivi de tes vrais résultats : tout est au même endroit.
+          {t.insideIntro}
         </p>
 
         <div
@@ -803,38 +774,7 @@ export default function HomePage() {
             gap: 14,
           }}
         >
-          {[
-            {
-              tag: "Le plan",
-              title: "Une analyse complète, pas un avis en une phrase",
-              text: "Un score sur 6 critères, un verdict honnête et une analyse stratégique en 10 points : marché, cible, concurrence, monétisation, acquisition, risques et opportunités.",
-            },
-            {
-              tag: "La carte",
-              title: "Ton projet sur une carte mentale interactive",
-              text: "Déplace les éléments, zoome, et repère d'un coup d'œil ce qui est à faire, les risques et les points forts. Quand Spark te propose un nouvel élément, c'est toi qui décides de l'ajouter ou non.",
-            },
-            {
-              tag: "Chaque jour",
-              title: "Des quêtes sur deux pistes : marketing et technique",
-              text: "Des actions concrètes à faire aujourd'hui, avec de nouvelles quêtes générées à mesure que tu avances. Plus de « par où je commence ? ».",
-            },
-            {
-              tag: "Spark",
-              title: "Spark, l'assistant qui connaît ton projet",
-              text: "Ton score, tes critères et tes quêtes en cours sont dans son contexte. Tes conversations sont gardées, tu peux joindre une capture d'écran et lui parler à la voix.",
-            },
-            {
-              tag: "Les résultats",
-              title: "Un objectif chiffré et un vrai suivi",
-              text: "Fixe une cible (clients, revenu ou audience), note tes résultats et vois ta progression : l'effort compte pour 40 %, les résultats réels pour 60 %. Objectif atteint ? Spark te propose trois nouveaux paliers.",
-            },
-            {
-              tag: "Pour présenter",
-              title: "Un dossier PDF et un lien de partage",
-              text: "Exporte ton plan en PDF pour le montrer à un associé, une banque ou un partenaire, ou envoie un lien de partage en lecture seule. Tes conversations et ton historique restent enregistrés.",
-            },
-          ].map((f) => (
+          {t.features.map((f) => (
             <div key={f.title} className="panel" style={{ padding: "22px 22px 24px", borderRadius: 16 }}>
               <div
                 style={{
@@ -858,7 +798,7 @@ export default function HomePage() {
         </div>
 
         <p style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", marginTop: 22 }}>
-          L&apos;export PDF est inclus à partir du forfait Pro.
+          {t.pdfNote}
         </p>
       </div>
 
@@ -874,10 +814,10 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Tarifs
+          {t.pricingEyebrow}
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 28 }}>
-          Choisis le forfait qui te correspond
+          {t.pricingTitle}
         </h2>
         <div style={{ maxWidth: 1000, margin: "0 auto" }}>
           <PricingPlans mode="display" />
@@ -946,38 +886,13 @@ export default function HomePage() {
         }}
       >
         <div style={{ textAlign: "center", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
-          Questions fréquentes
+          {t.faqEyebrow}
         </div>
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 28 }}>
-          Avant de te lancer
+          {t.faqTitle}
         </h2>
         <div style={{ maxWidth: 720, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
-          {[
-            {
-              q: "Est-ce vraiment gratuit pour commencer ?",
-              a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${TRIAL_DURATION_DAYS} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et Spark (1 projet, ${TRIAL_MESSAGE_LIMIT} messages avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
-            },
-            {
-              q: "Que se passe-t-il à la fin de l'essai ?",
-              a: "L'accès au tableau de bord est mis en pause jusqu'à ce que tu choisisses un forfait. Rien n'est facturé automatiquement, puisqu'aucune carte n'est demandée pour l'essai.",
-            },
-            {
-              q: "Puis-je changer ou arrêter mon abonnement ?",
-              a: "Oui, tu peux résilier depuis les réglages de ton compte : l'accès s'arrête immédiatement. En mensuel, il n'y a aucun engagement et le mois en cours n'est pas remboursé. En annuel, tu paies une fois pour 12 mois à un tarif plus avantageux ; si tu résilies, on te rembourse ce que tu as payé, moins un mois de forfait (ou moins le temps déjà utilisé, s'il est plus long).",
-            },
-            {
-              q: "D'où viennent les chiffres de mon plan ?",
-              a: "Ce sont des estimations construites à partir de tes réponses et de repères généraux du secteur. Elles te donnent un ordre de grandeur pour préparer ton projet ; avant de t'engager (bail, prêt, achats), vérifie-les avec des devis et un expert-comptable.",
-            },
-            {
-              q: "Est-ce que mes idées restent privées ?",
-              a: "Oui. Ton projet n'est visible que par toi, sauf si tu crées toi-même un lien de partage. Il sert uniquement à générer ton analyse et ton plan. Le détail est expliqué dans la page Confidentialité.",
-            },
-            {
-              q: "Spark Idea me garantit-il le succès ?",
-              a: "Non, et personne ne peut le faire honnêtement. Spark Idea t'aide à structurer ton idée, à repérer les risques et à avancer chaque jour avec des actions concrètes.",
-            },
-          ].map((item) => (
+          {t.faq(TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT).map((item) => (
             <details key={item.q} className="panel" style={{ padding: "14px 18px", borderRadius: 12 }}>
               <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 500 }}>{item.q}</summary>
               <p style={{ marginTop: 10, fontSize: 13, color: "var(--muted)", lineHeight: 1.65 }}>{item.a}</p>
@@ -996,23 +911,15 @@ export default function HomePage() {
 // Au-delà, c'est la génération du plan complet (environ une minute) : on
 // montre une barre qui avance et ce qui se prépare, pour que le visiteur
 // sache que ça travaille et ne ferme pas l'onglet.
-const GENERATION_STEPS = [
-  "Je relis tes réponses…",
-  "J'évalue ton marché et ta cible…",
-  "Je repère la concurrence et ce qui peut te démarquer…",
-  "Je chiffre les grands postes de ton budget…",
-  "Je liste tes premières démarches…",
-  "Je construis ton plan d'action…",
-  "Je rédige mon avis honnête sur ton projet…",
-];
+// (Les étapes affichées sont dans lib/i18n-home.ts : generationSteps.)
 
-function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall: boolean }) {
+function GenerationProgress({ t, seconds, firstCall }: { t: HomeDict; seconds: number; firstCall: boolean }) {
   // Lecture de l'idée (quelques secondes) : on montre tout de suite que l'IA
   // travaille, avec une barre animée — jamais un écran figé.
   if (firstCall && seconds < 8) {
     return (
       <div>
-        <div style={{ fontSize: 13.5, color: "var(--text-soft)", marginBottom: 10 }}>Spark lit ton projet et prépare sa question…</div>
+        <div style={{ fontSize: 13.5, color: "var(--text-soft)", marginBottom: 10 }}>{t.progressReading}</div>
         <div style={{ height: 4, borderRadius: 999, background: "rgba(var(--tint-rgb), 0.08)", overflow: "hidden", position: "relative" }}>
           <div style={{ position: "absolute", top: 0, bottom: 0, width: "35%", borderRadius: 999, background: "linear-gradient(90deg, var(--line), var(--line2))", animation: "spark-indeterminate 1.3s ease-in-out infinite" }} />
         </div>
@@ -1020,15 +927,15 @@ function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall
       </div>
     );
   }
-  const stepIndex = Math.min(GENERATION_STEPS.length - 1, Math.floor((seconds - 8) / 9));
+  const stepIndex = Math.min(t.generationSteps.length - 1, Math.floor((seconds - 8) / 9));
   // Avance vite au début puis ralentit, sans jamais atteindre 100 % avant
   // la fin réelle.
   const percent = Math.min(95, Math.round(100 * (1 - Math.exp(-seconds / 45))));
   return (
     <div>
-      <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>Je prépare ton analyse complète</div>
+      <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>{t.progressTitle}</div>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
-        Une à deux minutes. Ne ferme pas cette page.
+        {t.progressDuration}
       </div>
       <div
         role="progressbar"
@@ -1047,7 +954,7 @@ function GenerationProgress({ seconds, firstCall }: { seconds: number; firstCall
           }}
         />
       </div>
-      <div style={{ fontSize: 13, color: "var(--text-soft)" }}>{GENERATION_STEPS[stepIndex]}</div>
+      <div style={{ fontSize: 13, color: "var(--text-soft)" }}>{t.generationSteps[stepIndex]}</div>
     </div>
   );
 }

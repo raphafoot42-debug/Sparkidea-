@@ -7,9 +7,12 @@ import type { BillingInterval, PlanKey } from "@/lib/plan-limits";
 import { TRIAL_REFUSED_MESSAGE } from "@/lib/trial-guard-messages";
 import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { TRIAL_DURATION_DAYS } from "@/lib/trial";
-import { TermsConsent, TERMS_REQUIRED_MESSAGE } from "@/components/TermsConsent";
+import { TermsConsent, TERMS_REQUIRED_MESSAGE, TERMS_REQUIRED_MESSAGE_EN } from "@/components/TermsConsent";
+import { useSiteLang } from "@/components/LangProvider";
 
 export default function PricingPage() {
+  const en = useSiteLang() === "en";
+  const termsMessage = en ? TERMS_REQUIRED_MESSAGE_EN : TERMS_REQUIRED_MESSAGE;
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [trialUsed, setTrialUsed] = useState(false);
@@ -34,19 +37,32 @@ export default function PricingPage() {
     }
     const refund = params.get("refund");
     if (refund === "error") {
-      setRefundNotice("Ton abonnement est résilié, mais le remboursement automatique a rencontré un problème. Contacte-nous : on te rembourse manuellement.");
+      setRefundNotice(
+        en
+          ? "Your subscription is cancelled, but the automatic refund ran into a problem. Contact us and we'll refund you manually."
+          : "Ton abonnement est résilié, mais le remboursement automatique a rencontré un problème. Contacte-nous : on te rembourse manuellement."
+      );
     } else if (params.get("canceled") === "1") {
-      setRefundNotice("Ton abonnement est bien résilié. Ton plan reste consultable en lecture seule depuis ton tableau de bord.");
+      setRefundNotice(
+        en
+          ? "Your subscription is cancelled. Your plan stays available read-only from your dashboard."
+          : "Ton abonnement est bien résilié. Ton plan reste consultable en lecture seule depuis ton tableau de bord."
+      );
     } else if (refund && Number(refund) > 0) {
       const euros = (Number(refund) / 100).toFixed(2).replace(".", ",");
-      setRefundNotice(`Ton abonnement est résilié. Un remboursement de ${euros} € a été émis : il arrive sur ta carte sous quelques jours.`);
+      setRefundNotice(
+        en
+          ? `Your subscription is cancelled. A refund of ${euros} € has been issued and will reach your card within a few days.`
+          : `Ton abonnement est résilié. Un remboursement de ${euros} € a été émis : il arrive sur ta carte sous quelques jours.`
+      );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleChoose(plan: PlanKey, interval: BillingInterval, termsOk: boolean = acceptTerms) {
     if (!termsOk) {
       setTermsHighlight(true);
-      setError(TERMS_REQUIRED_MESSAGE);
+      setError(termsMessage);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -100,7 +116,7 @@ export default function PricingPage() {
         return;
       }
       if (!res.ok || !data.url) {
-        setError(data.error ?? "Impossible de démarrer le paiement, réessaie dans un instant.");
+        setError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
         // Le message s'affiche en haut de la page : sur téléphone, sans ce
         // défilement, on ne le voyait pas (le bouton semblait ne rien faire).
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -116,7 +132,7 @@ export default function PricingPage() {
       }
       window.location.href = data.url;
     } catch {
-      setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      setError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setLoadingPlan(null);
@@ -146,11 +162,15 @@ export default function PricingPage() {
       <AnimatedGrid intensity="discrete" />
 
       <div style={{ position: "relative", zIndex: 2, textAlign: "center", marginBottom: 26 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 600, marginBottom: 6 }}>Choisis ton forfait</h1>
+        <h1 style={{ fontSize: 24, fontWeight: 600, marginBottom: 6 }}>{en ? "Choose your plan" : "Choisis ton forfait"}</h1>
         <div style={{ color: "var(--muted)", fontSize: 13 }}>
           {hasPendingIdea
-            ? "Ton idée est prête. Passe à l'étape suivante."
-            : "Plan, quêtes, concurrence réelle et Spark, ton assistant : choisis le niveau qui te va."}
+            ? en
+              ? "Your idea is ready. Take the next step."
+              : "Ton idée est prête. Passe à l'étape suivante."
+            : en
+              ? "Plan, quests, real competition and Spark, your assistant: pick the level that suits you."
+              : "Plan, quêtes, concurrence réelle et Spark, ton assistant : choisis le niveau qui te va."}
         </div>
       </div>
 
@@ -182,12 +202,26 @@ export default function PricingPage() {
           style={{ position: "relative", zIndex: 2, maxWidth: 560, padding: "16px 18px", marginBottom: 24, fontSize: 13.5, lineHeight: 1.6, textAlign: "center" }}
         >
           <div style={{ marginBottom: trialUsed ? 0 : 12 }}>
-            Les abonnements ouvrent très bientôt : on finalise l&apos;immatriculation de Spark Idea.
-            {trialUsed ? " Reviens dans quelques jours, ton compte est prêt." : ` En attendant, tout est accessible gratuitement pendant l'essai de ${TRIAL_DURATION_DAYS} jours.`}
+            {en
+              ? "Subscriptions open very soon: we're finalising Spark Idea's company registration."
+              : "Les abonnements ouvrent très bientôt : on finalise l'immatriculation de Spark Idea."}
+            {trialUsed
+              ? en
+                ? " Come back in a few days, your account is ready."
+                : " Reviens dans quelques jours, ton compte est prêt."
+              : en
+                ? ` Meanwhile, everything is free during the ${TRIAL_DURATION_DAYS}-day trial.`
+                : ` En attendant, tout est accessible gratuitement pendant l'essai de ${TRIAL_DURATION_DAYS} jours.`}
           </div>
           {!trialUsed && (
             <a href={hasPendingIdea ? "/welcome" : "/"} className="btn-primary" style={{ display: "inline-block" }}>
-              {hasPendingIdea ? "Commencer mon essai gratuit →" : "Analyser mon idée gratuitement →"}
+              {hasPendingIdea
+                ? en
+                  ? "Start my free trial →"
+                  : "Commencer mon essai gratuit →"
+                : en
+                  ? "Analyse my idea for free →"
+                  : "Analyser mon idée gratuitement →"}
             </a>
           )}
         </div>
@@ -213,7 +247,9 @@ export default function PricingPage() {
 
       {canceledNotice && !error && (
         <div className="panel" style={{ position: "relative", zIndex: 2, maxWidth: 560, padding: "12px 18px", marginBottom: 24, fontSize: 13, lineHeight: 1.55, textAlign: "center" }}>
-          Paiement annulé : rien n&apos;a été débité. Tu peux choisir un forfait quand tu veux.
+          {en
+            ? "Payment cancelled: nothing was charged. You can choose a plan whenever you like."
+            : "Paiement annulé : rien n'a été débité. Tu peux choisir un forfait quand tu veux."}
         </div>
       )}
 
@@ -238,11 +274,12 @@ export default function PricingPage() {
 
       <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 560, marginBottom: 22 }}>
         <TermsConsent
+          lang={en ? "en" : "fr"}
           checked={acceptTerms}
           highlight={termsHighlight}
           onChange={(v) => {
             setAcceptTerms(v);
-            if (v && error === TERMS_REQUIRED_MESSAGE) setError(null);
+            if (v && error === termsMessage) setError(null);
           }}
         />
       </div>

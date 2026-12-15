@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { AffitorTracker } from "@/components/AffitorTracker";
 import { Footer } from "@/components/Footer";
+import { LangProvider } from "@/components/LangProvider";
+import { SITE_LANG_COOKIE, toSiteLang } from "@/lib/site-lang";
 
 export const metadata: Metadata = {
   title: "Spark Idea — Ton idée, ta destinée",
@@ -30,8 +32,11 @@ export default async function RootLayout({
         ? "light"
         : "dark";
 
+  // Langue des pages publiques (bouton FR / EN), mémorisée sur l'appareil.
+  const lang = toSiteLang(cookies().get(SITE_LANG_COOKIE)?.value);
+
   return (
-    <html lang="fr" data-theme={theme}>
+    <html lang={lang} data-theme={theme}>
       <head>
         {/* Police d'icônes Tabler — utilisée sur les nœuds du schéma (MindMap.tsx) */}
         <link
@@ -41,8 +46,10 @@ export default async function RootLayout({
       </head>
       <body>
         <AffitorTracker />
-        {children}
-        <Footer />
+        <LangProvider lang={lang}>
+          {children}
+          <Footer />
+        </LangProvider>
       </body>
     </html>
   );

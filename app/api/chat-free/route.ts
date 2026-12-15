@@ -18,6 +18,7 @@ const BodySchema = z.object({
       .max(10),
   }).passthrough(),
   message: z.string().min(1).max(500),
+  lang: z.enum(["fr", "en"]).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await answerChatMessage(parsed.data.schema as unknown as SchemaResult, parsed.data.message);
+    const result = await answerChatMessage(parsed.data.schema as unknown as SchemaResult, parsed.data.message, [], undefined, null, { language: parsed.data.lang });
     return NextResponse.json(result);
   } catch (err) {
     console.error("Erreur chat gratuit :", err);

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSiteLang } from "@/components/LangProvider";
 
 // Pied de page des pages publiques : liens légaux obligatoires + contact.
 // Masqué dans l'espace connecté (dashboard, carte mentale plein écran),
@@ -9,15 +10,18 @@ import { usePathname } from "next/navigation";
 const HIDDEN_PREFIXES = ["/dashboard", "/result", "/admin", "/share"];
 
 const LINKS = [
-  { href: "/mentions-legales", label: "Mentions légales" },
-  { href: "/cgv", label: "CGV" },
-  { href: "/confidentialite", label: "Confidentialité" },
-  { href: "/cookies", label: "Cookies" },
-  { href: "/contact", label: "Contact" },
+  { href: "/mentions-legales", label: "Mentions légales", en: "Legal notice" },
+  { href: "/cgv", label: "CGV", en: "Terms of sale" },
+  { href: "/confidentialite", label: "Confidentialité", en: "Privacy" },
+  { href: "/cookies", label: "Cookies", en: "Cookies" },
+  { href: "/contact", label: "Contact", en: "Contact" },
 ];
 
 export function Footer() {
   const pathname = usePathname() || "/";
+  // Anglais seulement sur les pages traduites (accueil et forfaits).
+  const siteLang = useSiteLang();
+  const en = siteLang === "en" && (pathname === "/" || pathname === "/pricing");
   if (HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
 
   return (
@@ -44,10 +48,10 @@ export function Footer() {
         <div style={{ fontSize: 13, fontWeight: 600 }}>
           ◆ Spark Idea <span style={{ color: "var(--muted)", fontWeight: 400 }}>· © {new Date().getFullYear()}</span>
         </div>
-        <nav style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }} aria-label="Informations légales">
+        <nav style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }} aria-label={en ? "Legal information" : "Informations légales"}>
           {LINKS.map((link) => (
             <Link key={link.href} href={link.href} style={{ fontSize: 12.5, color: "var(--muted)" }}>
-              {link.label}
+              {en ? link.en : link.label}
             </Link>
           ))}
         </nav>

@@ -230,12 +230,16 @@ const ClarityResultSchema = z.union([
 
 export async function checkAnswerClarity(
   question: string,
-  answer: string
+  answer: string,
+  language?: string | null
 ): Promise<{ clear: boolean; reason?: string }> {
   // Filtre rapide côté code avant même d'appeler l'IA : évite un appel pour
   // une réponse manifestement vide.
   if (answer.trim().length < 3) {
-    return { clear: false, reason: "Ta réponse est trop courte, développe un peu." };
+    return {
+      clear: false,
+      reason: language === "en" ? "Your answer is too short, tell me a bit more." : "Ta réponse est trop courte, développe un peu.",
+    };
   }
 
   const system = `Question posée au client : "${question}"
@@ -252,7 +256,7 @@ Sois raisonnable : n'exige pas un roman, juste une info réelle et sur le sujet.
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 150,
-    system,
+    system: system + replyLanguageLine(language),
     messages: [{ role: "user", content: "Juge et réponds au format demandé." }],
   });
 
@@ -274,7 +278,8 @@ Sois raisonnable : n'exige pas un roman, juste une info réelle et sur le sujet.
 
 export async function askClarifyingQuestion(
   ideaText: string,
-  qaHistory: QaTurn[]
+  qaHistory: QaTurn[],
+  language?: string | null
 ): Promise<{ done: boolean; question?: string }> {
   const historyText =
     qaHistory.length === 0
@@ -312,7 +317,7 @@ RÈGLES :
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 300,
-    system,
+    system: system + replyLanguageLine(language),
     messages: [{ role: "user", content: "Décide et réponds au format demandé." }],
   });
 
@@ -340,7 +345,7 @@ RÈGLES :
 // résultat/gain, dit franchement si le potentiel est limité, et propose une
 // piste alternative cohérente avec le profil de l'utilisateur.
 // ---------------------------------------------------------------------------
-export async function generateVerdict(schema: SchemaResult, qaHistory: QaTurn[]): Promise<string> {
+export async function generateVerdict(schema: SchemaResult, qaHistory: QaTurn[], language?: string | null): Promise<string> {
   const answersText =
     qaHistory.length === 0
       ? "(aucune réponse donnée)"
@@ -368,7 +373,7 @@ Rédige un verdict honnête et personnalisé (120 à 180 mots, texte brut, pas d
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 500,
-    system,
+    system: system + replyLanguageLine(language),
     messages: [{ role: "user", content: "Rédige le verdict maintenant." }],
   });
 
@@ -381,11 +386,11 @@ Rédige un verdict honnête et personnalisé (120 à 180 mots, texte brut, pas d
   return textBlock.text.trim();
 }
 
-export async function generateSchema(ideaText: string): Promise<SchemaResult> {
+export async function generateSchema(ideaText: string, language?: string | null): Promise<SchemaResult> {
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 6000,
-    system: buildSystemPrompt(),
+    system: buildSystemPrompt() + replyLanguageLine(language),
     messages: [{ role: "user", content: ideaText }],
   });
 

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSiteLang } from "@/components/LangProvider";
 import {
-  PLAN_CATALOG,
+  planCatalogFor,
   PLAN_PRICES,
   formatEuro,
   maxYearlyDiscountPercent,
@@ -31,6 +32,8 @@ const ORDER: PlanKey[] = ["STARTER", "PRO", "STUDIO"];
 // d'accueil et /pricing ne peuvent plus diverger l'une de l'autre.
 export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
   const [billing, setBilling] = useState<BillingInterval>("monthly");
+  const en = useSiteLang() === "en";
+  const catalog = planCatalogFor(en ? "en" : "fr");
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -44,7 +47,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
           marginBottom: 14,
         }}
         role="group"
-        aria-label="Période de facturation"
+        aria-label={en ? "Billing period" : "Période de facturation"}
       >
         {(["monthly", "yearly"] as const).map((value) => {
           const active = billing === value;
@@ -65,21 +68,31 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 background: active ? "linear-gradient(90deg, var(--line), var(--line2))" : "transparent",
               }}
             >
-              {value === "monthly" ? "Mensuel" : `Annuel · jusqu'à -${maxYearlyDiscountPercent()} %`}
+              {value === "monthly" ? (en ? "Monthly" : "Mensuel") : en ? `Yearly · up to -${maxYearlyDiscountPercent()}%` : `Annuel · jusqu'à -${maxYearlyDiscountPercent()} %`}
             </button>
           );
         })}
       </div>
 
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 30, textAlign: "center", maxWidth: 520, lineHeight: 1.6 }}>
-        {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes quêtes, ta concurrence
-        réelle et Spark (1 projet, {TRIAL_MESSAGE_LIMIT} messages avec Spark). Le PDF pour la banque et le plan approfondi
-        chiffré sont réservés aux abonnés.
+        {en ? (
+          <>
+            {TRIAL_DURATION_DAYS}-day free trial, no credit card: your full plan, your quests, your real competition and
+            Spark (1 project, {TRIAL_MESSAGE_LIMIT} messages with Spark). The bank-ready PDF and the detailed financial plan
+            are for subscribers.
+          </>
+        ) : (
+          <>
+            {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes quêtes, ta concurrence
+            réelle et Spark (1 projet, {TRIAL_MESSAGE_LIMIT} messages avec Spark). Le PDF pour la banque et le plan approfondi
+            chiffré sont réservés aux abonnés.
+          </>
+        )}
       </div>
 
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", width: "100%" }}>
         {ORDER.map((key) => {
-          const plan = PLAN_CATALOG[key];
+          const plan = catalog[key];
           const price = PLAN_PRICES[key];
           const yearly = billing === "yearly";
           return (
@@ -139,13 +152,17 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
               <div style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
                 {formatEuro(yearly ? price.yearly : price.monthly)}{" "}
                 <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 400 }}>
-                  / {yearly ? "an" : "mois"}
+                  / {yearly ? (en ? "year" : "an") : en ? "month" : "mois"}
                 </span>
               </div>
               <div style={{ fontSize: 12, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 18 }}>
                 {yearly
-                  ? `soit ${formatEuro(yearlyPerMonth(key))} / mois · ${formatEuro(yearlySavings(key))} économisés`
-                  : "Sans engagement, résiliable à tout moment"}
+                  ? en
+                    ? `i.e. ${formatEuro(yearlyPerMonth(key))} / month · ${formatEuro(yearlySavings(key))} saved`
+                    : `soit ${formatEuro(yearlyPerMonth(key))} / mois · ${formatEuro(yearlySavings(key))} économisés`
+                  : en
+                    ? "No commitment, cancel anytime"
+                    : "Sans engagement, résiliable à tout moment"}
               </div>
 
               <ul
@@ -173,7 +190,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                   className={plan.highlight ? "btn-primary" : "btn-secondary"}
                   style={{ width: "100%" }}
                 >
-                  {loadingPlan === key ? "..." : `Choisir ${plan.name}`}
+                  {loadingPlan === key ? "..." : en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
                 </button>
               )}
             </div>
@@ -192,9 +209,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
           color: "var(--muted)",
         }}
       >
-        <span>🔒 Paiement sécurisé par Stripe</span>
-        <span>↩️ Résiliable en 1 clic depuis ton compte</span>
-        <span>🔗 Partage ton projet par un lien avec qui tu veux</span>
+        <span>{en ? "🔒 Secure payment by Stripe" : "🔒 Paiement sécurisé par Stripe"}</span>
+        <span>{en ? "↩️ Cancel in 1 click from your account" : "↩️ Résiliable en 1 clic depuis ton compte"}</span>
+        <span>{en ? "🔗 Share your project with anyone via a link" : "🔗 Partage ton projet par un lien avec qui tu veux"}</span>
       </div>
 
       <Link
@@ -212,8 +229,10 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
           textAlign: "center",
         }}
       >
-        <span style={{ color: "var(--muted)" }}>Aucun forfait ne te correspond ?</span>
-        <span style={{ color: "var(--line)", fontWeight: 600 }}>Compose ton abonnement, au prix que tu choisis →</span>
+        <span style={{ color: "var(--muted)" }}>{en ? "None of these plans fits you?" : "Aucun forfait ne te correspond ?"}</span>
+        <span style={{ color: "var(--line)", fontWeight: 600 }}>
+          {en ? "Build your own plan, at the price you choose →" : "Compose ton abonnement, au prix que tu choisis →"}
+        </span>
       </Link>
     </div>
   );
