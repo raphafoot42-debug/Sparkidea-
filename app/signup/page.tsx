@@ -133,6 +133,13 @@ export default function SignupPage() {
           {loading ? "..." : "Continuer"}
         </button>
 
+        <div style={{ textAlign: "center", marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
+          Déjà un compte ?{" "}
+          <Link href="/login" style={{ color: "var(--line)", fontWeight: 600 }}>
+            Se connecter
+          </Link>
+        </div>
+
         <div style={{ textAlign: "center", marginTop: 12 }}>
           <Link href={backUrl} style={{ fontSize: 12, color: "var(--muted)" }}>
             ← Revenir en arrière

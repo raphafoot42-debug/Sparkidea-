@@ -94,6 +94,13 @@ export default function LoginPage() {
             Mot de passe oublié ?
           </a>
         </div>
+        <div style={{ textAlign: "center", marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
+          Pas encore de compte ?{" "}
+          <a href="/signup" style={{ color: "var(--line)", fontWeight: 600, textDecoration: "none" }}>
+            Créer un compte
+          </a>
+        </div>
+
         <div style={{ textAlign: "center", marginTop: 16 }}>
           <a
             href="/"
