@@ -7,7 +7,11 @@ import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { CompetitionSpace } from "@/components/CompetitionSpace";
 import { marketRightsFor, nextRefreshAt } from "@/lib/market-watch";
-import type { MarketScan } from "@/lib/market-types";
+import { hideLockedEvents, type MarketScan } from "@/lib/market-types";
+import { ensureMarketExtras } from "@/lib/competitors";
+
+// Lecture des chiffres et du BODACC à la première visite : on laisse le temps.
+export const maxDuration = 30;
 
 // Espace « Concurrence » : un onglet du tableau de bord, par projet.
 export default async function CompetitionPage({ searchParams }: { searchParams: { idea?: string } }) {
@@ -47,6 +51,27 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
     market = null;
   }
 
+  // Chiffres du marché et annonces BODACC : ajoutés aux projets qui ne les
+  // ont pas encore, et relus au plus une fois par semaine. Gratuit, sans IA.
+  const extras = await ensureMarketExtras(market);
+  if (extras) {
+    market = extras;
+    try {
+      const fresh = await db.idea.findUnique({ where: { id: idea.id }, select: { schemaData: true } });
+      const latest = fresh ? (JSON.parse(fresh.schemaData) as Record<string, unknown>) : null;
+      const latestMarket = latest?.market as MarketScan | undefined;
+      // On n'écrit que si la recherche n'a pas changé entre-temps.
+      if (latest && latestMarket && latestMarket.fetchedAt === extras.fetchedAt) {
+        await db.idea.update({
+          where: { id: idea.id },
+          data: { schemaData: JSON.stringify({ ...latest, market: { ...latestMarket, figures: extras.figures, events: extras.events, eventsCheckedAt: extras.eventsCheckedAt } }) },
+        });
+      }
+    } catch (err) {
+      console.error("[concurrence] Enregistrement des chiffres impossible (non bloquant) :", err);
+    }
+  }
+
   const rights = marketRightsFor(user);
   const next = nextRefreshAt(market, rights);
 
@@ -73,7 +98,7 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
           key={idea.id}
           ideaId={idea.id}
           projectTitle={projectTitle}
-          initialMarket={market}
+          initialMarket={market ? hideLockedEvents(market, rights.level < 1) : null}
           rights={rights}
           initialNextRefreshAt={next ? next.toISOString() : null}
         />

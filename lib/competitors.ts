@@ -1,6 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { MarketBusiness, MarketGroup, MarketQuery, MarketScan } from "./market-types";
+import type {
+  CompetitorEvent,
+  LocalFigures,
+  MarketBusiness,
+  MarketGroup,
+  MarketQuery,
+  MarketScan,
+} from "./market-types";
+import { EVENT_LABELS, readFigures } from "./market-types";
 
 // ---------------------------------------------------------------------------
 // Concurrence RÉELLE près de chez le client, à partir de sources publiques :
@@ -170,6 +178,157 @@ async function searchDirectory(
 
 type ScanOptions = { wideZone?: boolean; since?: string };
 
+// ---------------------------------------------------------------------------
+// « Ton marché en chiffres » : population de la commune et du département
+// (geo.api.gouv.fr, chiffres INSEE) et nombre d'entreprises de l'activité
+// principale dans le département (annuaire). Gratuit, sans IA, sans clé.
+// ---------------------------------------------------------------------------
+const FIGURES_SOURCE =
+  "Populations INSEE (geo.api.gouv.fr) et Annuaire des entreprises (recherche-entreprises.api.gouv.fr)";
+
+async function fetchFigures(query: MarketQuery, cityCount: number | null): Promise<LocalFigures | null> {
+  const activity = query.activities[0];
+  if (!activity) return null;
+  const { commune } = query;
+  const [city, deptCommunes, dept] = await Promise.all([
+    fetchJson(`https://geo.api.gouv.fr/communes/${encodeURIComponent(commune.code)}?fields=population,surface`, 5000),
+    fetchJson(`https://geo.api.gouv.fr/departements/${encodeURIComponent(commune.codeDepartement)}/communes?fields=population`, 5000),
+    fetchJson(
+      `https://recherche-entreprises.api.gouv.fr/search?${new URLSearchParams({
+        activite_principale: activity.naf,
+        departement: commune.codeDepartement,
+        etat_administratif: "A",
+        per_page: "1",
+      }).toString()}`,
+      5000
+    ),
+  ]);
+  const c = (city ?? {}) as { population?: unknown; surface?: unknown };
+  const population = typeof c.population === "number" && c.population > 0 ? c.population : null;
+  // surface : en hectares dans geo.api.gouv.fr.
+  const areaKm2 = typeof c.surface === "number" && c.surface > 0 ? Math.round(c.surface) / 100 : null;
+  let deptPopulation: number | null = null;
+  if (Array.isArray(deptCommunes)) {
+    const sum = deptCommunes.reduce(
+      (acc: number, x) => acc + (typeof (x as { population?: unknown }).population === "number" ? ((x as { population: number }).population) : 0),
+      0
+    );
+    deptPopulation = sum > 0 ? sum : null;
+  }
+  const d = (dept ?? {}) as { total_results?: unknown };
+  const deptCount = typeof d.total_results === "number" ? d.total_results : null;
+  if (population === null && deptCount === null) return null;
+  return {
+    population,
+    areaKm2,
+    deptPopulation,
+    activityLabel: activity.label,
+    cityCount,
+    deptCount,
+    source: FIGURES_SOURCE,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Événements officiels chez les concurrents de la liste, sur 12 mois, lus
+// dans le BODACC (journal officiel des annonces commerciales, gratuit) :
+// procédures collectives, ventes de fonds, fermetures. On cherche par numéro
+// SIREN des entreprises déjà affichées, et on n'affiche que le nom de NOTRE
+// liste (jamais le nom d'une personne publié au BODACC).
+// ---------------------------------------------------------------------------
+const BODACC_URL =
+  "https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records";
+const EVENT_KINDS: CompetitorEvent["kind"][] = ["collective", "vente", "radiation", "conciliation"];
+
+
+async function fetchEvents(market: MarketScan): Promise<CompetitorEvent[] | null> {
+  const bySiren = new Map<string, MarketBusiness>();
+  for (const g of market.groups) {
+    for (const b of g.items) {
+      const siren = b.siret.slice(0, 9);
+      if (/^\d{9}$/.test(siren) && !bySiren.has(siren)) bySiren.set(siren, b);
+    }
+  }
+  if (bySiren.size === 0) return [];
+  const sirens = Array.from(bySiren.keys()).slice(0, 80);
+  const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const where =
+    `registre in (${sirens.map((s) => `"${s}"`).join(",")})` +
+    ` and familleavis in (${EVENT_KINDS.map((k) => `"${k}"`).join(",")})` +
+    ` and dateparution >= date'${since}'`;
+  const qs = new URLSearchParams({
+    where,
+    select: "dateparution,familleavis,registre,url_complete",
+    order_by: "dateparution desc",
+    limit: "50",
+  });
+  const data = (await fetchJson(`${BODACC_URL}?${qs.toString()}`, 6000)) as {
+    results?: { dateparution?: string; familleavis?: string; registre?: string[]; url_complete?: string }[];
+  } | null;
+  if (!data || !Array.isArray(data.results)) return null;
+  const events: CompetitorEvent[] = [];
+  const seen = new Set<string>();
+  for (const r of data.results) {
+    const kind = r.familleavis as CompetitorEvent["kind"];
+    if (!EVENT_KINDS.includes(kind)) continue;
+    const siren = (r.registre ?? []).map((x) => x.replace(/\s/g, "")).find((x) => bySiren.has(x));
+    const url = typeof r.url_complete === "string" && r.url_complete.startsWith("https://www.bodacc.fr/") ? r.url_complete : null;
+    if (!siren || !url || typeof r.dateparution !== "string") continue;
+    const key = `${siren}-${kind}-${r.dateparution}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const b = bySiren.get(siren)!;
+    events.push({ siret: b.siret, name: b.name, kind, date: r.dateparution.slice(0, 10), url });
+  }
+  return events;
+}
+
+const EVENTS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Paris, Lyon et Marseille : l'annuaire range les entreprises par
+// arrondissement, la recherche sur la commune entière renvoie donc 0. On ne
+// donne pas ce faux zéro (ni à l'écran, ni à Spark).
+const COMMUNES_BY_ARRONDISSEMENT = new Set(["75056", "69123", "13055"]);
+function cityCountOrNull(communeCode: string, count: number | null): number | null {
+  if (count === null) return null;
+  if (count === 0 && COMMUNES_BY_ARRONDISSEMENT.has(communeCode)) return null;
+  return count;
+}
+
+// Complète une recherche existante avec les chiffres du marché (s'ils
+// manquent) et les événements BODACC (relus au plus une fois par semaine).
+// Gratuit, sans IA. Renvoie null si rien n'a changé ; ne lève jamais d'erreur.
+export async function ensureMarketExtras(market: MarketScan | null | undefined): Promise<MarketScan | null> {
+  if (!market || market.groups.length === 0) return null;
+  try {
+    const needFigures = !market.figures && !!market.query;
+    const checked = market.eventsCheckedAt ? new Date(market.eventsCheckedAt).getTime() : 0;
+    const needEvents = !Number.isFinite(checked) || Date.now() - checked > EVENTS_MAX_AGE_MS;
+    if (!needFigures && !needEvents) return null;
+    const q = market.query;
+    const first = q?.activities[0];
+    const cityGroup = q && first ? market.groups.find((g) => !g.wide && g.label === `${first.label} à ${q.commune.nom}`) : undefined;
+    const cityCount = q ? cityCountOrNull(q.commune.code, cityGroup ? cityGroup.total : null) : null;
+    const [figures, events] = await Promise.all([
+      needFigures && market.query
+        ? withTimeout(fetchFigures(market.query, cityCount), 6000)
+        : Promise.resolve(null),
+      needEvents ? withTimeout(fetchEvents(market), 7000) : Promise.resolve(null),
+    ]);
+    if (!figures && events === null) return null;
+    const next: MarketScan = { ...market };
+    if (figures) next.figures = figures;
+    if (events !== null) {
+      next.events = events;
+      next.eventsCheckedAt = new Date().toISOString();
+    }
+    return next;
+  } catch (err) {
+    console.error("[competitors] Chiffres / BODACC indisponibles (non bloquant) :", err);
+    return null;
+  }
+}
+
 // Lance la recherche dans l'annuaire à partir d'une requête déjà connue
 // (activités, mot-clé, commune). Toutes les recherches partent EN MÊME TEMPS,
 // puis on assemble les groupes dans l'ordre : activités dans la ville, mot-clé
@@ -180,6 +339,9 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
   const seen = new Set<string>();
   const since = options.since;
 
+  // Chiffres du marché lancés en même temps, mais on ne les attend que 1,5 s
+  // de plus que l'annuaire : ils ne doivent jamais faire perdre la recherche.
+  const figuresPromise = withTimeout(fetchFigures(query, null), 6000).catch(() => null);
   const [activityResults, keywordResult, wideResults] = await Promise.all([
     Promise.all(
       activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }, since, 8))
@@ -193,6 +355,7 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
         )
       : Promise.resolve([]),
   ]);
+  const figures = await withTimeout(figuresPromise, 1500);
 
   activities.forEach((activity, i) => {
     const found = activityResults[i];
@@ -223,6 +386,7 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
   });
 
   if (groups.length === 0) return null;
+  const cityTotal = cityCountOrNull(commune.code, activities.length > 0 ? activityResults[0]?.total ?? null : null);
   return {
     city: commune.nom,
     department: commune.codeDepartement,
@@ -230,6 +394,7 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
     source: SOURCE,
     fetchedAt: new Date().toISOString(),
     query,
+    ...(figures ? { figures: { ...figures, cityCount: cityTotal } } : {}),
   };
 }
 
@@ -298,6 +463,20 @@ export async function refreshMarket(
       // Mémoire des e-mails déjà envoyés, pour ne jamais annoncer deux fois.
       next.emailedSirets = (previous.emailedSirets ?? []).filter((s) => next.newSirets!.includes(s));
     }
+    // Événements BODACC relus à chaque veille (gratuit) ; sinon on garde les
+    // précédents.
+    const withExtras = await ensureMarketExtras(next);
+    if (withExtras) {
+      if (!withExtras.eventsCheckedAt && previous?.events) {
+        withExtras.events = previous.events;
+        withExtras.eventsCheckedAt = previous.eventsCheckedAt;
+      }
+      return withExtras;
+    }
+    if (previous?.events) {
+      next.events = previous.events;
+      next.eventsCheckedAt = previous.eventsCheckedAt;
+    }
     return next;
   } catch (err) {
     console.error("[competitors] Actualisation impossible :", err);
@@ -333,8 +512,14 @@ export function marketBriefForAI(market: MarketScan | null): string {
   if (!market || market.groups.length === 0) {
     return `\n\nCONCURRENCE : aucune donnée vérifiée n'a pu être obtenue pour ce projet. N'affirme donc NI qu'il existe des concurrents précis, NI qu'il n'en existe aucun : dis seulement ce qu'il faut aller vérifier, et comment.`;
   }
+  const r = readFigures(market.figures);
+  const figureLines: string[] = [];
+  if (market.figures?.population) figureLines.push(`- Population de ${market.city} : ${market.figures.population.toLocaleString("fr-FR")} habitants (INSEE)`);
+  if (r.cityPerBusiness) figureLines.push(`- ${market.figures!.activityLabel} : 1 entreprise pour ${r.cityPerBusiness.toLocaleString("fr-FR")} habitants dans la commune`);
+  if (r.deptPerBusiness) figureLines.push(`- Moyenne du département : 1 pour ${r.deptPerBusiness.toLocaleString("fr-FR")} habitants`);
   const lines = market.groups
     .map((g) => `- ${g.label} : ${g.total.toLocaleString("fr-FR")} entreprise${g.total > 1 ? "s" : ""} en activité`)
+    .concat(figureLines)
     .join("\n");
   return `\n\nDONNÉES RÉELLES — annuaire officiel des entreprises (INSEE / RNE), recherche du ${date} :
 ${lines}
@@ -344,4 +529,33 @@ Règles pour ces données :
 - Ce sont des entreprises enregistrées sous ce code d'activité ou ce mot : toutes ne sont pas forcément des concurrents directs. Dis-le quand tu t'en sers.
 - N'affirme JAMAIS qu'il n'existe aucun concurrent ou aucun commerce d'un certain type : tu ne le sais pas.
 - Ne cite AUCUN nom d'entreprise concurrente : la liste détaillée est affichée à part.`;
+}
+
+// Pour Spark (tous les forfaits) : les chiffres du marché local, en quelques
+// lignes. Coût minime : une poignée de mots ajoutés au message.
+export function marketFiguresForChat(market: MarketScan | null | undefined): string {
+  const f = market?.figures;
+  if (!f) return "";
+  const r = readFigures(f);
+  const lines: string[] = [];
+  if (f.population) lines.push(`- ${market!.city} : ${f.population.toLocaleString("fr-FR")} habitants`);
+  if (f.cityCount !== null) lines.push(`- ${f.activityLabel} à ${market!.city} : ${f.cityCount.toLocaleString("fr-FR")} entreprises en activité`);
+  if (r.cityPerBusiness) lines.push(`- Soit 1 entreprise pour ${r.cityPerBusiness.toLocaleString("fr-FR")} habitants dans la commune`);
+  if (r.deptPerBusiness) lines.push(`- Moyenne du département : 1 pour ${r.deptPerBusiness.toLocaleString("fr-FR")} habitants`);
+  if (lines.length === 0) return "";
+  return `\n\nCHIFFRES RÉELS DU MARCHÉ LOCAL (INSEE et annuaire officiel des entreprises) :
+${lines.join("\n")}
+Utilise-les pour des calculs concrets (clientèle potentielle, saturation, panier moyen x clients) quand c'est utile, en disant d'où ils viennent. Ce sont des entreprises enregistrées sous ce code d'activité : toutes ne sont pas des concurrents directs, ce ratio ne dit rien de leur taille, et une grande ville attire aussi les clients des alentours (un peu plus d'entreprises par habitant y est normal).`;
+}
+
+// Pour Spark (dès l'Élite) : les événements officiels chez les concurrents.
+export function marketEventsForChat(market: MarketScan | null | undefined): string {
+  const events = market?.events;
+  if (!events || events.length === 0) return "";
+  const lines = events
+    .slice(0, 10)
+    .map((e) => `- ${e.name} : ${EVENT_LABELS[e.kind]}, publié le ${new Date(e.date).toLocaleDateString("fr-FR")}`);
+  return `\n\nÉVÉNEMENTS OFFICIELS CHEZ SES CONCURRENTS (BODACC, 12 derniers mois) :
+${lines.join("\n")}
+Tu peux en parler s'il demande où en est sa concurrence. Reste factuel : une vente peut concerner l'entreprise comme vendeuse OU comme acheteuse, et une radiation n'est pas forcément une fermeture (déménagement, fermeture d'un autre établissement). Renvoie vers l'annonce officielle pour le détail.`;
 }

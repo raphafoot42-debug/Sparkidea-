@@ -8,6 +8,8 @@ import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
 import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
 import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
+import { marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
+import type { WithMarket } from "@/lib/market-types";
 
 // Élite et VIP utilisent Claude Opus : on laisse le temps de répondre.
 export const maxDuration = 120;
@@ -145,7 +147,17 @@ export async function POST(req: NextRequest) {
       (history ?? []).slice(-rights.historyMessages),
       image,
       latestCheckIn,
-      { model: rights.model, maxTokens: rights.maxTokens, projectContext: idea.rawInput, language: user.language }
+      {
+        model: rights.model,
+        maxTokens: rights.maxTokens,
+        // Chiffres réels du marché local (tous) et événements officiels chez
+        // les concurrents (dès l'Élite) : données publiques, sans IA en plus.
+        projectContext:
+          (idea.rawInput ?? "").slice(0, 3000) +
+          marketFiguresForChat((currentSchema as SchemaResult & WithMarket).market) +
+          (tierLevelFor(user) >= 2 ? marketEventsForChat((currentSchema as SchemaResult & WithMarket).market) : ""),
+        language: user.language,
+      }
     );
 
     // Changement de comportement volontaire : avant, un "newNode" détecté

@@ -500,7 +500,7 @@ export async function answerChatMessage(
     ...(n.step ? { step: n.step } : {}),
     ...(n.example ? { example: n.example } : {}),
   }));
-  const contextLine = opts.projectContext ? `\nCE QUE LE CRÉATEUR A DIT DE SON PROJET :\n${opts.projectContext.slice(0, 3000)}\n` : "";
+  const contextLine = opts.projectContext ? `\nCE QUE LE CRÉATEUR A DIT DE SON PROJET :\n${opts.projectContext.slice(0, 5000)}\n` : "";
 
   const system = `Tu es Spark, l'assistant de Spark Idea. ${SPARK_IDENTITY}${replyLanguageLine(opts.language)} Tu discutes avec l'utilisateur UNIQUEMENT à propos du projet "${currentSchema.projectTitle}", dont voici l'état actuel du schéma :
 

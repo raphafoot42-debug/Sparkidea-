@@ -36,7 +36,7 @@ export async function GET(req: Request) {
   }
 
   const startedAt = Date.now();
-  const budgetMs = 30_000; // on ne commence plus de projet après 30 s : un projet peut prendre ~25 s, le reste passe demain
+  const budgetMs = 20_000; // on ne commence plus de projet après 20 s : un projet peut prendre ~32 s, le reste passe demain
   let refreshed = 0;
   let emailed = 0;
 

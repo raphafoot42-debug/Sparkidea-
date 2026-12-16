@@ -10,7 +10,7 @@ import { messageLimitFor } from "@/lib/entitlements";
 import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
 import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
 import { marketRightsFor } from "@/lib/market-watch";
-import { marketDetailForChat } from "@/lib/competitors";
+import { marketDetailForChat, marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import type { WithMarket } from "@/lib/market-types";
 import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
 import { newsBriefForChat } from "@/lib/news";
@@ -199,6 +199,10 @@ export async function POST(req: NextRequest) {
       (marketRightsFor(user).chatKnowsCompetitors
         ? marketDetailForChat((schema as SchemaResult & WithMarket).market)
         : "") +
+        // Tous : les chiffres réels du marché local (population, saturation).
+        marketFiguresForChat((schema as SchemaResult & WithMarket).market) +
+        // Dès l'Élite : les événements officiels chez les concurrents (BODACC).
+        (tierLevelFor(user) >= 2 ? marketEventsForChat((schema as SchemaResult & WithMarket).market) : "") +
         // VIP : l'IA connaît aussi les dernières actus officielles du projet.
         (tierLevelFor(user) >= 3 ? newsBriefForChat((schema as SchemaResult & WithNews).news) : "") +
         // Langue choisie dans Paramètres : Spark répond dans cette langue.

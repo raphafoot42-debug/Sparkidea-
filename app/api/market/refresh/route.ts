@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
 import { refreshMarket } from "@/lib/competitors";
 import { marketRightsFor, nextRefreshAt } from "@/lib/market-watch";
-import type { MarketScan } from "@/lib/market-types";
+import { hideLockedEvents, type MarketScan } from "@/lib/market-types";
 
 // Espace Concurrence : lance la première recherche (tout abonné, si le projet
 // n'en a pas encore) ou l'actualise (veille selon le forfait : Pro chaque
@@ -89,5 +89,5 @@ export async function POST(req: NextRequest) {
     data: { schemaData: JSON.stringify({ ...latest, market }) },
   });
 
-  return NextResponse.json({ market });
+  return NextResponse.json({ market: hideLockedEvents(market, rights.level < 1) });
 }

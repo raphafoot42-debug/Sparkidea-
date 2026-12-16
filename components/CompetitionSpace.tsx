@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { MarketBusiness, MarketScan } from "@/lib/market-types";
+import { EVENT_LABELS, readFigures } from "@/lib/market-types";
 import { isRecent, type MarketRights } from "@/lib/market-watch";
 
 // Espace « Concurrence » du tableau de bord : toutes les entreprises trouvées
@@ -19,7 +20,7 @@ function fr(n: number): string {
 }
 
 function dateFr(iso: string): string {
-  return new Date(iso).toLocaleDateString("fr-FR");
+  return new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 }
 
 function officialUrl(siret: string): string {
@@ -46,6 +47,7 @@ export function CompetitionSpace({
   const [filter, setFilter] = useState("");
 
   const newSet = useMemo(() => new Set(market?.newSirets ?? []), [market]);
+  const lockedCount = market?.lockedEventCount ?? market?.events?.length ?? 0;
 
   const allItems = useMemo(() => {
     const map = new Map<string, MarketBusiness>();
@@ -153,6 +155,62 @@ export function CompetitionSpace({
             ))}
           </div>
 
+          {/* Ton marché en chiffres (INSEE + annuaire, gratuit, sans IA) */}
+          {market.figures && <FiguresPanel market={market} />}
+
+          {/* Événements officiels chez les concurrents (BODACC) */}
+          {market.eventsCheckedAt && (
+            <section className="panel" style={{ padding: "18px 20px", marginBottom: 18 }}>
+              <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Ce qui se passe chez tes concurrents</h2>
+              <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12, lineHeight: 1.55 }}>
+                Annonces officielles des 12 derniers mois pour les entreprises de ta liste : difficultés, ventes ou achats de
+                fonds de commerce, radiations. Ouvre l&apos;annonce pour savoir exactement ce qui s&apos;est passé.
+              </p>
+              {rights.level < 1 ? (
+                <div style={{ fontSize: 13, color: "var(--text-soft)", lineHeight: 1.55 }}>
+                  {lockedCount > 0
+                    ? `🔒 ${lockedCount} annonce${lockedCount > 1 ? "s" : ""} officielle${lockedCount > 1 ? "s" : ""} repérée${lockedCount > 1 ? "s" : ""} chez tes concurrents.`
+                    : "🔒 Le suivi des annonces officielles de tes concurrents"}{" "}
+                  Disponible dès le forfait Pro.{" "}
+                  <Link href="/pricing" style={{ color: "var(--line)" }}>
+                    Voir les forfaits →
+                  </Link>
+                </div>
+              ) : (market.events?.length ?? 0) === 0 ? (
+                <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                  Aucune annonce de ce type sur les 12 derniers mois. Vérifié le {dateFr(market.eventsCheckedAt)}.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {market.events!.map((e) => (
+                    <div
+                      key={`${e.siret}-${e.kind}-${e.date}`}
+                      style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", alignItems: "baseline", justifyContent: "space-between", padding: "8px 0", borderTop: "1px solid var(--border)" }}
+                    >
+                      <div style={{ fontSize: 13.5 }}>
+                        <a href={officialUrl(e.siret)} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, color: "inherit" }}>
+                          {e.name}
+                        </a>
+                        <span style={{ color: e.kind === "vente" ? "var(--line)" : "var(--warning)", marginLeft: 8, fontSize: 12.5 }}>
+                          {EVENT_LABELS[e.kind]}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                        {dateFr(e.date)} ·{" "}
+                        <a href={e.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--line)" }}>
+                          annonce officielle →
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                  <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
+                    Source : BODACC (Bulletin officiel des annonces civiles et commerciales). Vérifié le {dateFr(market.eventsCheckedAt)}.
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Nouveautés en tête */}
           {highlights.length > 0 && (
             <section className="panel" style={{ padding: "18px 20px", marginBottom: 18, borderColor: "rgba(var(--line-rgb), 0.45)" }}>
@@ -239,6 +297,43 @@ export function CompetitionSpace({
         </section>
       )}
     </div>
+  );
+}
+
+function FiguresPanel({ market }: { market: MarketScan }) {
+  const f = market.figures!;
+  const r = readFigures(f);
+  const verdictText =
+    r.verdict === "less"
+      ? "Moins de concurrence que la moyenne du département : plutôt un bon signe."
+      : r.verdict === "more"
+        ? "Plus de concurrence que la moyenne du département. C'est fréquent en ville, qui attire aussi les clients des alentours ; il faudra quand même bien te démarquer."
+        : r.verdict === "same"
+          ? "Dans la moyenne du département."
+          : null;
+  const cards: { value: string; label: string }[] = [];
+  if (f.population) cards.push({ value: fr(f.population), label: `habitants à ${market.city}` });
+  if (r.cityPerBusiness) cards.push({ value: `1 pour ${fr(r.cityPerBusiness)}`, label: `habitants à ${market.city} (${f.activityLabel.toLowerCase()})` });
+  if (r.deptPerBusiness) cards.push({ value: `1 pour ${fr(r.deptPerBusiness)}`, label: `habitants en moyenne dans le département (${market.department})` });
+  if (f.population && f.areaKm2) cards.push({ value: fr(Math.round(f.population / f.areaKm2)), label: "habitants au km² (densité)" });
+  if (cards.length === 0) return null;
+  return (
+    <section className="panel" style={{ padding: "18px 20px", marginBottom: 18 }}>
+      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Ton marché en chiffres</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: verdictText ? 12 : 4 }}>
+        {cards.map((c) => (
+          <div key={c.label}>
+            <div style={{ fontSize: 20, fontWeight: 700, color: "var(--line)" }}>{c.value}</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>{c.label}</div>
+          </div>
+        ))}
+      </div>
+      {verdictText && <div style={{ fontSize: 13.5, color: "var(--text-soft)", marginBottom: 8 }}>{verdictText}</div>}
+      <div style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.55 }}>
+        Indicateur simple : il compte les entreprises enregistrées sous ton activité, pas leur taille ni leur clientèle.
+        Source : {f.source}.
+      </div>
+    </section>
   );
 }
 
