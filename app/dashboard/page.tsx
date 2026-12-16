@@ -305,6 +305,8 @@ export default async function DashboardPage({
         projectTitle={schema.projectTitle ?? activeIdea.title}
         quota={{ used: aiUsedThisMonth, limit: aiMessageLimit }}
         firstName={user.firstName ?? undefined}
+        tier={tierLevelFor(user)}
+        language={user.language}
       />
     </div>
   );

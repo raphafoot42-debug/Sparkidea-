@@ -12,7 +12,7 @@ import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from 
 import { marketRightsFor } from "@/lib/market-watch";
 import { marketDetailForChat, marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import type { WithMarket } from "@/lib/market-types";
-import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
+import { aiRightsForMode, tierLevelFor } from "@/lib/plan-rights";
 import { newsBriefForChat } from "@/lib/news";
 import type { WithNews } from "@/lib/news-types";
 
@@ -32,6 +32,9 @@ const BodySchema = z.object({
   // paragraphes), ce qui reste très raisonnable en coût vu que le
   // plafond de messages/mois limite déjà la dépense totale.
   message: z.string().min(1).max(8000),
+  // Mode choisi dans le sélecteur (rapide / standard / puissant). Vérifié
+  // côté serveur : un mode non inclus dans le forfait est ignoré.
+  mode: z.enum(["rapide", "standard", "puissant"]).optional(),
   image: z
     .object({
       base64: z.string().max(8_000_000), // ~6 Mo décodé, large marge pour une capture d'écran
@@ -144,7 +147,7 @@ export async function POST(req: NextRequest) {
   // conversation — voir plus haut.
   // Selon le forfait : modèle d'IA, longueur de réponse et mémoire de la
   // conversation (lib/plan-rights.ts).
-  const aiRights = AI_RIGHTS[tierLevelFor(user)];
+  const aiRights = aiRightsForMode(tierLevelFor(user), parsed.data.mode);
 
   const recentHistory = isNewConversation
     ? []
@@ -215,7 +218,7 @@ export async function POST(req: NextRequest) {
     // updatedAt sert à trier la liste des conversations (la plus récemment
     // active en premier, comme sur Claude.ai).
     await db.conversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-    return NextResponse.json({ reply: result.reply, conversationId: conversation.id, conversationTitle: conversation.title });
+    return NextResponse.json({ reply: result.reply, conversationId: conversation.id, conversationTitle: conversation.title, mode: aiRights.mode });
   } catch (err) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();

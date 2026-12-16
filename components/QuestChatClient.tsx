@@ -1,9 +1,38 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import Link from "next/link";
+import { SparkMarkdown, plainText } from "@/components/SparkMarkdown";
+import {
+  SPARK_MODES,
+  TIER_NAMES,
+  allowedSparkModes,
+  defaultSparkMode,
+  type SparkMode,
+  type TierLevel,
+} from "@/lib/plan-rights";
 
 type Attachment = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; previewUrl: string };
-type Msg = { role: "user" | "assistant"; text: string; imagePreview?: string };
+type Msg = { role: "user" | "assistant"; text: string; imagePreview?: string; mode?: SparkMode };
+
+const SPEECH_LANG: Record<string, string> = { fr: "fr-FR", en: "en-GB", ja: "ja-JP", ru: "ru-RU" };
+const MODE_STORAGE_KEY = "spark_mode";
+
+function ShareIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+      <path d="M8 10V2.5m0 0L5 5.5m3-3 3 3M3.5 8.5v4a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function SpeakerIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+      <path d="M2.5 6.2h2.2L8 3.5v9L4.7 9.8H2.5z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M10.5 5.8a3 3 0 0 1 0 4.4M12.3 4a5.5 5.5 0 0 1 0 8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
@@ -160,12 +189,103 @@ export function QuestChatClient({
   projectTitle,
   quota,
   firstName,
+  tier,
+  language,
 }: {
   ideaId: string;
   projectTitle: string;
   quota: { used: number; limit: number };
   firstName?: string;
+  tier?: TierLevel;
+  language?: string;
 }) {
+  const tierLevel: TierLevel = tier ?? 0;
+  const allowedModes = allowedSparkModes(tierLevel);
+  const [mode, setMode] = useState<SparkMode>(defaultSparkMode(tierLevel));
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [actionNote, setActionNote] = useState<{ index: number; text: string } | null>(null);
+  // Mode choisi gardé sur l'appareil (s'il est toujours inclus dans le forfait).
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(MODE_STORAGE_KEY) as SparkMode | null;
+      if (saved && allowedModes.includes(saved)) setMode(saved);
+    } catch {
+      /* stockage indisponible : mode par défaut */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  function chooseMode(m: SparkMode) {
+    setMode(m);
+    setModeMenuOpen(false);
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, m);
+    } catch {
+      /* rien */
+    }
+  }
+  // Coupe la lecture à voix haute si on quitte la page.
+  useEffect(() => () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
+  function flashNote(index: number, text: string) {
+    setActionNote({ index, text });
+    setTimeout(() => setActionNote((cur) => (cur && cur.index === index ? null : cur)), 1600);
+  }
+  function copyMessage(i: number, text: string) {
+    if (!navigator.clipboard) {
+      flashNote(i, "Copie impossible");
+      return;
+    }
+    navigator.clipboard.writeText(plainText(text)).then(
+      () => flashNote(i, "Copié"),
+      () => flashNote(i, "Copie impossible")
+    );
+  }
+  function downloadMessage(text: string) {
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `spark-${projectTitle.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "reponse"}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function shareMessage(i: number, text: string) {
+    const body = plainText(text);
+    const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string }) => Promise<void> };
+    if (nav.share) {
+      try {
+        await nav.share({ title: `Spark · ${projectTitle}`, text: body });
+        return;
+      } catch (err) {
+        // Annulé par l'utilisateur : rien à faire ; autre échec : on copie.
+        if ((err as { name?: string })?.name === "AbortError") return;
+      }
+    }
+    copyMessage(i, text);
+  }
+  function speakMessage(i: number, text: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      flashNote(i, "Lecture indisponible sur ce navigateur");
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (speakingIndex === i) {
+      synth.cancel();
+      setSpeakingIndex(null);
+      return;
+    }
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(plainText(text));
+    u.lang = SPEECH_LANG[language ?? "fr"] ?? "fr-FR";
+    u.rate = 1.02;
+    u.onend = () => setSpeakingIndex((cur) => (cur === i ? null : cur));
+    u.onerror = () => setSpeakingIndex((cur) => (cur === i ? null : cur));
+    setSpeakingIndex(i);
+    synth.speak(u);
+  }
   const [messages, setMessages] = useState<Msg[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [conversations, setConversations] = useState<{ id: string; title: string; updatedAt: string }[]>([]);
@@ -257,7 +377,6 @@ export function QuestChatClient({
   const [recording, setRecording] = useState(false);
   const [attachWarning, setAttachWarning] = useState<string | null>(null);
   const [artifact, setArtifact] = useState<{ language: string; code: string } | null>(null);
-  const [copiedMessageIndex, setCopiedMessageIndex] = useState<number | null>(null);
   const [artifactCopied, setArtifactCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -319,7 +438,7 @@ export function QuestChatClient({
       return;
     }
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = "fr-FR";
+    recognition.lang = SPEECH_LANG[language ?? "fr"] ?? "fr-FR";
     recognition.interimResults = false;
     recognition.continuous = true;
     recognition.onresult = (e: any) => {
@@ -353,6 +472,7 @@ export function QuestChatClient({
         ideaId,
         conversationId: activeConversationId ?? undefined,
         message: msg || "Regarde cette image et aide-moi.",
+        mode,
         image: sentAttachment ? { base64: sentAttachment.base64, mediaType: sentAttachment.mediaType } : undefined,
       }),
     });
@@ -376,16 +496,22 @@ export function QuestChatClient({
     const extracted = extractCodeBlock(data.reply);
     if (extracted) {
       setArtifact({ language: extracted.language, code: extracted.code });
-      setMessages((m) => [...m, { role: "assistant", text: extracted.prose || "Voilà, c'est dans le panneau à côté →" }]);
+      setMessages((m) => [...m, { role: "assistant", text: extracted.prose || "Voilà, c'est dans le panneau à côté →", mode: data.mode }]);
     } else {
-      setMessages((m) => [...m, { role: "assistant", text: data.reply }]);
+      setMessages((m) => [...m, { role: "assistant", text: data.reply, mode: data.mode }]);
     }
   }
 
   // Bouton "+" façon Claude.ai : ferme la conversation active, repart sur
   // un écran vide. Rien n'est créé en base tant qu'aucun message n'est
   // envoyé — pas de conversation vide qui traînerait dans la liste.
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeakingIndex(null);
+  }
+
   function startNewConversation() {
+    stopSpeaking();
     setActiveConversationId(null);
     setMessages([]);
     setHistoryLoaded(true);
@@ -394,6 +520,7 @@ export function QuestChatClient({
   }
 
   function openConversation(id: string) {
+    stopSpeaking();
     setActiveConversationId(id);
     setConvListOpen(false);
   }
@@ -600,20 +727,24 @@ export function QuestChatClient({
           {messages.map((m, i) => (
             <div
               key={i}
+              className="spark-msg"
               style={{
-                marginBottom: 10,
+                marginBottom: 12,
                 textAlign: m.role === "user" ? "right" : "left",
               }}
             >
-              <span
+              <div
                 style={{
                   display: "inline-block",
-                  padding: "8px 12px",
-                  borderRadius: 10,
+                  textAlign: "left",
+                  padding: m.role === "user" ? "8px 12px" : "10px 13px",
+                  borderRadius: 12,
                   fontSize: 13,
-                  lineHeight: 1.5,
-                  maxWidth: "85%",
+                  lineHeight: 1.55,
+                  maxWidth: m.role === "user" ? "85%" : "100%",
                   background: m.role === "user" ? "rgba(var(--line-rgb), 0.15)" : "var(--surface-subtle)",
+                  whiteSpace: m.role === "user" ? "pre-wrap" : undefined,
+                  overflowWrap: "anywhere",
                 }}
               >
                 {m.imagePreview && (
@@ -623,30 +754,38 @@ export function QuestChatClient({
                     style={{ maxWidth: "100%", borderRadius: 8, marginBottom: m.text ? 6 : 0, display: "block" }}
                   />
                 )}
-                {m.text}
-              </span>
-              {m.role === "assistant" && m.text && (
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(m.text);
-                    setCopiedMessageIndex(i);
-                    setTimeout(() => setCopiedMessageIndex((cur) => (cur === i ? null : cur)), 1500);
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    marginTop: 3,
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--muted)",
-                    fontSize: 10.5,
-                    cursor: "pointer",
-                    padding: "2px 0",
-                  }}
+                {m.role === "assistant" ? <SparkMarkdown text={m.text} /> : m.text}
+              </div>
+              {m.text && (
+                <div
+                  className="spark-actions"
+                  style={{ display: "flex", gap: 2, marginTop: 3, justifyContent: m.role === "user" ? "flex-end" : "flex-start", alignItems: "center", flexWrap: "wrap" }}
                 >
-                  <CopyIcon /> {copiedMessageIndex === i ? "Copié" : "Copier"}
-                </button>
+                  <button type="button" className="spark-action" onClick={() => copyMessage(i, m.text)} title="Copier">
+                    <CopyIcon /> Copier
+                  </button>
+                  {m.role === "assistant" && (
+                    <>
+                      <button type="button" className="spark-action" onClick={() => speakMessage(i, m.text)} title="Écouter la réponse">
+                        <SpeakerIcon /> {speakingIndex === i ? "Arrêter" : "Écouter"}
+                      </button>
+                      <button type="button" className="spark-action" onClick={() => downloadMessage(m.text)} title="Télécharger la réponse">
+                        <DownloadIcon /> Télécharger
+                      </button>
+                      <button type="button" className="spark-action" onClick={() => shareMessage(i, m.text)} title="Partager la réponse">
+                        <ShareIcon /> Partager
+                      </button>
+                      {m.mode && (
+                        <span style={{ fontSize: 10, color: "var(--muted)", marginLeft: 6 }}>
+                          {SPARK_MODES.find((x) => x.id === m.mode)?.name}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {actionNote && actionNote.index === i && (
+                    <span style={{ fontSize: 10.5, color: "var(--success-text)", marginLeft: 6 }}>{actionNote.text}</span>
+                  )}
+                </div>
               )}
             </div>
           ))}
@@ -671,6 +810,54 @@ export function QuestChatClient({
             </button>
           </div>
         )}
+
+        {/* Choix du modèle, comme sur Claude : plus le forfait est grand, plus
+            il y a de choix (vérifié aussi côté serveur). */}
+        <div style={{ position: "relative", marginBottom: 8 }}>
+          <button
+            type="button"
+            onClick={() => setModeMenuOpen((o) => !o)}
+            aria-expanded={modeMenuOpen}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: "1px solid var(--border)", borderRadius: 999, padding: "3px 10px", fontSize: 11.5, color: "var(--text-soft)", cursor: "pointer" }}
+          >
+            ⚡ {SPARK_MODES.find((x) => x.id === mode)?.name} <span style={{ fontSize: 9 }}>{modeMenuOpen ? "▲" : "▼"}</span>
+          </button>
+          {modeMenuOpen && (
+            <div
+              className="panel"
+              style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 0, zIndex: 5, width: 280, padding: 6, display: "flex", flexDirection: "column", gap: 2, boxShadow: "0 12px 40px rgba(0,0,0,0.35)" }}
+            >
+              {SPARK_MODES.map((opt) => {
+                const allowed = allowedModes.includes(opt.id);
+                return allowed ? (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => chooseMode(opt.id)}
+                    style={{ textAlign: "left", background: opt.id === mode ? "rgba(var(--line-rgb), 0.12)" : "transparent", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer", color: "inherit" }}
+                  >
+                    <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      {opt.name} {opt.id === mode ? "✓" : ""}
+                    </div>
+                    <div style={{ fontSize: 11, color: "var(--muted)" }}>{opt.description}</div>
+                  </button>
+                ) : (
+                  <Link
+                    key={opt.id}
+                    href="/pricing"
+                    style={{ display: "block", borderRadius: 8, padding: "7px 9px", color: "inherit", textDecoration: "none", opacity: 0.75 }}
+                  >
+                    <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      🔒 {opt.name} <span style={{ fontSize: 10.5, color: "var(--line)", fontWeight: 500 }}>dès {TIER_NAMES[opt.minTier as TierLevel]} →</span>
+                    </div>
+                    <div style={{ fontSize: 11, color: "var(--muted)" }}>{opt.description}</div>
+                  </Link>
+                );
+              })}
+              <div style={{ fontSize: 10.5, color: "var(--muted)", padding: "4px 9px 2px" }}>Chaque réponse compte pour 1 message, quel que soit le mode.</div>
+            </div>
+          )}
+        </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <button
@@ -749,6 +936,16 @@ export function QuestChatClient({
         </div>
       </div>}
       <style>{`
+        .spark-action {
+          display: inline-flex; align-items: center; gap: 4px;
+          background: transparent; border: none; color: var(--muted);
+          font-size: 10.5px; cursor: pointer; padding: 3px 5px; border-radius: 6px;
+        }
+        .spark-action:hover { color: var(--text); background: rgba(var(--tint-rgb), 0.06); }
+        @media (hover: hover) {
+          .spark-msg .spark-actions { opacity: 0; transition: opacity 0.15s; }
+          .spark-msg:hover .spark-actions, .spark-msg:focus-within .spark-actions { opacity: 1; }
+        }
         @keyframes spark-pulse {
           0% { opacity: 0.6; transform: scale(1); }
           100% { opacity: 0; transform: scale(1.35); }

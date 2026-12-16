@@ -69,6 +69,51 @@ export const AI_RIGHTS: Record<TierLevel, AiRights> = {
   3: { model: "claude-opus-5-5", maxTokens: 4000, historyMessages: 30, label: "IA la plus puissante, mémoire maximale" },
 };
 
+// --- Choix du modèle de Spark (comme le sélecteur de modèle de Claude) ---
+// Décidé le 16/12 avec Raphaël : le client choisit la puissance de Spark,
+// et plus le forfait est grand, plus il a de choix. Chaque réponse compte
+// pour 1 message, quel que soit le mode : les limites de chaque forfait sont
+// calculées pour que même le mode le plus cher reste rentable.
+//   rapide   = Claude Haiku 5.5  (tous les forfaits ; réponses courtes et vives)
+//   standard = Claude Sonnet 4.6 (tous les forfaits)
+//   puissant = Claude Opus 5.5   (dès l'Élite)
+export type SparkMode = "rapide" | "standard" | "puissant";
+
+export const SPARK_MODES: { id: SparkMode; name: string; description: string; minTier: TierLevel }[] = [
+  { id: "rapide", name: "Spark Rapide", description: "Réponses vives pour les questions simples", minTier: 0 },
+  { id: "standard", name: "Spark Standard", description: "L'équilibre pour travailler ton projet au quotidien", minTier: 0 },
+  { id: "puissant", name: "Spark Puissant", description: "Le plus intelligent (Claude Opus), pour les décisions importantes", minTier: 2 },
+];
+
+const MODE_MODEL: Record<SparkMode, string> = {
+  rapide: "claude-haiku-5-5",
+  standard: "claude-sonnet-4-6",
+  puissant: "claude-opus-5-5",
+};
+
+export function defaultSparkMode(level: TierLevel): SparkMode {
+  return level >= 2 ? "puissant" : "standard";
+}
+
+export function allowedSparkModes(level: TierLevel): SparkMode[] {
+  return SPARK_MODES.filter((m) => level >= m.minTier).map((m) => m.id);
+}
+
+// Modèle et longueur de réponse pour un mode demandé. Un mode non permis par
+// le forfait retombe sur le mode par défaut du forfait (jamais plus cher).
+export function aiRightsForMode(level: TierLevel, requested: string | null | undefined): AiRights & { mode: SparkMode } {
+  const base = AI_RIGHTS[level];
+  const mode: SparkMode =
+    requested === "rapide" || requested === "standard" || requested === "puissant"
+      ? allowedSparkModes(level).includes(requested)
+        ? requested
+        : defaultSparkMode(level)
+      : defaultSparkMode(level);
+  // Haiku 5.5 et Opus 5.5 réfléchissent avant d'écrire : marge de jetons plus large.
+  const maxTokens = mode === "puissant" ? 4000 : mode === "rapide" ? 2500 : Math.max(base.maxTokens, level >= 2 ? 1500 : base.maxTokens);
+  return { ...base, model: MODE_MODEL[mode], maxTokens, mode };
+}
+
 // --- Plan approfondi (lib/ai/deep-plan.ts) ---
 // Starter : le plan de base, complet, suffit pour se lancer ; le plan
 // approfondi s'y ajoute à partir de Pro, plus complet et plus puissant ensuite.

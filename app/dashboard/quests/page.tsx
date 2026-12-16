@@ -8,6 +8,7 @@ import { AllQuestsClient } from "@/components/AllQuestsClient";
 import { GoalOnboarding } from "@/components/GoalOnboarding";
 import { GoalStrip } from "@/components/GoalStrip";
 import { QuestChatClient } from "@/components/QuestChatClient";
+import { tierLevelFor } from "@/lib/plan-rights";
 import { ensureQuestBatch } from "@/lib/quests";
 import { computeTechnicalProgress } from "@/lib/progress";
 import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
@@ -140,6 +141,8 @@ export default async function QuestsPage({
         projectTitle={schema.projectTitle}
         quota={{ used: aiUsedThisMonth, limit: aiMessageLimit }}
         firstName={user.firstName ?? undefined}
+        tier={tierLevelFor(user)}
+        language={user.language}
       />
     </div>
   );

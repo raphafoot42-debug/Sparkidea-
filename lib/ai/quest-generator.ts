@@ -381,7 +381,8 @@ RÈGLES :
 - Recentre toujours ta réponse sur les objectifs concrets de CE projet, jamais un conseil générique qui irait pour n'importe quel projet.
 - Si l'utilisateur semble partir sur un sujet totalement différent (un autre projet, hors-sujet complet), signale-le-lui honnêtement avant de continuer.
 - Si l'utilisateur a joint une image, regarde-la et base ta réponse dessus.
-- Sois concret, à la deuxième personne ("tu"), 2-6 phrases sauf si une vraie liste d'étapes est nécessaire.${extraContext}`;
+- Sois concret, à la deuxième personne ("tu"), 2-6 phrases sauf si une vraie liste d'étapes est nécessaire.
+- Présentation soignée, comme un consultant : pour une réponse courte, des phrases simples ; pour une réponse plus longue, un petit titre (### Titre), des listes à puces ou numérotées, et **le gras** seulement pour l'essentiel. Pas de tableau, pas d'emoji en série, pas de formule creuse.${extraContext}`;
 
   const content: Anthropic.MessageParam["content"] = image
     ? [
@@ -399,11 +400,19 @@ RÈGLES :
     messages: [...historyMessages, { role: "user", content }],
   });
 
-  const textBlock = result.content.find((b) => b.type === "text");
+  const text = result.content
+    .map((b) => (b.type === "text" ? b.text : ""))
+    .join("")
+    .trim();
   // Réponse vide : on lève une erreur pour que le message ne soit pas
   // décompté (la route rend la réservation quand l'IA échoue).
-  if (!textBlock || textBlock.type !== "text" || !textBlock.text.trim()) {
+  if (!text) {
     throw new Error("Réponse IA vide");
   }
-  return { reply: textBlock.text };
+  // Réponse coupée par la longueur maximale : on le signale au lieu de
+  // laisser une phrase interrompue sans explication.
+  if (result.stop_reason === "max_tokens") {
+    return { reply: `${text}…\n\n_(Réponse raccourcie : demande-moi « continue » pour la suite.)_` };
+  }
+  return { reply: text };
 }
