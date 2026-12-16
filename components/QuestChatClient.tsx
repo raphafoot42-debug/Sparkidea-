@@ -18,6 +18,25 @@ type Msg = { role: "user" | "assistant"; text: string; imagePreview?: string; mo
 const SPEECH_LANG: Record<string, string> = { fr: "fr-FR", en: "en-GB", ja: "ja-JP", ru: "ru-RU" };
 const MODE_STORAGE_KEY = "spark_mode";
 
+// Jauge sur 3 (puissance / vitesse du modèle).
+function PowerMeter({ value }: { value: 1 | 2 | 3 }) {
+  return (
+    <span aria-label={`${value} sur 3`} style={{ display: "inline-flex", alignItems: "flex-end", gap: 2, height: 10 }}>
+      {[1, 2, 3].map((n) => (
+        <span
+          key={n}
+          style={{
+            width: 3,
+            height: 4 + n * 2,
+            borderRadius: 1,
+            background: n <= value ? "var(--line)" : "rgba(var(--tint-rgb), 0.18)",
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
 function ShareIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -811,51 +830,74 @@ export function QuestChatClient({
           </div>
         )}
 
-        {/* Choix du modèle, comme sur Claude : plus le forfait est grand, plus
-            il y a de choix (vérifié aussi côté serveur). */}
+        {/* Choix du modèle de Spark : plus le forfait est grand, plus il y a
+            de choix (vérifié aussi côté serveur). */}
         <div style={{ position: "relative", marginBottom: 8 }}>
-          <button
-            type="button"
-            onClick={() => setModeMenuOpen((o) => !o)}
-            aria-expanded={modeMenuOpen}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: "1px solid var(--border)", borderRadius: 999, padding: "3px 10px", fontSize: 11.5, color: "var(--text-soft)", cursor: "pointer" }}
-          >
-            ⚡ {SPARK_MODES.find((x) => x.id === mode)?.name} <span style={{ fontSize: 9 }}>{modeMenuOpen ? "▲" : "▼"}</span>
-          </button>
+          {(() => {
+            const cur = SPARK_MODES.find((x) => x.id === mode) ?? SPARK_MODES[1];
+            return (
+              <button
+                type="button"
+                onClick={() => setModeMenuOpen((o) => !o)}
+                aria-expanded={modeMenuOpen}
+                aria-label="Choisir le modèle de Spark"
+                className="spark-model-trigger"
+              >
+                <span style={{ fontWeight: 600 }}>{cur.name}</span>
+                <PowerMeter value={cur.power} />
+                <svg width="9" height="9" viewBox="0 0 10 10" fill="none" style={{ transform: modeMenuOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}>
+                  <path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            );
+          })()}
           {modeMenuOpen && (
-            <div
-              className="panel"
-              style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 0, zIndex: 5, width: 280, padding: 6, display: "flex", flexDirection: "column", gap: 2, boxShadow: "0 12px 40px rgba(0,0,0,0.35)" }}
-            >
-              {SPARK_MODES.map((opt) => {
-                const allowed = allowedModes.includes(opt.id);
-                return allowed ? (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => chooseMode(opt.id)}
-                    style={{ textAlign: "left", background: opt.id === mode ? "rgba(var(--line-rgb), 0.12)" : "transparent", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer", color: "inherit" }}
-                  >
-                    <div style={{ fontSize: 12.5, fontWeight: 600 }}>
-                      {opt.name} {opt.id === mode ? "✓" : ""}
-                    </div>
-                    <div style={{ fontSize: 11, color: "var(--muted)" }}>{opt.description}</div>
-                  </button>
-                ) : (
-                  <Link
-                    key={opt.id}
-                    href="/pricing"
-                    style={{ display: "block", borderRadius: 8, padding: "7px 9px", color: "inherit", textDecoration: "none", opacity: 0.75 }}
-                  >
-                    <div style={{ fontSize: 12.5, fontWeight: 600 }}>
-                      🔒 {opt.name} <span style={{ fontSize: 10.5, color: "var(--line)", fontWeight: 500 }}>dès {TIER_NAMES[opt.minTier as TierLevel]} →</span>
-                    </div>
-                    <div style={{ fontSize: 11, color: "var(--muted)" }}>{opt.description}</div>
-                  </Link>
-                );
-              })}
-              <div style={{ fontSize: 10.5, color: "var(--muted)", padding: "4px 9px 2px" }}>Chaque réponse compte pour 1 message, quel que soit le mode.</div>
-            </div>
+            <>
+              <div onClick={() => setModeMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 4 }} aria-hidden />
+              <div className="panel spark-model-menu">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "6px 10px 8px" }}>
+                  <span style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>Modèle de Spark</span>
+                  <span style={{ fontSize: 10.5, color: "var(--muted)" }}>Forfait {TIER_NAMES[tierLevel]}</span>
+                </div>
+                {SPARK_MODES.map((opt) => {
+                  const allowed = allowedModes.includes(opt.id);
+                  const selected = opt.id === mode;
+                  const body = (
+                    <>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>{opt.name}</span>
+                        <span className="spark-model-tag">{opt.tag}</span>
+                        <span style={{ marginLeft: "auto", fontSize: 12, color: selected ? "var(--line)" : "var(--muted)" }}>
+                          {selected ? "●" : !allowed ? `Dès ${TIER_NAMES[opt.minTier]}` : ""}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.45, marginBottom: 6 }}>{opt.description}</div>
+                      <div style={{ display: "flex", gap: 14, fontSize: 10.5, color: "var(--text-soft)" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>Puissance <PowerMeter value={opt.power} /></span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>Vitesse <PowerMeter value={opt.speed} /></span>
+                      </div>
+                    </>
+                  );
+                  return allowed ? (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => chooseMode(opt.id)}
+                      className={`spark-model-option${selected ? " is-selected" : ""}`}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <Link key={opt.id} href="/pricing" className="spark-model-option is-locked">
+                      {body}
+                    </Link>
+                  );
+                })}
+                <div style={{ fontSize: 10.5, color: "var(--muted)", padding: "8px 10px 4px", borderTop: "1px solid var(--border)", marginTop: 4 }}>
+                  Chaque réponse compte pour 1 message, quel que soit le modèle.
+                </div>
+              </div>
+            </>
           )}
         </div>
 
@@ -936,6 +978,31 @@ export function QuestChatClient({
         </div>
       </div>}
       <style>{`
+        .spark-model-trigger {
+          display: inline-flex; align-items: center; gap: 8px;
+          background: rgba(var(--tint-rgb), 0.04); border: 1px solid var(--border);
+          border-radius: 8px; padding: 4px 10px; font-size: 11.5px; color: var(--text-soft); cursor: pointer;
+        }
+        .spark-model-trigger:hover { border-color: rgba(var(--line-rgb), 0.5); color: var(--text); }
+        .spark-model-menu {
+          position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 5;
+          width: min(330px, calc(100vw - 48px)); padding: 6px;
+          display: flex; flex-direction: column; gap: 2px;
+          box-shadow: 0 16px 48px rgba(0,0,0,0.35);
+        }
+        .spark-model-option {
+          display: block; width: 100%; text-align: left; background: transparent;
+          border: 1px solid transparent; border-radius: 10px; padding: 9px 10px;
+          cursor: pointer; color: inherit; text-decoration: none;
+        }
+        .spark-model-option:hover { background: rgba(var(--tint-rgb), 0.05); }
+        .spark-model-option.is-selected { border-color: rgba(var(--line-rgb), 0.45); background: rgba(var(--line-rgb), 0.08); }
+        .spark-model-option.is-locked { opacity: 0.6; }
+        .spark-model-option.is-locked:hover { opacity: 0.85; }
+        .spark-model-tag {
+          font-size: 10px; padding: 1px 7px; border-radius: 999px;
+          border: 1px solid rgba(var(--line-rgb), 0.4); color: var(--line);
+        }
         .spark-action {
           display: inline-flex; align-items: center; gap: 4px;
           background: transparent; border: none; color: var(--muted);

@@ -79,10 +79,20 @@ export const AI_RIGHTS: Record<TierLevel, AiRights> = {
 //   puissant = Claude Opus 5.5   (dès l'Élite)
 export type SparkMode = "rapide" | "standard" | "puissant";
 
-export const SPARK_MODES: { id: SparkMode; name: string; description: string; minTier: TierLevel }[] = [
-  { id: "rapide", name: "Spark Rapide", description: "Réponses vives pour les questions simples", minTier: 0 },
-  { id: "standard", name: "Spark Standard", description: "L'équilibre pour travailler ton projet au quotidien", minTier: 0 },
-  { id: "puissant", name: "Spark Puissant", description: "Le plus intelligent (Claude Opus), pour les décisions importantes", minTier: 2 },
+// Noms officiels des modèles (plus clair et plus pro qu'un surnom), avec
+// leur niveau de puissance et de vitesse sur 3.
+export const SPARK_MODES: {
+  id: SparkMode;
+  name: string;
+  tag: string;
+  description: string;
+  power: 1 | 2 | 3;
+  speed: 1 | 2 | 3;
+  minTier: TierLevel;
+}[] = [
+  { id: "rapide", name: "Claude Haiku 5.5", tag: "Rapide", description: "Réponses immédiates pour les questions simples et le quotidien", power: 1, speed: 3, minTier: 0 },
+  { id: "standard", name: "Claude Sonnet 4.6", tag: "Équilibré", description: "Le bon équilibre pour avancer sur ton projet, analyses et conseils", power: 2, speed: 2, minTier: 0 },
+  { id: "puissant", name: "Claude Opus 5.5", tag: "Le plus puissant", description: "Raisonnement approfondi pour tes décisions importantes : chiffres, stratégie, montage", power: 3, speed: 1, minTier: 2 },
 ];
 
 const MODE_MODEL: Record<SparkMode, string> = {
