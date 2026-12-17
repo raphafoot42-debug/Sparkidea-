@@ -1,13 +1,62 @@
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { messageLimitFor } from "@/lib/entitlements";
+import { countAiMessagesThisMonth } from "@/lib/usage";
+import { TIER_NAMES, tierLevelFor } from "@/lib/plan-rights";
+import { SPARK_WORKSPACE_RIGHTS } from "@/lib/spark-workspace";
+import { SparkWorkspace } from "@/components/SparkWorkspace";
+import type { SchemaResult } from "@/lib/ai/schema-generator";
 
-// Cette page est retirée : elle faisait doublon avec l'assistant flottant
-// (QuestChatClient), déjà monté sur /dashboard et /dashboard/quests, et
-// surtout elle IGNORAIT le paramètre questId — cliquer "Demander à l'IA"
-// depuis une quête précise ouvrait un assistant vide, sans rapport avec
-// la quête concernée. Ce bouton envoie maintenant directement le prompt à 
-// l'assistant flottant sans navigation (voir AllQuestsClient.tsx et
-// l'événement "spark:ask-ai" écouté dans QuestChatClient.tsx).
-// On garde cette redirection pour ne pas casser un ancien lien/favori.
-export default function AiPageRedirect({ searchParams }: { searchParams: { idea?: string } }) {
-  redirect(searchParams.idea ? `/dashboard?idea=${searchParams.idea}` : "/dashboard");
+// Spark en pleine page, façon Claude (décidé le 17/12 avec Raphaël) :
+// conversations à gauche avec dossiers, recherche et menu « ⋯ », la
+// conversation au centre, et le menu « + » pour tout le reste.
+// Avant, cette adresse renvoyait vers le tableau de bord.
+export const dynamic = "force-dynamic";
+
+export default async function SparkPage({ searchParams }: { searchParams: { idea?: string; c?: string } }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!hasDashboardAccess(user)) redirect("/dashboard");
+
+  const idea =
+    (searchParams.idea
+      ? await db.idea.findFirst({ where: { id: searchParams.idea, userId: user.id }, select: { id: true, title: true, schemaData: true } })
+      : null) ??
+    (await db.idea.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, schemaData: true } }));
+  if (!idea) redirect("/dashboard");
+
+  let schema: SchemaResult | null = null;
+  try {
+    schema = JSON.parse(idea.schemaData) as SchemaResult;
+  } catch {
+    schema = null;
+  }
+  // Étapes du plan, pour « Parler d'une étape de mon plan ».
+  const steps = (schema?.nodes ?? [])
+    .filter((n) => n.type === "todo")
+    .map((n) => n.label)
+    .filter((l): l is string => typeof l === "string" && l.length > 0)
+    .slice(0, 12);
+
+  const isTrial = user.subscriptionStatus === "TRIAL";
+  const limit = isTrial ? TRIAL_MESSAGE_LIMIT : messageLimitFor(user);
+  const used = isTrial ? user.trialMessagesUsed : await countAiMessagesThisMonth(user.id);
+  const level = tierLevelFor(user);
+
+  return (
+    <SparkWorkspace
+      ideaId={idea.id}
+      projectTitle={schema?.projectTitle ?? idea.title}
+      initialConversationId={searchParams.c ?? null}
+      quota={{ used, limit }}
+      firstName={user.firstName ?? null}
+      tier={level}
+      planLabel={isTrial ? "Essai gratuit" : TIER_NAMES[level]}
+      rights={SPARK_WORKSPACE_RIGHTS[level]}
+      steps={steps}
+      language={user.language}
+    />
+  );
 }

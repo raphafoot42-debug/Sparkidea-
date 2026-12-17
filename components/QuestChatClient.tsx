@@ -553,7 +553,11 @@ export function QuestChatClient({
   if (minimized) {
     return (
       <button
-        onClick={() => setMinimized(false)}
+        // Ouvre Spark en pleine page (conversations, dossiers…). La petite
+        // fenêtre reste utilisée pour « Demander à l'IA » depuis une quête.
+        onClick={() => {
+          window.location.href = `/dashboard/ai?idea=${encodeURIComponent(ideaId)}`;
+        }}
         aria-label="Ouvrir Spark"
         className="panel"
         style={{

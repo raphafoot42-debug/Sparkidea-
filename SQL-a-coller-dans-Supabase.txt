@@ -1,5 +1,27 @@
-CREATE TABLE IF NOT EXISTS "EmailOptOut" (
-  "userId" TEXT PRIMARY KEY,
+-- Spark en pleine page : dossiers, épinglage, archives, partage, nettoyage, avis sur les réponses.
+-- À lancer une seule fois dans Supabase (SQL Editor > New query > Run). Sans danger si relancé.
+ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "pinned" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "archived" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "folderId" TEXT;
+ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "lastOpenedAt" TIMESTAMP(3);
+ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "shareToken" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS "Conversation_shareToken_key" ON "Conversation"("shareToken");
+
+CREATE TABLE IF NOT EXISTS "SparkFolder" (
+  "id" TEXT PRIMARY KEY,
+  "ideaId" TEXT NOT NULL REFERENCES "Idea"("id") ON DELETE CASCADE,
+  "name" TEXT NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-ALTER TABLE "EmailOptOut" ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS "SparkFolder_ideaId_idx" ON "SparkFolder"("ideaId");
+ALTER TABLE "SparkFolder" ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "SparkRating" (
+  "id" TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  "conversationId" TEXT,
+  "useful" BOOLEAN NOT NULL,
+  "excerpt" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE "SparkRating" ENABLE ROW LEVEL SECURITY;
