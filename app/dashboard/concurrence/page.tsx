@@ -7,7 +7,8 @@ import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { CompetitionSpace } from "@/components/CompetitionSpace";
 import { marketRightsFor, nextRefreshAt } from "@/lib/market-watch";
-import { hideLockedEvents, type MarketScan } from "@/lib/market-types";
+import { hideLockedEvents, stripPrivateMarket, type Differentiator, type MarketScan } from "@/lib/market-types";
+import { placesEnabled } from "@/lib/places";
 import { ensureMarketExtras } from "@/lib/competitors";
 
 // Lecture des chiffres et du BODACC à la première visite : on laisse le temps.
@@ -43,10 +44,12 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
   const idea = ideas.find((i) => i.id === searchParams.idea) ?? ideas[0];
   let market: MarketScan | null = null;
   let projectTitle = idea.title;
+  let differentiators: Differentiator[] = [];
   try {
-    const schema = JSON.parse(idea.schemaData) as { market?: MarketScan; projectTitle?: string };
+    const schema = JSON.parse(idea.schemaData) as { market?: MarketScan; projectTitle?: string; differentiators?: Differentiator[] };
     market = schema.market ?? null;
     if (schema.projectTitle) projectTitle = schema.projectTitle;
+    if (Array.isArray(schema.differentiators)) differentiators = schema.differentiators;
   } catch {
     market = null;
   }
@@ -64,7 +67,19 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
       if (latest && latestMarket && latestMarket.fetchedAt === extras.fetchedAt) {
         await db.idea.update({
           where: { id: idea.id },
-          data: { schemaData: JSON.stringify({ ...latest, market: { ...latestMarket, figures: extras.figures, events: extras.events, eventsCheckedAt: extras.eventsCheckedAt } }) },
+          data: {
+            schemaData: JSON.stringify({
+              ...latest,
+              market: {
+                ...latestMarket,
+                figures: extras.figures,
+                events: extras.events,
+                eventsCheckedAt: extras.eventsCheckedAt,
+                ...(extras.center ? { center: extras.center } : {}),
+                ...(extras.geoAt ? { geoAt: extras.geoAt, groups: extras.groups } : {}),
+              },
+            }),
+          },
         });
       }
     } catch (err) {
@@ -81,7 +96,7 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
       <DrawerNav />
       <div style={{ position: "relative", zIndex: 2 }}>
         {ideas.length > 1 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", padding: "72px 20px 0" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", padding: "72px 20px 0", marginBottom: -56 }}>
             {ideas.map((i) => (
               <Link
                 key={i.id}
@@ -98,9 +113,12 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
           key={idea.id}
           ideaId={idea.id}
           projectTitle={projectTitle}
-          initialMarket={market ? hideLockedEvents(market, rights.level < 1) : null}
+          initialMarket={market ? stripPrivateMarket(hideLockedEvents(market, rights.level < 1)) : null}
           rights={rights}
           initialNextRefreshAt={next ? next.toISOString() : null}
+          photosEnabled={placesEnabled()}
+          initialDifferentiators={differentiators}
+          isTrial={user.subscriptionStatus === "TRIAL"}
         />
       </div>
     </div>

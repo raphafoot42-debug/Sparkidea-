@@ -11,7 +11,7 @@ import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
 import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
 import { marketRightsFor } from "@/lib/market-watch";
 import { marketDetailForChat, marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
-import type { WithMarket } from "@/lib/market-types";
+import { differentiatorsBrief, type WithMarket } from "@/lib/market-types";
 import { aiRightsForMode, tierLevelFor } from "@/lib/plan-rights";
 import { newsBriefForChat } from "@/lib/news";
 import { readPublicPage } from "@/lib/link-reader";
@@ -266,6 +266,8 @@ export async function POST(req: NextRequest) {
       (marketRightsFor(user).chatKnowsCompetitors && src.concurrents !== false
         ? marketDetailForChat((schema as SchemaResult & WithMarket).market)
         : "") +
+        // Tous : ce que le client a choisi pour se démarquer (Concurrence).
+        differentiatorsBrief((schema as SchemaResult & { differentiators?: unknown }).differentiators) +
         // Tous : les chiffres réels du marché local (population, saturation).
         (src.marche !== false ? marketFiguresForChat((schema as SchemaResult & WithMarket).market) : "") +
         // Dès l'Élite : les événements officiels chez les concurrents (BODACC).

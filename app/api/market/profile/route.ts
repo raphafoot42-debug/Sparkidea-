@@ -1,0 +1,69 @@
+import { NextRequest, NextResponse } from "next/server";
+import { findBusiness, loadOwnedMarket, patchSchema } from "@/lib/market-access";
+import { marketRightsFor } from "@/lib/market-watch";
+import { limitProfile, profileForLevel, profileIncomplete } from "@/lib/market-types";
+import { profileCompetitor } from "@/lib/ai/market-intel";
+import { messageLimitFor } from "@/lib/entitlements";
+import { reserveAiMessage } from "@/lib/usage";
+import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+
+// Fiche d'un concurrent lue par Spark (dès Pro). La première lecture compte
+// pour 1 message ; elle est ensuite gardée et gratuite. Le navigateur ne
+// reçoit que ce que le forfait inclut.
+export const maxDuration = 60;
+
+const PROFILE_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000;
+
+export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => null)) as { ideaId?: unknown; siret?: unknown; run?: unknown } | null;
+  const access = await loadOwnedMarket(body?.ideaId);
+  if (access instanceof NextResponse) return access;
+  const { idea, market, user, schema } = access;
+  const siret = typeof body?.siret === "string" ? body.siret : "";
+  const b = findBusiness(market, siret);
+  if (!b) return NextResponse.json({ error: "Entreprise introuvable." }, { status: 404 });
+
+  const level = marketRightsFor(user).level;
+  if (level < 1) {
+    return NextResponse.json({ error: "La fiche détaillée des concurrents est incluse à partir du forfait Pro.", upgrade: true }, { status: 403 });
+  }
+
+  const cached = market.profiles?.[siret];
+  const fresh = cached && Date.now() - new Date(cached.at).getTime() < PROFILE_MAX_AGE_MS ? cached : null;
+  const incomplete = fresh ? profileIncomplete(fresh, level) : false;
+  if (body?.run !== true || (fresh && !incomplete)) {
+    return NextResponse.json({ profile: fresh ? profileForLevel(fresh, level) : null, incomplete });
+  }
+
+  const isTrial = user.subscriptionStatus === "TRIAL";
+  const reservation = await reserveAiMessage({
+    userId: user.id,
+    isTrial,
+    source: "quest",
+    monthlyLimit: messageLimitFor(user),
+    trialLimit: TRIAL_MESSAGE_LIMIT,
+  });
+  if (!reservation.ok) {
+    return NextResponse.json({ error: "Tu as utilisé tous tes messages de ce mois-ci.", upgrade: true }, { status: 429 });
+  }
+
+  const projectTitle = typeof schema.projectTitle === "string" ? schema.projectTitle : idea.title;
+  const profile = await profileCompetitor(b, {
+    activity: market.query?.activities[0]?.label ?? "même activité",
+    city: market.city,
+    projectText: `${projectTitle}\n${idea.rawInput}`,
+    website: market.places?.[siret]?.website ?? null,
+  });
+  if (!profile) {
+    await reservation.release();
+    return NextResponse.json({ error: "Spark n'a pas pu lire ses pages pour l'instant. Réessaie plus tard (aucun message décompté)." }, { status: 502 });
+  }
+  // Rien de fiable trouvé : le message n'est pas décompté.
+  if (profile.noInfo) await reservation.release();
+  const stored = limitProfile(profile, level);
+  await patchSchema(idea.id, (s, m) => ({
+    ...s,
+    market: { ...m, profiles: { ...(m.profiles ?? {}), [siret]: stored } },
+  })).catch(() => false);
+  return NextResponse.json({ profile: profileForLevel(stored, level), incomplete: false });
+}

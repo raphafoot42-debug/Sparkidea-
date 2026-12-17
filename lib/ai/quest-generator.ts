@@ -2,6 +2,7 @@ import { SPARK_IDENTITY } from "./spark-persona";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
+import { differentiatorsBrief } from "../market-types";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); 
  
@@ -159,7 +160,7 @@ export async function generateQuestBatch(
 
 PROJET : ${schema.projectTitle}
 ANALYSE DÉJÀ FAITE :
-${schema.nodes.map((n) => `- [${n.type}] ${n.label} : ${n.comment}`).join("\n")}
+${schema.nodes.map((n) => `- [${n.type}] ${n.label} : ${n.comment}`).join("\n")}${differentiatorsBrief((schema as { differentiators?: unknown }).differentiators)}
 
 ${TRACK_GUIDANCE[track]}
 

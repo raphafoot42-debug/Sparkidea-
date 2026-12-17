@@ -170,8 +170,8 @@ export function CustomPlanBuilder() {
             ? "Toutes les 2 semaines"
             : amount >= 49
               ? "Chaque mois"
-              : "À partir de 49 €",
-      on: amount >= 49,
+              : "Liste chaque mois, sans alerte",
+      on: true,
     },
     {
       label: "Alertes par e-mail (concurrents, règles, aides)",

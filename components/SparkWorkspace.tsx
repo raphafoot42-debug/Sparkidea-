@@ -220,6 +220,7 @@ export function SparkWorkspace({
   rights,
   steps,
   language,
+  initialDraft,
 }: {
   ideaId: string;
   projectTitle: string;
@@ -231,6 +232,7 @@ export function SparkWorkspace({
   rights: SparkWorkspaceRights;
   steps: string[];
   language?: string;
+  initialDraft?: string; // question préparée depuis une autre page (Concurrence…)
 }) {
   const ideaQ = `?idea=${encodeURIComponent(ideaId)}`;
   const allowedModes = allowedSparkModes(tier);
@@ -271,7 +273,7 @@ export function SparkWorkspace({
   const [messages, setMessages] = useState<Msg[]>([]);
   const [msgsLoading, setMsgsLoading] = useState(false);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialDraft ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<Attachment | null>(null);
@@ -359,10 +361,12 @@ export function SparkWorkspace({
     loadList().then((data) => {
       const list = data?.conversations ?? [];
       const wanted = initialConversationId && list.find((c) => c.id === initialConversationId);
+      // Question préparée ailleurs : nouvelle conversation, question déjà écrite.
+      if (initialDraft && !wanted) return;
       const first = wanted || list.find((c) => !c.archived);
       if (first) setActiveId(first.id);
     });
-  }, [loadList, initialConversationId]);
+  }, [loadList, initialConversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Messages de la conversation ouverte.
   useEffect(() => {

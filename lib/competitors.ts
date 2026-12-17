@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type {
+  GeoPoint,
   CompetitorEvent,
   LocalFigures,
   MarketBusiness,
@@ -107,6 +108,8 @@ type DirectoryEstablishment = {
   date_creation?: string | null;
   activite_principale?: string | null;
   etat_administratif?: string;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
 };
 type DirectoryResult = {
   nom_complet?: string;
@@ -131,12 +134,16 @@ function toBusinesses(results: DirectoryResult[]): MarketBusiness[] {
     if (!etab || !etab.siret || !etab.adresse) continue;
     const name = etab.nom_commercial || etab.liste_enseignes?.[0] || r.nom_complet;
     if (!name) continue;
+    const lat = Number(etab.latitude);
+    const lng = Number(etab.longitude);
+    const hasGeo = etab.latitude != null && etab.longitude != null && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
     items.push({
       name,
       address: etab.adresse,
       created: etab.date_creation ?? r.date_creation ?? null,
       naf: etab.activite_principale ?? r.activite_principale ?? null,
       siret: etab.siret,
+      ...(hasGeo ? { lat, lng } : {}),
     });
   }
   return items;
@@ -177,6 +184,42 @@ async function searchDirectory(
 }
 
 type ScanOptions = { wideZone?: boolean; since?: string };
+
+// Centre de la commune (point de départ de la carte et des distances tant
+// que le client n'a pas indiqué l'adresse de son local). Gratuit, INSEE.
+async function fetchCenter(communeCode: string): Promise<GeoPoint | null> {
+  const data = (await fetchJson(
+    `https://geo.api.gouv.fr/communes/${encodeURIComponent(communeCode)}?fields=centre`,
+    5000
+  )) as { centre?: { coordinates?: unknown } } | null;
+  const c = data?.centre?.coordinates;
+  if (!Array.isArray(c) || c.length < 2) return null;
+  const lng = Number(c[0]);
+  const lat = Number(c[1]);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+
+// Adresse du futur local → position GPS (Base Adresse Nationale, gratuite).
+export async function geocodeAddress(address: string, near?: GeoPoint | null): Promise<(GeoPoint & { label: string }) | null> {
+  const qs = new URLSearchParams({ q: address.slice(0, 200), limit: "1" });
+  if (near) {
+    qs.set("lat", String(near.lat));
+    qs.set("lon", String(near.lng));
+  }
+  const data = (await fetchJson(`https://api-adresse.data.gouv.fr/search/?${qs.toString()}`, 5000)) as {
+    features?: { geometry?: { coordinates?: unknown }; properties?: { label?: unknown; score?: unknown } }[];
+  } | null;
+  const f = data?.features?.[0];
+  const c = f?.geometry?.coordinates;
+  if (!f || !Array.isArray(c) || c.length < 2) return null;
+  const score = typeof f.properties?.score === "number" ? f.properties.score : 0;
+  if (score < 0.4) return null;
+  const lng = Number(c[0]);
+  const lat = Number(c[1]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const label = typeof f.properties?.label === "string" ? f.properties.label : address;
+  return { lat, lng, label };
+}
 
 // ---------------------------------------------------------------------------
 // « Ton marché en chiffres » : population de la commune et du département
@@ -304,7 +347,26 @@ export async function ensureMarketExtras(market: MarketScan | null | undefined):
     const needFigures = !market.figures && !!market.query;
     const checked = market.eventsCheckedAt ? new Date(market.eventsCheckedAt).getTime() : 0;
     const needEvents = !Number.isFinite(checked) || Date.now() - checked > EVENTS_MAX_AGE_MS;
-    if (!needFigures && !needEvents) return null;
+    const needCenter = !market.center && !!market.query;
+    const needGeo =
+      !market.geoAt && !!market.query && !market.groups.some((g) => g.items.some((b) => typeof b.lat === "number"));
+    if (!needFigures && !needEvents && !needCenter && !needGeo) return null;
+    // Carte : centre de la commune et positions GPS des anciennes recherches
+    // (on relance la même recherche une fois, juste pour les positions).
+    const geoPromise: Promise<{ center: GeoPoint | null; coords: Map<string, GeoPoint> | null }> = (async () => {
+      const q0 = market.query;
+      if (!q0 || (!needCenter && !needGeo)) return { center: null, coords: null };
+      const [center, again] = await Promise.all([
+        needCenter ? withTimeout(fetchCenter(q0.commune.code), 5000) : Promise.resolve(null),
+        needGeo ? withTimeout(runQuery(q0, { wideZone: market.groups.some((g) => g.wide) }), 9000) : Promise.resolve(null),
+      ]);
+      let coords: Map<string, GeoPoint> | null = null;
+      if (again) {
+        coords = new Map();
+        for (const g of again.groups) for (const b of g.items) if (typeof b.lat === "number" && typeof b.lng === "number") coords.set(b.siret, { lat: b.lat, lng: b.lng });
+      }
+      return { center, coords };
+    })().catch(() => ({ center: null, coords: null }));
     const q = market.query;
     const first = q?.activities[0];
     const cityGroup = q && first ? market.groups.find((g) => !g.wide && g.label === `${first.label} à ${q.commune.nom}`) : undefined;
@@ -315,9 +377,22 @@ export async function ensureMarketExtras(market: MarketScan | null | undefined):
         : Promise.resolve(null),
       needEvents ? withTimeout(fetchEvents(market), 7000) : Promise.resolve(null),
     ]);
-    if (!figures && events === null) return null;
+    const geo = await geoPromise;
+    if (!figures && events === null && !geo.center && !geo.coords) return null;
     const next: MarketScan = { ...market };
     if (figures) next.figures = figures;
+    if (geo.center) next.center = geo.center;
+    if (geo.coords) {
+      const coords = geo.coords;
+      next.groups = market.groups.map((g) => ({
+        ...g,
+        items: g.items.map((b) => {
+          const p = coords.get(b.siret);
+          return p && typeof b.lat !== "number" ? { ...b, lat: p.lat, lng: p.lng } : b;
+        }),
+      }));
+      next.geoAt = new Date().toISOString();
+    }
     if (events !== null) {
       next.events = events;
       next.eventsCheckedAt = new Date().toISOString();
@@ -342,6 +417,7 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
   // Chiffres du marché lancés en même temps, mais on ne les attend que 1,5 s
   // de plus que l'annuaire : ils ne doivent jamais faire perdre la recherche.
   const figuresPromise = withTimeout(fetchFigures(query, null), 6000).catch(() => null);
+  const centerPromise = withTimeout(fetchCenter(commune.code), 5000).catch(() => null);
   const [activityResults, keywordResult, wideResults] = await Promise.all([
     Promise.all(
       activities.map((a) => searchDirectory({ activite_principale: a.naf, code_commune: commune.code }, since, 8))
@@ -356,6 +432,7 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
       : Promise.resolve([]),
   ]);
   const figures = await withTimeout(figuresPromise, 1500);
+  const center = await withTimeout(centerPromise, 1500);
 
   activities.forEach((activity, i) => {
     const found = activityResults[i];
@@ -394,6 +471,8 @@ async function runQuery(query: MarketQuery, options: ScanOptions = {}): Promise<
     source: SOURCE,
     fetchedAt: new Date().toISOString(),
     query,
+    geoAt: new Date().toISOString(),
+    ...(center ? { center } : {}),
     ...(figures ? { figures: { ...figures, cityCount: cityTotal } } : {}),
   };
 }
@@ -442,6 +521,17 @@ export async function refreshMarket(
       25000
     );
     if (!next) return null;
+    // Ce que le client a ajouté (adresse du local, idées gardées) et ce qui a
+    // déjà été lu (fiches, photos) reste d'une veille à l'autre.
+    if (previous) {
+      if (previous.home) next.home = previous.home;
+      if (!next.center && previous.center) next.center = previous.center;
+      if (previous.profiles) next.profiles = previous.profiles;
+      if (previous.places) next.places = previous.places;
+      if (previous.ideas) next.ideas = previous.ideas;
+      if (previous.ideasAt) next.ideasAt = previous.ideasAt;
+      if (previous.keptIdeas) next.keptIdeas = previous.keptIdeas;
+    }
     if (previous && previous.groups.length > 0 && since) {
       const before = new Set(previous.groups.flatMap((g) => g.items.map((b) => b.siret)));
       const present = new Set(next.groups.flatMap((g) => g.items.map((b) => b.siret)));

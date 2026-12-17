@@ -4,7 +4,9 @@
 // Échelle décidée avec Raphaël le 14/12 : la veille tourne TOUTE SEULE (le
 // client n'a rien à cliquer) et plus le forfait monte, plus elle est rapide
 // et complète.
-// - Starter (19 €) et essai : la liste de la première recherche, sans veille ;
+// - Essai gratuit : la liste de la première recherche, sans veille ;
+// - Starter (19 €) : la liste se met à jour toute seule chaque mois, sans
+//   alerte (le client la voit en ouvrant Concurrence) — décidé le 17/12 ;
 // - Pro (49 €) : veille automatique chaque mois, nouveaux concurrents
 //   signalés sur le tableau de bord ;
 // - Élite (97 € et plus) : veille automatique toutes les 2 semaines, alerte
@@ -28,6 +30,7 @@ export type MarketRights = {
   wideZone: boolean;
   chatKnowsCompetitors: boolean;
   emailAlerts: boolean;
+  alerts: boolean; // nouveaux concurrents signalés sur le tableau de bord
   label: string | null; // ce qu'on affiche au client
 };
 
@@ -44,7 +47,18 @@ const NO_WATCH: MarketRights = {
   wideZone: false,
   chatKnowsCompetitors: false,
   emailAlerts: false,
+  alerts: false,
   label: null,
+};
+
+const STARTER_WATCH: MarketRights = {
+  level: 0,
+  refreshEveryDays: 30,
+  wideZone: false,
+  chatKnowsCompetitors: false,
+  emailAlerts: false,
+  alerts: false,
+  label: "Liste mise à jour toute seule chaque mois",
 };
 
 export function marketRightsFor(user: RightsUser): MarketRights {
@@ -59,6 +73,7 @@ export function marketRightsFor(user: RightsUser): MarketRights {
       wideZone: true,
       chatKnowsCompetitors: true,
       emailAlerts: true,
+      alerts: true,
       label: "Veille VIP chaque semaine, dans tout ton département · alerte sur ton tableau de bord et par e-mail",
     };
   }
@@ -69,6 +84,7 @@ export function marketRightsFor(user: RightsUser): MarketRights {
       wideZone: false,
       chatKnowsCompetitors: false,
       emailAlerts: true,
+      alerts: true,
       label: "Veille automatique chaque semaine · alerte sur ton tableau de bord et par e-mail",
     };
   }
@@ -80,6 +96,7 @@ export function marketRightsFor(user: RightsUser): MarketRights {
       wideZone: false,
       chatKnowsCompetitors: false,
       emailAlerts: false,
+      alerts: true,
       label: "Veille automatique toutes les 2 semaines · alerte sur ton tableau de bord",
     };
   }
@@ -90,10 +107,11 @@ export function marketRightsFor(user: RightsUser): MarketRights {
       wideZone: false,
       chatKnowsCompetitors: false,
       emailAlerts: false,
+      alerts: true,
       label: "Veille automatique chaque mois · alerte sur ton tableau de bord",
     };
   }
-  return NO_WATCH;
+  return user.subscriptionStatus === "ACTIVE" ? STARTER_WATCH : NO_WATCH;
 }
 
 // Date à partir de laquelle une nouvelle actualisation est permise (null =

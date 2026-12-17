@@ -3,9 +3,10 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
+import { rateLimit, tooMany } from "@/lib/rate-limit";
 import { refreshMarket } from "@/lib/competitors";
 import { marketRightsFor, nextRefreshAt } from "@/lib/market-watch";
-import { hideLockedEvents, type MarketScan } from "@/lib/market-types";
+import { hideLockedEvents, stripPrivateMarket, type MarketScan } from "@/lib/market-types";
 
 // Espace Concurrence : lance la première recherche (tout abonné, si le projet
 // n'en a pas encore) ou l'actualise (veille selon le forfait : Pro chaque
@@ -64,6 +65,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Première recherche : elle passe par l'IA (lecture de la ville et de
+  // l'activité). Limitée à 3 essais par jour et par projet.
+  if (!previous) {
+    const limited = await rateLimit(`market-first:${idea.id}`, 3, 24 * 3600);
+    if (!limited.ok) return tooMany("Recherche déjà tentée plusieurs fois aujourd'hui. Réessaie demain.", limited.retryAfterSeconds);
+  }
+
   const market = await refreshMarket(previous, idea.rawInput || idea.title, { wideZone: rights.wideZone });
   if (!market) {
     return NextResponse.json(
@@ -84,10 +92,23 @@ export async function POST(req: NextRequest) {
   } catch {
     latest = schema;
   }
+  // Ce que le client a fait pendant la recherche (adresse du local, idées,
+  // fiches lues, photos) est repris de la version la plus récente.
+  const latestMarket = latest.market as MarketScan | undefined;
+  if (latestMarket) {
+    if (latestMarket.home) market.home = latestMarket.home;
+    else delete market.home;
+    if (latestMarket.profiles) market.profiles = { ...(market.profiles ?? {}), ...latestMarket.profiles };
+    if (latestMarket.places) market.places = { ...(market.places ?? {}), ...latestMarket.places };
+    if (latestMarket.ideas) market.ideas = latestMarket.ideas;
+    if (latestMarket.ideasAt) market.ideasAt = latestMarket.ideasAt;
+    if (latestMarket.keptIdeas) market.keptIdeas = latestMarket.keptIdeas;
+    if (!market.center && latestMarket.center) market.center = latestMarket.center;
+  }
   await db.idea.update({
     where: { id: idea.id },
     data: { schemaData: JSON.stringify({ ...latest, market }) },
   });
 
-  return NextResponse.json({ market: hideLockedEvents(market, rights.level < 1) });
+  return NextResponse.json({ market: stripPrivateMarket(hideLockedEvents(market, rights.level < 1)) });
 }

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { AffitorTracker } from "@/components/AffitorTracker";
 import { Footer } from "@/components/Footer";
+import { ScrollFab } from "@/components/ScrollFab";
 import { LangProvider } from "@/components/LangProvider";
 import { SITE_LANG_COOKIE, toSiteLang } from "@/lib/site-lang";
 
@@ -57,6 +58,7 @@ export default async function RootLayout({
         <LangProvider lang={lang}>
           {children}
           <Footer />
+          <ScrollFab />
         </LangProvider>
       </body>
     </html>

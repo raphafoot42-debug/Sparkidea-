@@ -22,6 +22,7 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { MarketScan, WithMarket } from "@/lib/market-types";
 import { ProjectUpdates } from "@/components/CompetitorAlert";
+import { hideLockedEvents, stripPrivateMarket } from "@/lib/market-types";
 import type { NewsFeed } from "@/lib/news-types";
 import { isWatchDue, marketRightsFor } from "@/lib/market-watch";
 import { ReadOnlyPlan } from "@/components/ReadOnlyPlan";
@@ -165,6 +166,14 @@ export default async function DashboardPage({
   // Plan approfondi chiffré retiré si le forfait n'y donne pas droit : ce plan
   // part dans le navigateur (carte, PDF).
   const schema = schemaForClient(JSON.parse(activeIdea.schemaData) as SchemaResult, tierLevelFor(user));
+  // Fiches lues par Spark et annonces officielles : jamais envoyées telles
+  // quelles au navigateur (elles dépendent du forfait).
+  {
+    const withMarket = schema as SchemaResult & WithMarket;
+    if (withMarket.market) {
+      withMarket.market = stripPrivateMarket(hideLockedEvents(withMarket.market, marketRightsFor(user).level < 1));
+    }
+  }
 
   // Sert à faire évoluer la question posée dans le panneau du haut à
   // droite (voir MindMap.tsx) une fois qu'un vrai revenu est déclaré —
@@ -211,7 +220,7 @@ export default async function DashboardPage({
         }
       : null;
   const marketWatch =
-    rawMarket && watchRights.refreshEveryDays !== null
+    rawMarket && watchRights.refreshEveryDays !== null && watchRights.alerts
       ? { refreshEveryDays: watchRights.refreshEveryDays, due: isWatchDue(rawMarket, watchRights) }
       : null;
 
@@ -241,7 +250,7 @@ export default async function DashboardPage({
             <ProjectUpdates
               key={activeIdea.id}
               ideaId={activeIdea.id}
-              initialMarket={rawMarket}
+              initialMarket={rawMarket ? stripPrivateMarket(rawMarket) : null}
               marketWatch={marketWatch}
               initialNews={rawNews}
               newsWatch={newsWatch}

@@ -15,7 +15,7 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 // Avant, cette adresse renvoyait vers le tableau de bord.
 export const dynamic = "force-dynamic";
 
-export default async function SparkPage({ searchParams }: { searchParams: { idea?: string; c?: string } }) {
+export default async function SparkPage({ searchParams }: { searchParams: { idea?: string; c?: string; q?: string } }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!hasDashboardAccess(user)) redirect("/dashboard");
@@ -50,6 +50,7 @@ export default async function SparkPage({ searchParams }: { searchParams: { idea
       ideaId={idea.id}
       projectTitle={schema?.projectTitle ?? idea.title}
       initialConversationId={searchParams.c ?? null}
+      initialDraft={typeof searchParams.q === "string" ? searchParams.q.slice(0, 500) : undefined}
       quota={{ used, limit }}
       firstName={user.firstName ?? null}
       tier={level}
