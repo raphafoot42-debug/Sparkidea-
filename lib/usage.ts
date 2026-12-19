@@ -1,36 +1,64 @@
+import crypto from "crypto";
 import { db } from "./db";
 import { startOfCurrentMonth } from "./plan-limits";
 
 // ---------------------------------------------------------------------------
-// Quota de messages IA — UN SEUL compteur par mois pour toute l'IA conversa-
-// tionnelle (chat du schéma + chat des quêtes). Avant, chaque chat avait son
-// propre quota (donc un client pouvait consommer le double de ce qui est
-// affiché sur la page des forfaits). Maintenant, "200 messages IA par mois"
-// veut dire 200 au total, tous chats confondus.
-// Fichier serveur uniquement (accès base de données) : ne pas l'importer
-// depuis un composant client.
+// Quota IA en TOKENS (19/12, avant : en messages) — UN SEUL compteur par mois
+// pour tout Spark (chat du projet, chat des quêtes, fiches du plan…).
+// Chaque action IA est notée dans UsageLog avec le nombre exact de tokens
+// consommés (colonne "tokens", ajoutée à la main dans Supabase : voir
+// SQL-a-coller-dans-Supabase.txt). Tant que la colonne n'existe pas, chaque
+// action compte pour TOKENS_ESTIMATE, comme les anciennes lignes du mois.
+// Fichier serveur uniquement (accès base de données).
 // ---------------------------------------------------------------------------
 export const AI_USAGE_SOURCES = ["schema", "quest"];
 
-export function countAiMessagesThisMonth(userId: string): Promise<number> {
-  return db.usageLog.count({
-    where: { userId, source: { in: AI_USAGE_SOURCES }, createdAt: { gte: startOfCurrentMonth() } },
-  });
+// Réservation avant l'appel IA (corrigée ensuite par le vrai chiffre), et
+// valeur d'une ancienne ligne sans tokens notés : un échange moyen.
+export const TOKENS_ESTIMATE = 5_000;
+
+export async function countAiTokensThisMonth(userId: string): Promise<number> {
+  const since = startOfCurrentMonth();
+  try {
+    const rows = await db.$queryRaw<{ total: bigint | number | null }[]>`
+      SELECT COALESCE(SUM(COALESCE("tokens", ${TOKENS_ESTIMATE})), 0) AS total
+      FROM "UsageLog"
+      WHERE "userId" = ${userId} AND "source" = ANY(${AI_USAGE_SOURCES}) AND "createdAt" >= ${since}`;
+    return Number(rows[0]?.total ?? 0);
+  } catch {
+    const count = await db.usageLog.count({
+      where: { userId, source: { in: AI_USAGE_SOURCES }, createdAt: { gte: since } },
+    });
+    return count * TOKENS_ESTIMATE;
+  }
 }
 
-type Reservation = { ok: true; release: () => Promise<void> } | { ok: false };
+type Reservation =
+  | { ok: true; commit: (tokens: number) => Promise<void>; release: () => Promise<void> }
+  | { ok: false };
 
-// Réserve UN message AVANT l'appel IA, de façon atomique. Pourquoi : si on se
-// contentait de "compter puis répondre puis enregistrer", un script qui envoie
-// 100 requêtes en parallèle passerait toutes le contrôle en même temps et
-// dépasserait le quota (chaque appel IA coûte de l'argent).
-//  - Essai gratuit : incrément conditionnel (jamais au-delà de trialLimit).
-//  - Forfait payant : on insère la ligne PUIS on recompte ; si on dépasse la
-//    limite, on retire la ligne et on refuse. Au pire quelques refus en trop
-//    en cas de rafale, jamais d'acceptation en trop.
-// release() annule la réservation si l'appel IA échoue (le client ne paie pas
-// un message qui n'a pas répondu).
-export async function reserveAiMessage(params: {
+async function insertUsage(userId: string, source: string): Promise<string> {
+  const id = crypto.randomBytes(12).toString("hex");
+  try {
+    await db.$executeRaw`
+      INSERT INTO "UsageLog" ("id", "userId", "source", "tokens", "createdAt")
+      VALUES (${id}, ${userId}, ${source}, ${TOKENS_ESTIMATE}, NOW())`;
+    return id;
+  } catch {
+    // Colonne "tokens" pas encore créée : ligne à l'ancienne.
+    const row = await db.usageLog.create({ data: { userId, source } });
+    return row.id;
+  }
+}
+
+// Réserve une action IA AVANT l'appel, de façon atomique (un script qui
+// envoie 100 requêtes en parallèle ne peut pas dépasser le quota) :
+//  - Essai gratuit : incrément conditionnel du compteur de tokens de l'essai.
+//  - Forfait payant : on note la réservation PUIS on recompte ; si le compte
+//    était déjà au plafond, on retire la ligne et on refuse.
+// commit(tokens) remplace la réservation par le vrai nombre de tokens.
+// release() annule tout si l'appel IA échoue (le client ne paie rien).
+export async function reserveAiTokens(params: {
   userId: string;
   isTrial: boolean;
   source: "schema" | "quest";
@@ -42,30 +70,39 @@ export async function reserveAiMessage(params: {
   if (isTrial) {
     const claimed = await db.user.updateMany({
       where: { id: userId, trialMessagesUsed: { lt: trialLimit } },
-      data: { trialMessagesUsed: { increment: 1 } },
+      data: { trialMessagesUsed: { increment: TOKENS_ESTIMATE } },
     });
     if (claimed.count === 0) return { ok: false };
   }
 
-  // Les messages de l'essai sont notés à part ("schema-trial"…) : ils ne
+  // Les actions de l'essai sont notées à part ("schema-trial"…) : elles ne
   // comptent pas dans le premier mois payé.
-  const usage = await db.usageLog.create({ data: { userId, source: isTrial ? `${source}-trial` : source } });
+  const usageId = await insertUsage(userId, isTrial ? `${source}-trial` : source);
 
   if (!isTrial) {
-    const used = await countAiMessagesThisMonth(userId);
-    if (used > monthlyLimit) {
-      await db.usageLog.delete({ where: { id: usage.id } }).catch(() => undefined);
+    const total = await countAiTokensThisMonth(userId);
+    if (total - TOKENS_ESTIMATE >= monthlyLimit) {
+      await db.usageLog.delete({ where: { id: usageId } }).catch(() => undefined);
       return { ok: false };
     }
   }
 
   return {
     ok: true,
+    commit: async (tokens: number) => {
+      const real = Math.max(1, Math.round(tokens || TOKENS_ESTIMATE));
+      await db.$executeRaw`UPDATE "UsageLog" SET "tokens" = ${real} WHERE "id" = ${usageId}`.catch(() => 0);
+      if (isTrial && real !== TOKENS_ESTIMATE) {
+        await db.user
+          .update({ where: { id: userId }, data: { trialMessagesUsed: { increment: real - TOKENS_ESTIMATE } } })
+          .catch(() => undefined);
+      }
+    },
     release: async () => {
-      await db.usageLog.delete({ where: { id: usage.id } }).catch(() => undefined);
+      await db.usageLog.delete({ where: { id: usageId } }).catch(() => undefined);
       if (isTrial) {
         await db.user
-          .update({ where: { id: userId }, data: { trialMessagesUsed: { decrement: 1 } } })
+          .update({ where: { id: userId }, data: { trialMessagesUsed: { decrement: TOKENS_ESTIMATE } } })
           .catch(() => undefined);
       }
     },

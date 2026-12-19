@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { answerChatMessage, type SchemaResult } from "@/lib/ai/schema-generator";
-import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
-import { messageLimitFor } from "@/lib/entitlements";
-import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
-import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
+import { formatTokens } from "@/lib/plan-limits";
+import { tokenLimitFor } from "@/lib/entitlements";
+import { countAiTokensThisMonth, reserveAiTokens } from "@/lib/usage";
+import { countTokens } from "@/lib/ai-usage";
+import { hasDashboardAccess, TRIAL_TOKEN_LIMIT, trialTokensRemaining } from "@/lib/trial";
 import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
 import { marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import type { WithMarket } from "@/lib/market-types";
@@ -70,6 +72,9 @@ export async function POST(req: NextRequest) {
   if (!idea) {
     return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
   }
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
 
   // --- Limite mensuelle de messages ---
   // FIX : depuis que `plan` est un String? (SQLite ne supporte pas les enums
@@ -79,28 +84,27 @@ export async function POST(req: NextRequest) {
   // Essai gratuit : plafond global de messages sur toute la durée de l'essai, pas de
   // logique mensuelle (voir lib/trial.ts) — sinon, quota du forfait payant.
   if (user.subscriptionStatus === "TRIAL") {
-    if (trialMessagesRemaining(user.trialMessagesUsed) <= 0) {
+    if (trialTokensRemaining(user.trialMessagesUsed) <= 0) {
       return NextResponse.json(
         {
-          error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages de l'essai gratuit atteinte. Passe à un forfait pour continuer.`,
+          error: `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`,
           limitReached: true,
         },
         { status: 429 }
       );
     }
   } else {
-    const planKey = toPlanKey(user.plan);
-    const limit = messageLimitFor(user);
+    const limit = tokenLimitFor(user);
 
-    // Compteur unique tous chats confondus (schéma + quêtes), voir lib/usage.ts.
-    const usedThisMonth = await countAiMessagesThisMonth(user.id);
+    // Compteur unique pour tout Spark, en tokens (voir lib/usage.ts).
+    const usedThisMonth = await countAiTokensThisMonth(user.id);
 
     if (usedThisMonth >= limit) {
       // Bloque uniquement le chat — l'utilisateur garde sa page avec le
       // schéma déjà généré, comme décidé.
       return NextResponse.json(
         {
-          error: `Limite de ${limit} messages atteinte ce mois-ci. Ton schéma reste accessible, la conversation reprendra le mois prochain.`,
+          error: `Tu as utilisé tous tes tokens de ce mois-ci. Ton schéma reste accessible, la conversation reprendra le mois prochain.`,
           limitReached: true,
         },
         { status: 429 }
@@ -113,20 +117,20 @@ export async function POST(req: NextRequest) {
   // Réservation atomique du message AVANT l'appel IA (voir lib/usage.ts) :
   // empêche de dépasser le quota avec des requêtes envoyées en parallèle.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const monthlyLimit = messageLimitFor(user);
-  const reservation = await reserveAiMessage({
+  const monthlyLimit = tokenLimitFor(user);
+  const reservation = await reserveAiTokens({
     userId: user.id,
     isTrial,
     source: "schema",
     monthlyLimit,
-    trialLimit: TRIAL_MESSAGE_LIMIT,
+    trialLimit: TRIAL_TOKEN_LIMIT,
   });
   if (!reservation.ok) {
     return NextResponse.json(
       {
         error: isTrial
-          ? `Limite de ${TRIAL_MESSAGE_LIMIT} messages de l'essai gratuit atteinte. Passe à un forfait pour continuer.`
-          : `Limite de ${monthlyLimit} messages atteinte ce mois-ci. Ton schéma reste accessible, la conversation reprendra le mois prochain.`,
+          ? `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`
+          : `Tu as utilisé tous tes tokens de ce mois-ci. Ton schéma reste accessible, la conversation reprendra le mois prochain.`,
         limitReached: true,
       },
       { status: 429 }
@@ -141,7 +145,7 @@ export async function POST(req: NextRequest) {
     });
     // Puissance et mémoire de l'IA selon le forfait (lib/plan-rights.ts).
     const rights = AI_RIGHTS[tierLevelFor(user)];
-    const result = await answerChatMessage(
+    const { result, tokens } = await countTokens(() => answerChatMessage(
       currentSchema,
       message,
       (history ?? []).slice(-rights.historyMessages),
@@ -158,14 +162,15 @@ export async function POST(req: NextRequest) {
           (tierLevelFor(user) >= 2 ? marketEventsForChat((currentSchema as SchemaResult & WithMarket).market) : ""),
         language: user.language,
       }
-    );
+    ));
+    await reservation.commit(tokens);
 
     // Changement de comportement volontaire : avant, un "newNode" détecté
     // par l'IA était appliqué directement au schéma, sans que l'utilisateur
     // ait rien validé. Décidé avec Raphaël : l'IA doit maintenant PROPOSER
     // le changement, pas l'appliquer elle-même — la confirmation se fait
     // côté utilisateur, via /api/chat/apply, seulement s'il clique "Appliquer".
-    return NextResponse.json({ reply: result.reply, proposedNode: result.newNode ?? null });
+    return NextResponse.json({ reply: result.reply, proposedNode: result.newNode ?? null, tokensUsed: tokens });
   } catch (err) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();

@@ -7,10 +7,9 @@
 // Règles décidées le 23/11/2026 (voir PLAN-SAMEDI.md, décisions D1 et D2) :
 // - montant M entier, entre 19 € et 500 € par mois ;
 // - niveau : M ≥ 97 → Élite, M ≥ 49 → Pro, sinon Starter ;
-// - messages IA/mois (revu le 14/12 avec Raphaël, voir customMessagesPerMonth) :
-//   Starter M × 10, Pro 500 + 2 par euro au-dessus de 49, Élite et plus M × 6
-//   (IA la plus chère), arrondi à la cinquantaine inférieure, jamais sous le
-//   palier du niveau, plafonné à 3 000 ;
+// - tokens IA/mois (19/12, voir customTokensPerMonth) : (M + 1) × 50 000,
+//   soit 50 000 tokens de plus par euro, et exactement les forfaits fixes à
+//   19 € (1 million), 49 € (2,5 millions) et 97 € (4,9 millions) ;
 // - projets = palier du niveau + 1 par tranche de 20 € au-dessus de 97 €,
 //   plafonné à 30 ;
 // - annuel : on paie 9 mois pour 12 (3 mois offerts), mêmes droits.
@@ -20,7 +19,8 @@ import {
   HAS_TRACKING,
   MAX_IDEAS,
   PLAN_CATALOG,
-  QUEST_CHAT_MESSAGE_LIMITS,
+  AI_TOKEN_LIMITS,
+  formatTokens,
   type BillingInterval,
   type PlanKey,
 } from "./plan-limits";
@@ -30,7 +30,7 @@ export const CUSTOM_MAX_EUROS = 500;
 export const CUSTOM_DEFAULT_EUROS = 39;
 export const CUSTOM_ANNUAL_PAID_MONTHS = 9;
 export const CUSTOM_ANNUAL_FREE_MONTHS = 12 - CUSTOM_ANNUAL_PAID_MONTHS;
-export const CUSTOM_MAX_MESSAGES = 3000;
+export const CUSTOM_TOKENS_PER_EURO = 50_000;
 export const CUSTOM_MAX_IDEAS = 30;
 
 const TIER_THRESHOLDS: { key: PlanKey; minEuros: number }[] = [
@@ -54,17 +54,10 @@ export function customLevel(euros: number): PlanKey {
   return "STARTER";
 }
 
-export function customMessagesPerMonth(euros: number): number {
-  // Revu le 14/12 : l'ancienne formule (M × 70 / 3) supposait ~1,5 centime
-  // par message, alors qu'à partir de 97 € chaque message part sur l'IA la
-  // plus chère (~6 centimes) : un gros utilisateur faisait perdre de
-  // l'argent. La grille reste croissante : payer 1 € de plus ne donne jamais
-  // moins de messages (48 € → 450, 49 € → 500, 96 € → 550, 97 € → 600).
-  const level = customLevel(euros);
-  const tier = QUEST_CHAT_MESSAGE_LIMITS[level];
-  const raw = level === "STUDIO" ? euros * 6 : level === "PRO" ? 500 + (euros - 49) * 2 : euros * 10;
-  const byBudget = Math.floor(raw / 50) * 50;
-  return Math.min(CUSTOM_MAX_MESSAGES, Math.max(tier, byBudget));
+export function customTokensPerMonth(euros: number): number {
+  // Chaque euro ajoute 50 000 tokens : payer 1 € de plus donne toujours plus,
+  // avec le même bénéfice que l'ancienne grille (voir lib/plan-limits.ts).
+  return (euros + 1) * CUSTOM_TOKENS_PER_EURO;
 }
 
 export function customMaxIdeas(euros: number): number {
@@ -83,7 +76,7 @@ export type CustomPlanSummary = {
   level: PlanKey;
   levelName: string;
   tierName: string;
-  messagesPerMonth: number;
+  tokensPerMonth: number;
   maxIdeas: number;
   pdfExport: boolean;
   tracking: boolean;
@@ -99,7 +92,7 @@ export function summarizeCustomPlan(euros: number, interval: BillingInterval): C
     level,
     levelName: PLAN_CATALOG[level].name,
     tierName: tierFor(euros).name,
-    messagesPerMonth: customMessagesPerMonth(euros),
+    tokensPerMonth: customTokensPerMonth(euros),
     maxIdeas: customMaxIdeas(euros),
     pdfExport: HAS_PDF_EXPORT[level],
     tracking: HAS_TRACKING[level],
@@ -136,7 +129,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Ton plan complet débloqué : chaque fiche avec toutes ses étapes détaillées, et ta carte mentale interactive" },
       { text: "Des quêtes concrètes chaque jour, côté marketing et côté technique, dans l'ordre réel où il faut agir" },
       {
-        text: `Spark, qui connaît ton projet et répond à toute heure (au moins ${QUEST_CHAT_MESSAGE_LIMITS.STARTER} messages par mois)`,
+        text: `Spark, qui connaît ton projet et répond à toute heure (au moins ${formatTokens(AI_TOKEN_LIMITS.STARTER)} de tokens par mois)`,
       },
       { text: "Ton espace Concurrence : les entreprises installées autour de toi sur une vraie carte, classées par niveau de menace, tirées de l'annuaire officiel et mises à jour chaque mois" },
       { text: "Des idées de Spark pour te démarquer de tes concurrents, à ajouter à ton plan et à tes quêtes" },
@@ -151,7 +144,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Plan approfondi : le chiffrage de ton projet, budget de départ poste par poste, charges mensuelles et seuil de rentabilité" },
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
-      { text: `Au moins ${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages avec Spark par mois` },
+      { text: `Au moins ${formatTokens(AI_TOKEN_LIMITS.PRO)} de tokens avec Spark par mois` },
       { text: "« Du nouveau pour ton projet » sur ton tableau de bord : les nouveaux concurrents déclarés près de chez toi (vérifiés chaque mois) et les nouvelles règles et aides qui te concernent" },
       { text: "La fiche de chaque concurrent lue par Spark sur ses pages publiques : ce qu'il propose et ce qui le distingue" },
       { text: "Tes actus chaque semaine, avec ce que chaque nouvelle règle change concrètement pour ton projet" },
@@ -166,7 +159,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Alertes « Du nouveau pour ton projet » bien visibles en haut de ton tableau de bord : concurrents vérifiés toutes les 2 semaines, règles et aides chaque jour, sans rien avoir à cliquer" },
       { text: "Suivi dans le temps : tu notes tes avancées et ton chiffre, ton plan s'ajuste, l'historique de chaque version est gardé" },
       {
-        text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages avec Spark par mois`,
+        text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${formatTokens(AI_TOKEN_LIMITS.STUDIO)} de tokens avec Spark par mois`,
       },
       { text: "Plan approfondi complet : prévisionnel sur 12 mois, statut juridique conseillé comparé aux autres, démarches dans l'ordre avec délais et coûts" },
       { text: "Spark en version la plus puissante (Claude Opus) pour tes questions les plus complexes, avec une mémoire encore plus longue" },
@@ -183,7 +176,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       { text: "Veille de ta concurrence chaque semaine, automatique, depuis l'annuaire officiel des entreprises" },
       { text: "Alertes par e-mail, même si tu ne te connectes pas : nouveau concurrent près de chez toi, nouvelle règle, nouvelle aide ou obligation qui te concerne" },
       { text: "Support prioritaire par email : réponse sous 48 h ouvrées", human: true },
-      { text: "Plus de messages et de projets que le forfait Élite, proportionnels à ton montant" },
+      { text: "Plus de tokens et de projets que le forfait Élite, proportionnels à ton montant" },
     ],
   },
   {
@@ -218,12 +211,12 @@ export function tierFor(euros: number): CustomTier {
 export function extrasBeyondElite(euros: number): string[] {
   if (euros <= 97) return [];
   const extras: string[] = [];
-  const moreMessages = customMessagesPerMonth(euros) - QUEST_CHAT_MESSAGE_LIMITS.STUDIO;
+  const moreTokens = customTokensPerMonth(euros) - AI_TOKEN_LIMITS.STUDIO;
   const moreIdeas = customMaxIdeas(euros) - MAX_IDEAS.STUDIO;
-  if (moreMessages > 0) extras.push(`+${moreMessages.toLocaleString("fr-FR")} messages avec Spark par mois`);
+  if (moreTokens > 0) extras.push(`+${formatTokens(moreTokens)}${moreTokens >= 1_000_000 ? " de" : ""} tokens avec Spark par mois`);
   if (moreIdeas > 0) extras.push(`+${moreIdeas} projet${moreIdeas > 1 ? "s" : ""} actif${moreIdeas > 1 ? "s" : ""}`);
   CUSTOM_TIERS.filter((t) => t.minEuros > 97 && euros >= t.minEuros).forEach((t) =>
-    t.perks.filter((p) => !p.text.startsWith("Plus de messages")).forEach((p) => extras.push(p.text))
+    t.perks.filter((p) => !p.text.startsWith("Plus de tokens")).forEach((p) => extras.push(p.text))
   );
   return extras;
 }

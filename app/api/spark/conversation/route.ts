@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest) {
   if (body.action === "deleteAll") {
     const idea = await db.idea.findFirst({ where: { id: body.ideaId, userId: user.id }, select: { id: true } });
     if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+    if (!(await isProjectOpen(idea.id))) {
+      return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+    }
     const res = await db.conversation.deleteMany({ where: { ideaId: idea.id } });
     return NextResponse.json({ ok: true, deleted: res.count });
   }
@@ -61,6 +65,9 @@ export async function POST(req: NextRequest) {
     select: { id: true, ideaId: true, title: true },
   });
   if (!conv) return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
+  if (!(await isProjectOpen(conv.ideaId))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
 
   switch (body.action) {
     case "rename": {

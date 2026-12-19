@@ -62,7 +62,11 @@ export default function LoginPage() {
     } catch {
       // Stockage indisponible : parcours normal.
     }
-    router.push(data.isAdmin ? "/admin" : "/dashboard");
+    if (!data.isAdmin && data.weakPassword) {
+      router.push("/dashboard/settings?upgrade=1");
+      return;
+    }
+    router.push(data.isAdmin ? "/admin" : typeof data.home === "string" && data.home.startsWith("/dashboard") ? data.home : "/dashboard");
   }
 
   return (

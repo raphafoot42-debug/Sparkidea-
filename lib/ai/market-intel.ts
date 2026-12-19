@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import type { CompetitorProfile, MarketBusiness, UniqueIdea } from "../market-types";
 
 // ---------------------------------------------------------------------------
@@ -12,7 +13,7 @@ import type { CompetitorProfile, MarketBusiness, UniqueIdea } from "../market-ty
 // Modèle rapide et peu cher (Claude Haiku) : ces textes sont courts.
 // ---------------------------------------------------------------------------
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 55_000, maxRetries: 1 });
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 55_000, maxRetries: 1 }));
 const MODEL = "claude-haiku-5-5";
 
 function lastJson(text: string): unknown {

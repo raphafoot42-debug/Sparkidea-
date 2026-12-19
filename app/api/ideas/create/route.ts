@@ -8,6 +8,7 @@ import { hasDashboardAccess } from "@/lib/trial";
 import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
 import { marketRightsFor } from "@/lib/market-watch";
 import { rateLimit } from "@/lib/rate-limit";
+import { getLockedIds, getOpenedIds } from "@/lib/project-lock";
 
 // Contrairement à /api/generate (étape gratuite, anonyme, anti-abus par
 // device), cette route sert un utilisateur DÉJÀ connecté et payant qui veut 
@@ -68,8 +69,20 @@ export async function POST(req: NextRequest) {
     orderBy: { createdAt: "desc" },
     select: { id: true, title: true },
   });
+  // Un projet protégé par un code PIN pas saisi sur cet appareil n'est
+  // jamais supprimé à la place de quelqu'un d'autre (compte partagé).
+  const lockedIds = await getLockedIds(owned.map((i) => i.id));
+  const openedIds = await getOpenedIds(lockedIds);
+  const replaceable = owned.filter((i) => !lockedIds.has(i.id) || openedIds.has(i.id));
+  const toFree = owned.length - maxForPlan + 1;
+  if (owned.length >= maxForPlan && replaceable.length < toFree) {
+    return NextResponse.json(
+      { error: `Ton forfait permet ${maxForPlan} projet${maxForPlan > 1 ? "s" : ""}, et les autres sont protégés par un code PIN : impossible d'en remplacer un.` },
+      { status: 409 }
+    );
+  }
   if (owned.length >= maxForPlan && !parsed.data.replaceOldest) {
-    const oldest = owned[owned.length - 1];
+    const oldest = replaceable[replaceable.length - 1];
     return NextResponse.json(
       {
         error: `Ton forfait permet ${maxForPlan} projet${maxForPlan > 1 ? "s" : ""}. Créer celui-ci remplacera « ${oldest?.title ?? "ton plus ancien projet"} », qui sera supprimé.`,
@@ -123,8 +136,13 @@ export async function POST(req: NextRequest) {
       orderBy: { createdAt: "desc" },
       select: { id: true },
     });
-    const toDelete = allIdeas.slice(maxForPlan).map((i) => i.id);
-    if (toDelete.length > 0) {
+    const extra = allIdeas.length - maxForPlan;
+    // Les plus anciens d'abord, jamais un projet protégé et fermé (voir plus haut).
+    const toDelete = allIdeas
+      .filter((i) => i.id !== idea.id && (!lockedIds.has(i.id) || openedIds.has(i.id)))
+      .slice(-Math.max(0, extra))
+      .map((i) => i.id);
+    if (extra > 0 && toDelete.length > 0) {
       await db.idea.deleteMany({ where: { id: { in: toDelete } } });
     }
   } catch (err) {

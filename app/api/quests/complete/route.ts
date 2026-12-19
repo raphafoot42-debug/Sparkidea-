@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -39,6 +40,9 @@ export async function POST(req: NextRequest) {
   });
   if (!quest || quest.idea.userId !== user.id) {
     return NextResponse.json({ error: "Quête introuvable." }, { status: 404 });
+  }
+  if (!(await isProjectOpen(quest.ideaId))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
   }
   if (quest.status === "DONE") {
     return NextResponse.json({ error: "Cette quête est déjà confirmée." }, { status: 400 });

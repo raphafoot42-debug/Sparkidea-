@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -38,6 +39,9 @@ export async function POST(req: NextRequest) {
   const idea = await db.idea.findFirst({ where: { id: parsed.data.ideaId, userId: user.id } });
   if (!idea) {
     return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  }
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
   }
 
   let schema: Record<string, unknown>;

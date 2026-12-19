@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { requireProjectOpen } from "@/lib/project-lock";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -23,6 +24,9 @@ export default async function DeepPlanPage({ searchParams }: { searchParams: { i
   if (ideas.length === 0) redirect("/dashboard");
 
   const idea = ideas.find((i) => i.id === searchParams.idea) ?? ideas[0];
+
+  // Projet protégé par un code d'accès : demandé avant d'entrer.
+  await requireProjectOpen(idea.id, `/dashboard/plan?idea=${idea.id}`);
   let deep: DeepPlan | null = null;
   let projectTitle = idea.title;
   try {

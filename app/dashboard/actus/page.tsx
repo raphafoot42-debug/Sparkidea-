@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { requireProjectOpen } from "@/lib/project-lock";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -37,6 +38,9 @@ export default async function NewsPage({ searchParams }: { searchParams: { idea?
   }
 
   const idea = ideas.find((i) => i.id === searchParams.idea) ?? ideas[0];
+
+  // Projet protégé par un code d'accès : demandé avant d'entrer.
+  await requireProjectOpen(idea.id, `/dashboard/actus?idea=${idea.id}`);
   let news: NewsFeed | null = null;
   let projectTitle = idea.title;
   try {

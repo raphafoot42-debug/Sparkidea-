@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
-import { messageLimitFor } from "@/lib/entitlements";
-import { reserveAiMessage } from "@/lib/usage";
+import { hasDashboardAccess, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { tokenLimitFor } from "@/lib/entitlements";
+import { reserveAiTokens } from "@/lib/usage";
+import { countTokens } from "@/lib/ai-usage";
 import { generateNodeAlternatives } from "@/lib/ai/node-alternatives";
 import { AI_RIGHTS, schemaForClient, tierLevelFor } from "@/lib/plan-rights";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
@@ -46,6 +48,9 @@ export async function POST(req: NextRequest) {
 
   const idea = await db.idea.findFirst({ where: { id: body.ideaId, userId: user.id } });
   if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
   const schema = JSON.parse(idea.schemaData) as SchemaResult;
   const node = schema.nodes.find((n) => n.id === body.nodeId);
   if (!node) return NextResponse.json({ error: "Point introuvable." }, { status: 404 });
@@ -53,19 +58,22 @@ export async function POST(req: NextRequest) {
 
   if (body.action === "alternatives") {
     const isTrial = user.subscriptionStatus === "TRIAL";
-    const reservation = await reserveAiMessage({
+    const reservation = await reserveAiTokens({
       userId: user.id,
       isTrial,
       source: "schema",
-      monthlyLimit: messageLimitFor(user),
-      trialLimit: TRIAL_MESSAGE_LIMIT,
+      monthlyLimit: tokenLimitFor(user),
+      trialLimit: TRIAL_TOKEN_LIMIT,
     });
     if (!reservation.ok) {
-      return NextResponse.json({ error: "Tu as atteint ta limite de messages avec Spark pour ce mois-ci.", limitReached: true }, { status: 429 });
+      return NextResponse.json({ error: "Tu as utilisé tous tes tokens avec Spark pour ce mois-ci.", limitReached: true }, { status: 429 });
     }
     try {
-      const options = await generateNodeAlternatives({ schema, nodeId: node.id, rawInput: idea.rawInput, model: AI_RIGHTS[level].model });
+      const { result: options, tokens } = await countTokens(() =>
+        generateNodeAlternatives({ schema, nodeId: node.id, rawInput: idea.rawInput, model: AI_RIGHTS[level].model })
+      );
       if (options.length === 0) throw new Error("Aucune option exploitable.");
+      await reservation.commit(tokens);
       return NextResponse.json({ options });
     } catch (err) {
       await reservation.release();

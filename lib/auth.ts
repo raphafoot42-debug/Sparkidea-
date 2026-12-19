@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "./db";
 
 const SESSION_COOKIE = "spark_session";
@@ -26,9 +26,8 @@ export async function verifyPassword(
 // Sessions : un token aléatoire signé, stocké en cookie httpOnly (invisible
 // et inaccessible en JavaScript côté client, donc protégé contre le XSS).
 // Pour rester simple ici, le token EST l'identifiant utilisateur signé avec
-// SESSION_SECRET. En production, on pourrait passer à des sessions stockées
-// en base pour pouvoir les révoquer individuellement (utile pour un futur
-// bouton "déconnecter tous les appareils").
+// SESSION_SECRET, plus l'identifiant de l'appareil (voir « Appareils
+// connectés » plus bas) pour pouvoir le déconnecter à distance.
 // -----------------------------------------------------------------------
 function sign(value: string): string {
   const secret = process.env.SESSION_SECRET;
@@ -61,10 +60,101 @@ function passwordFingerprint(passwordHash: string): string {
   return crypto.createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
 }
 
+// -----------------------------------------------------------------------
+// Appareils connectés (19/12) : chaque connexion crée une ligne dans la
+// table UserSession (ajoutée à la main dans Supabase, voir
+// SQL-a-coller-dans-Supabase.txt). Son identifiant est dans le jeton : on
+// peut ainsi lister les appareils et en déconnecter un (Paramètres).
+// Tant que la table n'existe pas, tout marche comme avant (jeton sans
+// identifiant). Une fois créée, les anciens jetons sont refusés : chacun se
+// reconnecte une fois, et « Déconnecter partout » touche bien tout le monde.
+// -----------------------------------------------------------------------
+let sessionsTableSeenAt = 0; // dernière fois qu'on a vu la table exister
+
+async function sessionsTableReady(): Promise<boolean> {
+  if (Date.now() - sessionsTableSeenAt < 5 * 60 * 1000) return true;
+  try {
+    await db.$queryRaw`SELECT 1 FROM "UserSession" LIMIT 1`;
+    sessionsTableSeenAt = Date.now();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function recordSession(userId: string): Promise<string> {
+  const sid = crypto.randomBytes(16).toString("hex");
+  const userAgent = (headers().get("user-agent") ?? "").slice(0, 300);
+  try {
+    await db.$executeRaw`
+      INSERT INTO "UserSession" ("id", "userId", "userAgent", "createdAt", "lastSeenAt")
+      VALUES (${sid}, ${userId}, ${userAgent}, NOW(), NOW())`;
+    sessionsTableSeenAt = Date.now();
+    return sid;
+  } catch {
+    return ""; // table pas encore créée : jeton à l'ancienne
+  }
+}
+
+/** Marque toutes les sessions du compte comme déconnectées (changement de mot de passe). */
+export async function revokeAllSessions(userId: string) {
+  await db.$executeRaw`
+    UPDATE "UserSession" SET "revokedAt" = NOW() WHERE "userId" = ${userId} AND "revokedAt" IS NULL`.catch(() => 0);
+}
+
+/** Identifiant de la session de cet appareil ("" si aucune). */
+export function currentSessionId(): string {
+  const token = cookies().get(SESSION_COOKIE)?.value;
+  const payload = token ? unsign(token) : null;
+  return payload?.split("|")[3] ?? "";
+}
+
+// -----------------------------------------------------------------------
+// Appareils connus (19/12) : un cookie signé garde les comptes déjà
+// connectés depuis ce navigateur. Une connexion réussie depuis un appareil
+// inconnu déclenche un e-mail « Est-ce toi ? » (lib/login-alerts.ts).
+// -----------------------------------------------------------------------
+const KNOWN_DEVICE_COOKIE = "spark_known";
+
+function knownUserIds(): string[] {
+  const raw = cookies().get(KNOWN_DEVICE_COOKIE)?.value;
+  const payload = raw ? unsign(raw) : null;
+  return payload ? payload.split(",").filter(Boolean) : [];
+}
+
+export function isKnownDevice(userId: string): boolean {
+  return knownUserIds().includes(userId);
+}
+
+function rememberDevice(userId: string) {
+  const ids = [userId, ...knownUserIds().filter((id) => id !== userId)].slice(0, 5);
+  cookies().set(KNOWN_DEVICE_COOKIE, sign(ids.join(",")), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
+export function passwordFingerprintOf(passwordHash: string): string {
+  return passwordFingerprint(passwordHash);
+}
+
+/** Signe / vérifie une valeur avec SESSION_SECRET (liens des e-mails de sécurité). */
+export function signValue(value: string): string {
+  return sign(value);
+}
+export function unsignValue(signed: string): string | null {
+  return unsign(signed);
+}
+
 export async function createSession(userId: string) {
   const user = await db.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
   if (!user) throw new Error("UNAUTHORIZED");
-  const token = sign(`${userId}|${Date.now()}|${passwordFingerprint(user.passwordHash)}`);
+  const sid = await recordSession(userId);
+  rememberDevice(userId);
+  const token = sign(`${userId}|${Date.now()}|${passwordFingerprint(user.passwordHash)}|${sid}`);
   cookies().set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -75,7 +165,30 @@ export async function createSession(userId: string) {
 }
 
 export async function destroySession() {
+  const sid = currentSessionId();
+  if (sid) {
+    await db.$executeRaw`UPDATE "UserSession" SET "revokedAt" = NOW() WHERE "id" = ${sid}`.catch(() => 0);
+  }
   cookies().delete(SESSION_COOKIE);
+}
+
+/** Vérifie que la session de l'appareil n'a pas été déconnectée. */
+async function sessionStillValid(userId: string, sid: string): Promise<boolean> {
+  if (!sid) return !(await sessionsTableReady());
+  try {
+    const rows = await db.$queryRaw<{ lastSeenAt: Date; revokedAt: Date | null }[]>`
+      SELECT "lastSeenAt", "revokedAt" FROM "UserSession"
+      WHERE "id" = ${sid} AND "userId" = ${userId} LIMIT 1`;
+    const row = rows[0];
+    if (!row || row.revokedAt) return false;
+    // « Dernière activité » mise à jour au plus toutes les 10 minutes.
+    if (Date.now() - new Date(row.lastSeenAt).getTime() > 10 * 60 * 1000) {
+      await db.$executeRaw`UPDATE "UserSession" SET "lastSeenAt" = NOW() WHERE "id" = ${sid}`.catch(() => 0);
+    }
+    return true;
+  } catch {
+    return true; // base indisponible pour cette table : on ne bloque personne
+  }
 }
 
 export async function getCurrentUser() {
@@ -84,13 +197,14 @@ export async function getCurrentUser() {
 
   const payload = unsign(token);
   if (!payload) return null;
-  const [userId, issuedAt, fingerprint] = payload.split("|");
+  const [userId, issuedAt, fingerprint, sid = ""] = payload.split("|");
   const issued = Number(issuedAt);
   if (!userId || !fingerprint || !Number.isFinite(issued)) return null;
   if (Date.now() - issued > SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000) return null;
 
   const user = await db.user.findUnique({ where: { id: userId } });
   if (!user || passwordFingerprint(user.passwordHash) !== fingerprint) return null;
+  if (!(await sessionStillValid(userId, sid))) return null;
   return user;
 }
 
@@ -107,13 +221,14 @@ export async function requireAdmin() {
 }
 
 // -----------------------------------------------------------------------
-// Anti bruteforce : 5 échecs consécutifs verrouillent le compte 15 minutes.
+// Anti bruteforce : 3 échecs consécutifs verrouillent le compte 10 minutes
+// (19/12, demandé par Raphaël ; avant : 5 échecs, 15 minutes).
 // Le compteur repart de zéro dès qu'une connexion réussit. On verrouille
 // le COMPTE (par email), pas l'IP — plus simple, et suffisant contre un
 // bot qui teste des mots de passe sur un compte ciblé.
 // -----------------------------------------------------------------------
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_DURATION_MS = 15 * 60 * 1000;
+export const MAX_FAILED_ATTEMPTS = 3;
+const LOCK_DURATION_MS = 10 * 60 * 1000;
 
 export function isAccountLocked(user: { lockedUntil: Date | null }): boolean {
   return !!user.lockedUntil && user.lockedUntil.getTime() > Date.now();

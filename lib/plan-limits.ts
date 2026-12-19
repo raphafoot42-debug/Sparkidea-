@@ -5,24 +5,42 @@
 // et encore le cas sur la page /pricing jusqu'à ce qu'on la fasse lire
 // cette constante directement).
 //
-// Messages IA par mois, TOUS CHATS CONFONDUS (chat du schéma + chat des
-// quêtes : un seul compteur, voir lib/usage.ts).
+// Tokens IA par mois, TOUT SPARK CONFONDU (chat du projet, chat des quêtes,
+// fiches du plan…) : un seul compteur, voir lib/usage.ts. Un token, c'est
+// un petit morceau de texte (environ 3/4 de mot) : on compte tout ce que
+// Spark lit (ta question, ton projet, la conversation) et tout ce qu'il
+// écrit, exactement comme le facture Anthropic (lib/ai-usage.ts).
 //
-// Revu avec Raphaël le 14/12 : 200 / 500 / 600 (avant 600 / 1000 / 2000).
-// Les anciennes limites faisaient PERDRE de l'argent sur un client qui
-// utilisait tous ses messages, surtout en Élite où chaque message part sur
-// l'IA la plus chère (Claude Opus, ~6 centimes) au lieu de ~2 à 3 centimes.
-// Avec ces limites, le bénéfice reste positif même à 100 % d'utilisation,
-// au mois comme à l'année (Élite : moins de messages que la grille « × 10 »
-// mais chacun sur la meilleure IA).
-// Le mode essai (TRIAL_MESSAGE_LIMIT, dans lib/trial.ts) est indépendant.
-export const QUEST_CHAT_MESSAGE_LIMITS = { STARTER: 200, PRO: 500, STUDIO: 600 } as const;
+// Passé des messages aux tokens le 19/12 avec Raphaël, à bénéfice égal :
+// les anciennes limites (200 / 500 / 600 messages) coûtaient au plus environ
+// 5 / 13 / 36 $ d'IA par mois. Au prix d'Anthropic (Sonnet 4.6 : 3 $ / 15 $,
+// Opus 5.5 : 4 $ / 20 $ par million de tokens lus / écrits), ces budgets
+// donnent 1 / 2,5 / 4,9 millions de tokens. Sur mesure : 50 000 tokens par
+// euro (lib/custom-plan.ts), soit exactement ces trois paliers à 19, 49 et
+// 97 €. Le mode essai (TRIAL_TOKEN_LIMIT, lib/trial.ts) est à part.
+export const AI_TOKEN_LIMITS = { STARTER: 1_000_000, PRO: 2_500_000, STUDIO: 4_900_000 } as const;
 
-// « 200 messages par mois » parle moins au client que « environ 7 par jour ».
-export function messagesPerMonthLabel(perMonth: number): string {
-  return `${perMonth.toLocaleString("fr-FR")} messages par mois avec Spark (environ ${Math.round(perMonth / 30)} par jour)`;
+// « 1 million », « 2,5 millions », « 80 000 ».
+export function formatTokens(n: number, lang: "fr" | "en" = "fr"): string {
+  if (n >= 1_000_000) {
+    const m = Math.round((n / 1_000_000) * 100) / 100;
+    if (lang === "en") return `${m.toLocaleString("en-GB")} million`;
+    return `${m.toLocaleString("fr-FR")} million${m >= 2 ? "s" : ""}`;
+  }
+  return n.toLocaleString(lang === "en" ? "en-GB" : "fr-FR");
 }
-export type PlanKey = keyof typeof QUEST_CHAT_MESSAGE_LIMITS;
+
+// Version courte pour les compteurs : « 1,2 M », « 850 k ».
+export function formatTokensShort(n: number): string {
+  if (n >= 1_000_000) return `${(Math.round(n / 100_000) / 10).toLocaleString("fr-FR")} M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000).toLocaleString("fr-FR")} k`;
+  return String(Math.max(0, Math.round(n)));
+}
+
+export function tokensPerMonthLabel(perMonth: number): string {
+  return `${formatTokens(perMonth)}${perMonth >= 1_000_000 ? " de" : ""} tokens par mois avec Spark`;
+}
+export type PlanKey = keyof typeof AI_TOKEN_LIMITS;
 
 // Nombre maximum de projets ("idées") actifs conservés par forfait.
 export const MAX_IDEAS: Record<PlanKey, number> = { STARTER: 1, PRO: 5, STUDIO: 15 };
@@ -130,7 +148,7 @@ export const PLAN_CATALOG: Record<
       "Ton marché en chiffres : habitants, et concurrence comparée à la moyenne du département (INSEE)",
       "Actus & règles officielles pour ton entreprise, chaque mois",
       "Quêtes guidées chaque jour",
-      messagesPerMonthLabel(QUEST_CHAT_MESSAGE_LIMITS.STARTER),
+      tokensPerMonthLabel(AI_TOKEN_LIMITS.STARTER),
       "Spark au choix avec Claude Haiku 5.5 (rapide) ou Claude Sonnet 4.6 (équilibré) · photos, dictée vocale, réponses à copier, écouter, télécharger ou partager",
     ],
   },
@@ -143,7 +161,7 @@ export const PLAN_CATALOG: Record<
     features: [
       `Jusqu'à ${MAX_IDEAS.PRO} idées actives`,
       "Tout le forfait Starter",
-      messagesPerMonthLabel(QUEST_CHAT_MESSAGE_LIMITS.PRO),
+      tokensPerMonthLabel(AI_TOKEN_LIMITS.PRO),
       "Spark avec une mémoire plus longue de tes conversations",
       "Plan approfondi : budget de départ, charges et seuil de rentabilité",
       "Export PDF du dossier complet",
@@ -162,7 +180,7 @@ export const PLAN_CATALOG: Record<
     features: [
       `Jusqu'à ${MAX_IDEAS.STUDIO} idées actives`,
       "Tout le forfait Pro",
-      messagesPerMonthLabel(QUEST_CHAT_MESSAGE_LIMITS.STUDIO),
+      tokensPerMonthLabel(AI_TOKEN_LIMITS.STUDIO),
       "Plan approfondi complet : prévisionnel 12 mois, statut juridique, démarches",
       "✨ Alertes « Du nouveau pour ton projet » en haut de ton tableau de bord : concurrents vérifiés toutes les 2 semaines, règles et aides chaque jour",
       "Spark connaît les annonces officielles de tes concurrents",
@@ -178,8 +196,8 @@ export const PLAN_CATALOG: Record<
 // Version anglaise (bouton FR / EN des pages publiques). Mêmes chiffres, même
 // structure : seul le texte change.
 // ---------------------------------------------------------------------------
-export function messagesPerMonthLabelEn(perMonth: number): string {
-  return `${perMonth.toLocaleString("en-GB")} messages a month with Spark (about ${Math.round(perMonth / 30)} a day)`;
+export function tokensPerMonthLabelEn(perMonth: number): string {
+  return `${formatTokens(perMonth, "en")} tokens a month with Spark`;
 }
 
 export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
@@ -197,7 +215,7 @@ export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
       "Your market in figures: population, and competition compared with the département average (INSEE)",
       "Official news & rules for your business, every month",
       "Guided daily quests",
-      messagesPerMonthLabelEn(QUEST_CHAT_MESSAGE_LIMITS.STARTER),
+      tokensPerMonthLabelEn(AI_TOKEN_LIMITS.STARTER),
       "Spark with Claude Haiku 5.5 (fast) or Claude Sonnet 4.6 (balanced), your choice · photos, voice dictation, answers to copy, listen to, download or share",
     ],
   },
@@ -210,7 +228,7 @@ export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
     features: [
       `Up to ${MAX_IDEAS.PRO} active ideas`,
       "Everything in Starter",
-      messagesPerMonthLabelEn(QUEST_CHAT_MESSAGE_LIMITS.PRO),
+      tokensPerMonthLabelEn(AI_TOKEN_LIMITS.PRO),
       "Spark with a longer memory of your conversations",
       "In-depth plan: startup budget, running costs and break-even point",
       "PDF export of the full file",
@@ -229,7 +247,7 @@ export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
     features: [
       `Up to ${MAX_IDEAS.STUDIO} active ideas`,
       "Everything in Pro",
-      messagesPerMonthLabelEn(QUEST_CHAT_MESSAGE_LIMITS.STUDIO),
+      tokensPerMonthLabelEn(AI_TOKEN_LIMITS.STUDIO),
       "Full in-depth plan: 12-month forecast, legal status, paperwork",
       "✨ “What's new for your project” alerts at the top of your dashboard: competitors checked every 2 weeks, rules and grants every day",
       "Spark knows the official notices about your competitors",

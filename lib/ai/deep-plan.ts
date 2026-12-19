@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
 import type { DeepAdvanced, DeepCosting, DeepPlan } from "@/lib/deep-plan-types";
@@ -18,7 +19,7 @@ import type { MarketScan } from "@/lib/market-types";
 // officiels : jamais de chiffre précis, renvoi vers la source officielle.
 // ---------------------------------------------------------------------------
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
 
 const money = z.coerce.number().min(0).max(10_000_000).transform((n) => Math.round(n));
 const MoneyLineSchema = z

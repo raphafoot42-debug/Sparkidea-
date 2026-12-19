@@ -3,7 +3,7 @@
 // aucun coût) : on ne recommande jamais le plus cher par défaut, et chaque
 // raison correspond à une fonction qui existe vraiment aujourd'hui.
 
-import { MAX_IDEAS, PLAN_CATALOG, QUEST_CHAT_MESSAGE_LIMITS, type PlanKey } from "./plan-limits";
+import { AI_TOKEN_LIMITS, MAX_IDEAS, PLAN_CATALOG, tokensPerMonthLabel, type PlanKey } from "./plan-limits";
 
 export type PlanRecommendation = {
   plan: PlanKey;
@@ -24,7 +24,7 @@ export function recommendPlan(input: { rawInput: string; overallScore?: number }
     return build("STUDIO", "Tu veux mener plusieurs projets de front : il te faut de la place pour les comparer et un suivi dans le temps.", [
       `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs, chacun avec son plan et ses quêtes`,
       "Suivi dans le temps et historique des versions de chaque projet",
-      `${QUEST_CHAT_MESSAGE_LIMITS.STUDIO.toLocaleString("fr-FR")} messages par mois avec Spark`,
+      tokensPerMonthLabel(AI_TOKEN_LIMITS.STUDIO),
     ]);
   }
 
@@ -34,7 +34,7 @@ export function recommendPlan(input: { rawInput: string; overallScore?: number }
       "Ton projet demande un vrai dossier : budget à chiffrer, démarches, et souvent une banque ou un associé à convaincre.",
       [
         "Export PDF de ton dossier complet, à montrer à ta banque ou à un associé",
-        `${QUEST_CHAT_MESSAGE_LIMITS.PRO.toLocaleString("fr-FR")} messages par mois avec Spark qui connaît ton projet, pour préparer chaque démarche`,
+        `${tokensPerMonthLabel(AI_TOKEN_LIMITS.PRO)}, qui connaît ton projet, pour préparer chaque démarche`,
         `Jusqu'à ${MAX_IDEAS.PRO} projets pour comparer plusieurs pistes (lieux, formules, budgets)`,
       ]
     );
@@ -43,7 +43,7 @@ export function recommendPlan(input: { rawInput: string; overallScore?: number }
   return build("STARTER", "Ton projet peut démarrer simplement : l'essentiel est d'avancer chaque jour avec un plan clair.", [
     "Ton plan complet et ta carte mentale, débloqués",
     "Des quêtes concrètes chaque jour, marketing et technique",
-    `${QUEST_CHAT_MESSAGE_LIMITS.STARTER.toLocaleString("fr-FR")} messages par mois avec Spark`,
+    tokensPerMonthLabel(AI_TOKEN_LIMITS.STARTER),
   ]);
 }
 

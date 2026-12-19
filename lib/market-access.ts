@@ -1,3 +1,4 @@
+import { isProjectOpen } from "./project-lock";
 import { NextResponse } from "next/server";
 import { requireUser } from "./auth";
 import { db } from "./db";
@@ -35,6 +36,10 @@ export async function loadOwnedMarket(ideaId: unknown): Promise<OwnedMarket | Ne
     select: { id: true, title: true, rawInput: true, schemaData: true },
   });
   if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  // Projet protégé par un code PIN pas encore saisi sur cet appareil.
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
   let schema: Record<string, unknown>;
   try {
     schema = JSON.parse(idea.schemaData) as Record<string, unknown>;

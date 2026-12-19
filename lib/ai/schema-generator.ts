@@ -1,10 +1,11 @@
 import { SPARK_IDENTITY, replyLanguageLine } from "./spark-persona";
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import { searchExamplePhotos } from "@/lib/images";
 import { cleanLinkIds, linkCatalogForAI, linkCatalogWithUrlsForAI } from "@/lib/official-links";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); 
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })); 
 
 // ---------------------------------------------------------------------------
 // LA GRILLE DE CRITÈRES — validée avec Raphaël. C'est le cœur du produit.

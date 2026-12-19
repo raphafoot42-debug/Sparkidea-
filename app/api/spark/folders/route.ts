@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
@@ -27,6 +28,9 @@ export async function POST(req: NextRequest) {
   const body = parsed.data;
   const idea = await db.idea.findFirst({ where: { id: body.ideaId, userId: user.id }, select: { id: true } });
   if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
   const level = tierLevelFor(user);
   const rights = SPARK_WORKSPACE_RIGHTS[level];
   const notReady = NextResponse.json({ error: "Les dossiers arrivent dans quelques minutes, réessaie plus tard." }, { status: 503 });

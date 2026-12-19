@@ -12,12 +12,46 @@ import { db } from "./db";
 // Sans objectif chiffré (targetMetric/targetValue), le résultat réel est
 // impossible à évaluer : la barre reste plafonnée à la part effort (40%
 // max) tant que l'utilisateur n'a pas fixé de cible chiffrée.
-export async function computeGlobalProgress(ideaId: string): Promise<number> {
+//
+// Progression sans fin (19/12, demandé par Raphaël) : à 100 %, le client
+// passe au palier suivant (bouton « niveau suivant », PrestigeClient). La
+// barre continue (100 → 200 %, puis 200 → 300 %…) en changeant de couleur
+// (voir lib/level-colors.ts) et ne compte que les quêtes et objectifs du
+// palier en cours. Le numéro du palier vit dans des colonnes ajoutées à la
+// main dans Supabase (SQL-a-coller-dans-Supabase.txt) : sans elles, palier 0
+// pour tout le monde, exactement comme avant.
+export type ProjectLevel = { level: number; startedAt: Date | null };
+
+export async function getProjectLevel(ideaId: string): Promise<ProjectLevel> {
+  try {
+    const rows = await db.$queryRaw<{ prestigeLevel: number | null; levelStartedAt: Date | null }[]>`
+      SELECT "prestigeLevel", "levelStartedAt" FROM "Idea" WHERE "id" = ${ideaId} LIMIT 1`;
+    return { level: Number(rows[0]?.prestigeLevel ?? 0), startedAt: rows[0]?.levelStartedAt ?? null };
+  } catch {
+    return { level: 0, startedAt: null };
+  }
+}
+
+/** Passe le projet au palier suivant. Renvoie false si les colonnes n'existent pas encore. */
+export async function advanceProjectLevel(ideaId: string): Promise<boolean> {
+  try {
+    await db.$executeRaw`
+      UPDATE "Idea" SET "prestigeLevel" = COALESCE("prestigeLevel", 0) + 1, "levelStartedAt" = ${new Date()}
+      WHERE "id" = ${ideaId}`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function computeGlobalProgress(ideaId: string, startedAt?: Date | null): Promise<number> {
+  const since = startedAt === undefined ? (await getProjectLevel(ideaId)).startedAt : startedAt;
+  const inLevel = since ? { createdAt: { gte: since } } : {};
   const [doneQuestsCount, totalQuestsCount, latestGoal, latestCheckIn] = await Promise.all([
-    db.quest.count({ where: { ideaId, status: "DONE" } }),
-    db.quest.count({ where: { ideaId } }),
+    db.quest.count({ where: { ideaId, status: "DONE", ...inLevel } }),
+    db.quest.count({ where: { ideaId, ...inLevel } }),
     db.goal.findFirst({
-      where: { ideaId, targetMetric: { not: null }, targetValue: { not: null } },
+      where: { ideaId, targetMetric: { not: null }, targetValue: { not: null }, ...inLevel },
       orderBy: { createdAt: "desc" },
     }),
     db.checkIn.findFirst({ where: { ideaId }, orderBy: { createdAt: "desc" } }),

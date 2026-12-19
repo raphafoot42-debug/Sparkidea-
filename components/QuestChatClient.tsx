@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTokensShort } from "@/lib/plan-limits";
 import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { SparkMarkdown, plainText } from "@/components/SparkMarkdown";
@@ -634,7 +635,7 @@ export function QuestChatClient({
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, position: "relative" }}>
           <span style={{ fontSize: 10, color: "var(--muted)" }}>
-            {quota.used} / {quota.limit}
+            {formatTokensShort(quota.used)} / {formatTokensShort(quota.limit)} tokens
           </span>
           <>
             <button

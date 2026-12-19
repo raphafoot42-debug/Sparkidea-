@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getSettingsDict } from "@/lib/i18n";
 import { PAUSED_FEATURES } from "@/components/ReadOnlyPlan";
+import { PasswordRules } from "@/components/PasswordRules";
+import { isStrongPassword } from "@/lib/password-policy";
 
 type Props = {
   blocked: boolean;
@@ -14,7 +16,29 @@ type Props = {
   // Infos Stripe de l'abonnement payant (null pendant l'essai ou si Stripe
   // n'a pas répondu).
   billing?: { yearly: boolean; periodEndMs: number; cancelScheduled: boolean } | null;
+  // Arrivée après une connexion avec un mot de passe trop faible.
+  upgrade?: boolean;
 };
+
+// Champ du code à 6 chiffres reçu par e-mail (actions sensibles).
+function EmailCodeField({ sentTo, value, onChange }: { sentTo: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.55, marginBottom: 8 }}>
+        Code envoyé à <strong style={{ color: "var(--text)" }}>{sentTo}</strong>.
+      </p>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        placeholder="000000"
+        className="field-input"
+        style={{ textAlign: "center", fontSize: 18, letterSpacing: 6 }}
+      />
+    </div>
+  );
+}
 
 // Date lisible, identique côté serveur et navigateur (fuseau de Paris).
 function formatEndDate(ms: number, lang: string): string {
@@ -29,11 +53,13 @@ const LANGUAGES: { value: "fr" | "en" | "ja" | "ru"; label: string }[] = [
   { value: "ru", label: "Русский" },
 ];
 
-export function SettingsClient({ blocked, subscriptionStatus, email, theme, language, billing = null }: Props) {
+export function SettingsClient({ blocked, subscriptionStatus, email, theme, language, billing = null, upgrade = false }: Props) {
   const router = useRouter();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelCodeSentTo, setCancelCodeSentTo] = useState<string | null>(null);
+  const [cancelCode, setCancelCode] = useState("");
   // Résiliation proposée seulement à un abonné payant (pas pendant l'essai).
   const [cancelScheduled, setCancelScheduled] = useState(!!billing?.cancelScheduled);
   const [scheduledEndMs, setScheduledEndMs] = useState<number | null>(billing?.periodEndMs ?? null);
@@ -77,14 +103,25 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [accountSuccess, setAccountSuccess] = useState<string | null>(null);
+  const [accountCodeSentTo, setAccountCodeSentTo] = useState<string | null>(null);
+  const [accountCode, setAccountCode] = useState("");
+  const [passwordTried, setPasswordTried] = useState(false);
 
   async function handleAccountSubmit(e: React.FormEvent) {
     e.preventDefault();
     setAccountError(null);
     setAccountSuccess(null);
 
+    if (newPassword && !isStrongPassword(newPassword)) {
+      setPasswordTried(true);
+      return;
+    }
     if (newPassword && newPassword !== confirmPassword) {
       setAccountError(t.passwordMismatch);
+      return;
+    }
+    if (accountCodeSentTo && accountCode.length !== 6) {
+      setAccountError("Saisis le code à 6 chiffres reçu par e-mail.");
       return;
     }
     if (!currentPassword) {
@@ -100,17 +137,26 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
         currentPassword,
         newEmail: newEmail !== email ? newEmail : undefined,
         newPassword: newPassword || undefined,
+        emailCode: accountCodeSentTo ? accountCode : undefined,
       }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     setAccountLoading(false);
 
+    // Étape 2 : un code vient d'être envoyé à l'e-mail du compte.
+    if (res.status === 428 && data.needCode) {
+      setAccountCodeSentTo(data.sentTo ?? "ton e-mail");
+      setAccountCode("");
+      return;
+    }
     if (!res.ok) {
       setAccountError(data.error ?? t.genericError);
       return;
     }
 
     setAccountSuccess(t.accountSaved);
+    setAccountCodeSentTo(null);
+    setAccountCode("");
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
@@ -123,10 +169,24 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
   }
 
   async function handleCancel() {
+    if (cancelCodeSentTo && cancelCode.length !== 6) {
+      setCancelError("Saisis le code à 6 chiffres reçu par e-mail.");
+      return;
+    }
     setCancelLoading(true);
     setCancelError(null);
-    const res = await fetch("/api/stripe/cancel", { method: "POST" }).catch(() => null);
+    const res = await fetch("/api/stripe/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cancelCodeSentTo ? { emailCode: cancelCode } : {}),
+    }).catch(() => null);
     setCancelLoading(false);
+    if (res && res.status === 428) {
+      const data = await res.json().catch(() => ({}));
+      setCancelCodeSentTo((data as { sentTo?: string }).sentTo ?? "ton e-mail");
+      setCancelCode("");
+      return;
+    }
     if (!res || !res.ok) {
       const data = res ? await res.json().catch(() => ({})) : {};
       setCancelError(
@@ -175,6 +235,12 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
   return (
     <div style={{ width: "100%", maxWidth: 480 }}>
       <h1 style={{ fontSize: 18, fontWeight: 600, marginBottom: 20 }}>{t.title}</h1>
+
+      {upgrade && (
+        <div className="panel" style={{ marginBottom: 16, padding: "12px 16px", fontSize: 13 }}>
+          Choisis un nouveau mot de passe plus sûr ci-dessous.
+        </div>
+      )}
 
       {/* Apparence + langue */}
       <div className="panel" style={{ marginBottom: 16, padding: "18px 20px" }}>
@@ -264,8 +330,15 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
           onChange={(e) => setNewPassword(e.target.value)}
           className="field-input"
           placeholder={t.newPasswordPlaceholder}
-          style={{ marginBottom: 10 }}
+          autoComplete="new-password"
+          maxLength={128}
+          style={{ marginBottom: passwordTried ? 0 : 10 }}
         />
+        {passwordTried && (
+          <div style={{ marginBottom: 10 }}>
+            <PasswordRules password={newPassword} show />
+          </div>
+        )}
         {newPassword && (
           <input
             type="password"
@@ -289,6 +362,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
           style={{ marginBottom: 14 }}
         />
 
+        {accountCodeSentTo && <EmailCodeField sentTo={accountCodeSentTo} value={accountCode} onChange={setAccountCode} />}
         {accountError && <div className="error-text" style={{ marginBottom: 10 }}>{accountError}</div>}
         {accountSuccess && (
           <div style={{ fontSize: 12.5, color: "var(--success-text)", marginBottom: 10 }}>{accountSuccess}</div>
@@ -341,6 +415,7 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
               <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>
                 {t.pausedNote}
               </p>
+              {cancelCodeSentTo && <EmailCodeField sentTo={cancelCodeSentTo} value={cancelCode} onChange={setCancelCode} />}
               {cancelError && <div className="error-text" style={{ marginBottom: 10 }}>{cancelError}</div>}
               <div style={{ display: "flex", gap: 10 }}>
                 <button className="btn-secondary" onClick={() => setConfirmCancel(false)} style={{ flex: 1 }}>

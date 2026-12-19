@@ -16,7 +16,7 @@ import {
   summarizeCustomPlan,
   tierIndexFor,
 } from "@/lib/custom-plan";
-import { PLAN_CATALOG, formatEuro, type BillingInterval } from "@/lib/plan-limits";
+import { PLAN_CATALOG, formatEuro, formatTokens, type BillingInterval } from "@/lib/plan-limits";
 import { VIP_MIN_EUROS, WATCH_EMAIL_MIN_EUROS } from "@/lib/market-watch";
 
 // Choix mémorisé pendant l'inscription (si la personne n'avait pas de compte),
@@ -141,7 +141,7 @@ export function CustomPlanBuilder() {
 
   const features: { label: string; value: string; on: boolean }[] = [
     { label: "Fonctions incluses", value: `Forfait ${summary.levelName}`, on: true },
-    { label: "Messages avec Spark", value: `${summary.messagesPerMonth.toLocaleString("fr-FR")} / mois (≈ ${Math.round(summary.messagesPerMonth / 30)} par jour)`, on: true },
+    { label: "Tokens avec Spark", value: `${formatTokens(summary.tokensPerMonth)} / mois`, on: true },
     { label: "Projets actifs", value: String(summary.maxIdeas), on: true },
     { label: "Export PDF du dossier", value: summary.pdfExport ? "Inclus" : "À partir de 49 €", on: summary.pdfExport },
     { label: "Suivi dans le temps + historique", value: summary.tracking ? "Inclus" : "À partir de 97 €", on: summary.tracking },
@@ -288,7 +288,7 @@ export function CustomPlanBuilder() {
         {fixedMatch && yearly && (
           <div style={{ marginTop: 14, fontSize: 12.5, color: "var(--muted)", lineHeight: 1.55 }}>
             À ce montant, le forfait {PLAN_CATALOG[fixedMatch].name} en annuel est encore plus avantageux.{" "}
-            <Link href="/pricing" style={{ color: "var(--line)" }}>
+            <Link href="/#tarifs" style={{ color: "var(--line)" }}>
               Voir les forfaits
             </Link>
           </div>
@@ -451,7 +451,7 @@ export function CustomPlanBuilder() {
           })}
         </div>
         <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14, lineHeight: 1.55 }}>
-          Les messages avec Spark et le nombre de projets augmentent aussi avec ton montant, même entre deux paliers.
+          Les tokens avec Spark et le nombre de projets augmentent aussi avec ton montant, même entre deux paliers.
         </div>
       </div>
     </div>

@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
             recurring: { interval: interval === "yearly" ? "year" : "month" },
             product_data: {
               name: `Spark Idea — Sur mesure ${summary.tierName} · ${amount} €/mois (${periodLabel})`,
-              description: `Niveau ${summary.levelName} · ${summary.messagesPerMonth} messages avec Spark par mois · ${summary.maxIdeas} projet(s)`,
+              description: `Niveau ${summary.levelName} · ${summary.tokensPerMonth.toLocaleString("fr-FR")} tokens avec Spark par mois · ${summary.maxIdeas} projet(s)`,
             },
           },
         },

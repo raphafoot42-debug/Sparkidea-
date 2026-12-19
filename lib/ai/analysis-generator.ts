@@ -1,8 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
  
 // ---------------------------------------------------------------------------
 // ANALYSE STRATÉGIQUE — remplace l'ancien "paragraphe de progression" comme

@@ -71,9 +71,9 @@ export const AI_RIGHTS: Record<TierLevel, AiRights> = {
 
 // --- Choix du modèle de Spark (comme le sélecteur de modèle de Claude) ---
 // Décidé le 16/12 avec Raphaël : le client choisit la puissance de Spark,
-// et plus le forfait est grand, plus il a de choix. Chaque réponse compte
-// pour 1 message, quel que soit le mode : les limites de chaque forfait sont
-// calculées pour que même le mode le plus cher reste rentable.
+// et plus le forfait est grand, plus il a de choix. Chaque réponse consomme
+// les tokens réellement utilisés (lib/usage.ts) : les limites de chaque
+// forfait sont calculées pour que même le mode le plus cher reste rentable.
 //   rapide   = Claude Haiku 5.5  (tous les forfaits ; réponses courtes et vives)
 //   standard = Claude Sonnet 4.6 (tous les forfaits)
 //   puissant = Claude Opus 5.5   (dès l'Élite)

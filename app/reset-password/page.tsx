@@ -3,6 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
+import { PasswordRules } from "@/components/PasswordRules";
+import { isStrongPassword } from "@/lib/password-policy";
 
 // useSearchParams() force Next.js à bailer du rendu statique pour toute la
 // page s'il n'est pas isolé dans un <Suspense> — d'où l'erreur de build
@@ -16,6 +18,7 @@ function ResetPasswordForm() {
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [tried, setTried] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -24,6 +27,10 @@ function ResetPasswordForm() {
     e.preventDefault();
     setError(null);
 
+    if (!isStrongPassword(password)) {
+      setTried(true);
+      return;
+    }
     if (password !== confirm) {
       setError("Les deux mots de passe ne correspondent pas.");
       return;
@@ -71,23 +78,26 @@ function ResetPasswordForm() {
             <input
               type="password"
               required
-              minLength={8}
+              minLength={12}
+              maxLength={128}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="field-input"
-              placeholder="8 caractères minimum"
+              placeholder="12 caractères minimum"
             />
+            <PasswordRules password={password} show={tried} />
           </div>
           <div style={{ marginBottom: 13 }}>
             <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Confirme-le</label>
             <input
               type="password"
               required
-              minLength={8}
+              autoComplete="new-password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               className="field-input"
-              placeholder="8 caractères minimum"
+              placeholder="Retape ton mot de passe"
             />
           </div>
 

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import type { NewsFeed, NewsItem } from "./news-types";
 
 // ---------------------------------------------------------------------------
@@ -21,7 +22,7 @@ const MAX_CANDIDATES = 60;
 
 // Délai maximal : la veille tourne aussi dans la tâche automatique du matin,
 // qui doit finir à temps.
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 25_000, maxRetries: 1 });
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 25_000, maxRetries: 1 }));
 
 function decodeEntities(text: string): string {
   return text

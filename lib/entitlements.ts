@@ -2,8 +2,8 @@
 // Forfaits fixes : lib/plan-limits.ts. Sur mesure : lib/custom-plan.ts
 // (montant mensuel stocké en centimes dans User.customMonthlyAmount).
 
-import { MAX_IDEAS, QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "./plan-limits";
-import { customMaxIdeas, customMessagesPerMonth } from "./custom-plan";
+import { AI_TOKEN_LIMITS, MAX_IDEAS, toPlanKey } from "./plan-limits";
+import { customMaxIdeas, customTokensPerMonth } from "./custom-plan";
 
 type PlanUser = {
   plan: string | null | undefined;
@@ -16,9 +16,10 @@ function customEuros(user: PlanUser): number | null {
   return Math.floor(cents / 100);
 }
 
-export function messageLimitFor(user: PlanUser): number {
+/** Tokens IA par mois du forfait (voir lib/plan-limits.ts). */
+export function tokenLimitFor(user: PlanUser): number {
   const euros = customEuros(user);
-  return euros !== null ? customMessagesPerMonth(euros) : QUEST_CHAT_MESSAGE_LIMITS[toPlanKey(user.plan)];
+  return euros !== null ? customTokensPerMonth(euros) : AI_TOKEN_LIMITS[toPlanKey(user.plan)];
 }
 
 export function maxIdeasFor(user: PlanUser): number {

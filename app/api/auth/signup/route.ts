@@ -4,6 +4,7 @@ import { limitOrTest } from "@/lib/test-mode";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
+import { strongPassword } from "@/lib/password-policy";
 import { trackAffitorSignup } from "@/lib/affitor";
 import {
   DEVICE_COOKIE,
@@ -17,7 +18,7 @@ import {
 
 const BodySchema = z.object({
   email: z.string().trim().toLowerCase().email("Email invalide."),
-  password: z.string().min(8, "8 caractères minimum."),
+  password: strongPassword,
   // Optionnel : peut être absent si quelqu'un s'inscrit sans être passé
   // par le tunnel "génère ton idée d'abord" (ex: lien direct vers /signup).
   firstName: z.string().trim().max(30).optional(),

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import type {
   GeoPoint,
@@ -26,7 +27,7 @@ import { EVENT_LABELS, readFigures } from "./market-types";
 //   on renvoie null : l'analyse continue sans ce bloc, jamais d'erreur.
 // ---------------------------------------------------------------------------
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
 const MODEL = "claude-sonnet-4-6";
 const SOURCE = "Annuaire des entreprises (recherche-entreprises.api.gouv.fr, données INSEE et RNE)";
 const MAX_ITEMS_PER_GROUP = 25;

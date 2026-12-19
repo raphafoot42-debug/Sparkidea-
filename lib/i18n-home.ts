@@ -156,10 +156,10 @@ export const HOME_FR = {
   // Questions fréquentes
   faqEyebrow: "Questions fréquentes",
   faqTitle: "Avant de te lancer",
-  faq: (trialDays: number, trialMessages: number): Faq[] => [
+  faq: (trialDays: number, trialTokens: number): Faq[] => [
     {
       q: "Est-ce vraiment gratuit pour commencer ?",
-      a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${trialDays} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et Spark (1 projet, ${trialMessages} messages avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
+      a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${trialDays} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et Spark (1 projet, ${trialTokens.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
     },
     {
       q: "Que se passe-t-il à la fin de l'essai ?",
@@ -333,10 +333,10 @@ export const HOME_EN: HomeDict = {
   // FAQ
   faqEyebrow: "FAQ",
   faqTitle: "Before you get started",
-  faq: (trialDays: number, trialMessages: number) => [
+  faq: (trialDays: number, trialTokens: number) => [
     {
       q: "Is it really free to get started?",
-      a: `The analysis of your idea is free, with no sign-up and no credit card. After that, you get a ${trialDays}-day free trial to explore your full plan, your quests, your real competitors and Spark (1 project, ${trialMessages} messages with Spark). The PDF for the bank and the detailed, costed plan are reserved for subscribers.`,
+      a: `The analysis of your idea is free, with no sign-up and no credit card. After that, you get a ${trialDays}-day free trial to explore your full plan, your quests, your real competitors and Spark (1 project, ${trialTokens.toLocaleString("en-GB")} tokens with Spark). The PDF for the bank and the detailed, costed plan are reserved for subscribers.`,
     },
     {
       q: "What happens when the trial ends?",

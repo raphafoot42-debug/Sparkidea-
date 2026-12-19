@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { formatTokensShort } from "@/lib/plan-limits";
 import { SparkMarkdown, plainText } from "./SparkMarkdown";
 import { SPARK_MODES, allowedSparkModes, defaultSparkMode, type SparkMode, type TierLevel } from "@/lib/plan-rights";
 import type { SparkWorkspaceRights, WorkspaceConversation, WorkspaceFolder } from "@/lib/spark-workspace";
@@ -606,7 +607,7 @@ export function SparkWorkspace({
     // touche pas à ce qu'il regarde, la réponse est enregistrée là où elle
     // a été demandée.
     if (activeRef.current !== sentFor) {
-      if (ok) setUsedMessages((u) => u + 1);
+      if (ok) setUsedMessages((u) => u + (Number(data?.tokensUsed) || 0));
       loadList();
       return;
     }
@@ -628,7 +629,7 @@ export function SparkWorkspace({
       }
       return;
     }
-    setUsedMessages((u) => u + 1);
+    setUsedMessages((u) => u + (Number(data?.tokensUsed) || 0));
     if (!activeId && data.conversationId) {
       setActiveId(data.conversationId);
       setConvs((c) => [
@@ -1084,7 +1085,7 @@ export function SparkWorkspace({
                   {firstName || "Mon compte"} <em>{planLabel}</em>
                 </span>
                 <span className="sw-acc-q">
-                  {usedMessages} / {quota.limit} messages {planLabel === "Essai gratuit" ? "pendant l'essai" : "ce mois-ci"}
+                  {formatTokensShort(usedMessages)} / {formatTokensShort(quota.limit)} tokens {planLabel === "Essai gratuit" ? "pendant l'essai" : "ce mois-ci"}
                 </span>
                 <span className="sw-acc-bar">
                   <i style={{ width: `${quotaPct}%` }} />

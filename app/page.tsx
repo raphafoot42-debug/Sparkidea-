@@ -7,7 +7,7 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { PricingPlans } from "@/components/PricingPlans";
-import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import { LangSwitch, useSiteLang } from "@/components/LangProvider";
 import { homeDict, type HomeDict } from "@/lib/i18n-home";
 
@@ -33,6 +33,16 @@ export default function HomePage() {
   // Compteur social réel (voir /api/stats/count) — affiché seulement s'il
   // est assez parlant, pour ne jamais montrer un "+2" qui ferait vide.
   const [monthlyCount, setMonthlyCount] = useState<number | null>(null);
+
+  // Retour depuis « Compose ton abonnement » (lien /#tarifs) : on descend
+  // directement à la section des forfaits, une fois la page affichée.
+  useEffect(() => {
+    if (window.location.hash !== "#tarifs") return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("tarifs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     fetch("/api/stats/count")
@@ -806,6 +816,7 @@ export default function HomePage() {
           prix et le détail de chaque forfait viennent de lib/plan-limits.ts,
           la même source que la page /pricing. */}
       <div
+        id="tarifs"
         style={{
           position: "relative",
           zIndex: 2,
@@ -892,7 +903,7 @@ export default function HomePage() {
           {t.faqTitle}
         </h2>
         <div style={{ maxWidth: 720, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
-          {t.faq(TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT).map((item) => (
+          {t.faq(TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT).map((item) => (
             <details key={item.q} className="panel" style={{ padding: "14px 18px", borderRadius: 12 }}>
               <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 500 }}>{item.q}</summary>
               <p style={{ marginTop: 10, fontSize: 13, color: "var(--muted)", lineHeight: 1.65 }}>{item.a}</p>

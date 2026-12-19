@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { TRIAL_MESSAGE_LIMIT, trialMsRemaining, trialMessagesRemaining } from "@/lib/trial";
+import { trialMsRemaining, trialTokensRemaining } from "@/lib/trial";
+import { formatTokensShort } from "@/lib/plan-limits";
 
 type Props = {
   trialStartedAt: Date | null;
@@ -31,7 +32,7 @@ export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
   // détail heures/minutes qui descend en direct.
   const timeLabel =
     daysLeft >= 1 ? `${daysLeft} j ${hoursLeft} h` : `${hoursLeft}h${String(minutesLeft).padStart(2, "0")}`;
-  const messagesLeft = trialMessagesRemaining(trialMessagesUsed);
+  const tokensLeft = trialTokensRemaining(trialMessagesUsed);
   const urgent = msLeft < 2 * 60 * 60 * 1000; // moins de 2h restantes
 
   return (
@@ -53,8 +54,7 @@ export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
         Essai gratuit — <strong style={{ color: urgent ? "var(--danger)" : "var(--text)" }}>
           {timeLabel}
         </strong>{" "}
-        restantes, <strong style={{ color: "var(--text)" }}>{messagesLeft}</strong>/{TRIAL_MESSAGE_LIMIT} message
-        {messagesLeft > 1 ? "s" : ""} avec Spark restant{messagesLeft > 1 ? "s" : ""}
+        restantes, <strong style={{ color: "var(--text)" }}>{formatTokensShort(tokensLeft)}</strong> tokens avec Spark restants
       </span>
       <Link href="/pricing" className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
         Passer à un forfait →

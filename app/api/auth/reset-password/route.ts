@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { consumePasswordResetToken, clearPasswordResetToken, hashPassword, resetFailedLogins } from "@/lib/auth";
+import { strongPassword } from "@/lib/password-policy";
+import { consumePasswordResetToken, clearPasswordResetToken, hashPassword, resetFailedLogins, revokeAllSessions } from "@/lib/auth";
 
 const BodySchema = z.object({
   token: z.string().min(1),
-  password: z.string().min(8, "8 caractères minimum."),
+  password: strongPassword,
 }); 
 
 export async function POST(req: NextRequest) {
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
 
   const passwordHash = await hashPassword(password);
   await db.user.update({ where: { id: user.id }, data: { passwordHash } });
+  await revokeAllSessions(user.id);
   // Le token ne sert qu'une fois — même si quelqu'un d'autre l'intercepte
   // après coup, il ne peut plus rien en faire. On lève aussi un éventuel
   // verrou anti-bruteforce : la personne vient de prouver qu'elle est bien

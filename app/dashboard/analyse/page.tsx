@@ -1,4 +1,5 @@
 import { hasDashboardAccess } from "@/lib/trial";
+import { requireProjectOpen } from "@/lib/project-lock";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -31,6 +32,9 @@ export default async function AnalysePage({
     ? await db.idea.findFirst({ where: { id: searchParams.idea, userId: user.id } })
     : await db.idea.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
   const activeIdea = idea ?? (await db.idea.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }))!;
+
+  // Projet protégé par un code d'accès : demandé avant d'entrer.
+  await requireProjectOpen(activeIdea.id, `/dashboard/analyse?idea=${activeIdea.id}`);
 
   const [quests, checkIns] = await Promise.all([
     db.quest.findMany({

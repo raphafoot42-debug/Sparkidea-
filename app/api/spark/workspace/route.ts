@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
 import { db } from "@/lib/db";
@@ -20,6 +21,9 @@ export async function GET(req: NextRequest) {
   if (!ideaId) return NextResponse.json({ error: "ideaId manquant." }, { status: 400 });
   const idea = await db.idea.findFirst({ where: { id: ideaId, userId: user.id }, select: { id: true } });
   if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
 
   const rights = SPARK_WORKSPACE_RIGHTS[tierLevelFor(user)];
   const data = await loadWorkspace(idea.id, rights);

@@ -6,11 +6,15 @@ import Link from "next/link";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
 import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
+import { PasswordRules } from "@/components/PasswordRules";
+import { isStrongPassword } from "@/lib/password-policy";
 
 export default function SignupPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [backUrl, setBackUrl] = useState("/");
@@ -43,6 +47,16 @@ export default function SignupPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    if (!isStrongPassword(password)) {
+      setTried(true);
+      setLoading(false);
+      return;
+    }
+    if (password !== confirm) {
+      setError("Les deux mots de passe ne correspondent pas.");
+      setLoading(false);
+      return;
+    }
 
     let res: Response;
     try {
@@ -131,11 +145,26 @@ export default function SignupPage() {
           <input
             type="password"
             required
-            minLength={8}
+            minLength={12}
+            maxLength={128}
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="field-input"
-            placeholder="8 caractères minimum"
+            placeholder="12 caractères minimum"
+          />
+          <PasswordRules password={password} show={tried} />
+        </div>
+        <div style={{ marginBottom: 13 }}>
+          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Confirme le mot de passe</label>
+          <input
+            type="password"
+            required
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            className="field-input"
+            placeholder="Retape ton mot de passe"
           />
         </div>
 

@@ -3,11 +3,12 @@ import { requireUser } from "@/lib/auth";
 import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
 import { computeRefundCents } from "@/lib/refund";
+import { maskEmail, securityCodesReady, sendSecurityAlert, sendSecurityCode, verifySecurityCode } from "@/lib/security-codes";
 
 export async function POST(req: NextRequest) {
   // { resume: true } : annule une résiliation programmée (forfait mensuel)
   // tant que le mois payé n'est pas fini — le client garde son abonnement.
-  const body = (await req.json().catch(() => null)) as { resume?: boolean } | null;
+  const body = (await req.json().catch(() => null)) as { resume?: boolean; emailCode?: string } | null;
   let user;
   try {
     user = await requireUser();
@@ -28,6 +29,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Impossible de reprendre l'abonnement pour le moment, réessaie dans un instant." }, { status: 502 });
     }
     return NextResponse.json({ ok: true, resumed: true });
+  }
+
+  // 19/12 : résilier demande un code à 6 chiffres envoyé à l'e-mail du
+  // titulaire du compte (un compte peut être partagé entre amis : connaître
+  // le mot de passe ne suffit pas pour résilier à sa place).
+  if (await securityCodesReady()) {
+    const code = typeof body?.emailCode === "string" ? body.emailCode.slice(0, 10) : "";
+    if (!code) {
+      const sent = await sendSecurityCode({ userId: user.id, purpose: "cancel", email: user.email });
+      if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: sent.status });
+      return NextResponse.json({ needCode: true, sentTo: maskEmail(user.email) }, { status: 428 });
+    }
+    const v = await verifySecurityCode({ userId: user.id, purpose: "cancel", code });
+    if (!v.ok) return NextResponse.json({ error: v.error, needCode: true }, { status: 403 });
+    await sendSecurityAlert(user.email, "Résiliation de ton abonnement Spark Idea", "La résiliation de ton abonnement vient d'être confirmée avec le code envoyé à cette adresse.");
   }
 
   // 1) On lit l'abonnement AVANT de l'annuler, pour savoir s'il est annuel et

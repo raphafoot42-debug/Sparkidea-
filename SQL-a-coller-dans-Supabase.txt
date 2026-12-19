@@ -1,3 +1,47 @@
+-- 19/12 — Code PIN par projet, codes par e-mail, paliers au-delà de 100 %, propriétaire, appareils connectés, tokens.
+-- À lancer une seule fois dans Supabase (SQL Editor > New query > Run). Sans danger si relancé.
+CREATE TABLE IF NOT EXISTS "ProjectLock" (
+  "ideaId" TEXT PRIMARY KEY REFERENCES "Idea"("id") ON DELETE CASCADE,
+  "pinHash" TEXT NOT NULL,
+  "recoveryEmail" TEXT NOT NULL,
+  "failedAttempts" INTEGER NOT NULL DEFAULT 0,
+  "lockouts" INTEGER NOT NULL DEFAULT 0,
+  "lockedUntil" TIMESTAMP(3),
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE "ProjectLock" ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS "SecurityCode" (
+  "id" TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+  "ideaId" TEXT REFERENCES "Idea"("id") ON DELETE CASCADE,
+  "purpose" TEXT NOT NULL,
+  "email" TEXT NOT NULL,
+  "codeHash" TEXT NOT NULL,
+  "payload" TEXT,
+  "attempts" INTEGER NOT NULL DEFAULT 0,
+  "expiresAt" TIMESTAMP(3) NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS "SecurityCode_lookup_idx" ON "SecurityCode"("userId", "purpose", "ideaId");
+ALTER TABLE "SecurityCode" ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE "Idea" ADD COLUMN IF NOT EXISTS "prestigeLevel" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Idea" ADD COLUMN IF NOT EXISTS "levelStartedAt" TIMESTAMP(3);
+ALTER TABLE "Idea" ADD COLUMN IF NOT EXISTS "ownerName" TEXT;
+ALTER TABLE "UsageLog" ADD COLUMN IF NOT EXISTS "tokens" INTEGER;
+
+CREATE TABLE IF NOT EXISTS "UserSession" (
+  "id" TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+  "userAgent" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "revokedAt" TIMESTAMP(3)
+);
+CREATE INDEX IF NOT EXISTS "UserSession_userId_idx" ON "UserSession"("userId");
+ALTER TABLE "UserSession" ENABLE ROW LEVEL SECURITY;
+
 -- Spark en pleine page : dossiers, épinglage, archives, partage, nettoyage, avis sur les réponses.
 -- À lancer une seule fois dans Supabase (SQL Editor > New query > Run). Sans danger si relancé.
 ALTER TABLE "Conversation" ADD COLUMN IF NOT EXISTS "pinned" BOOLEAN NOT NULL DEFAULT false;

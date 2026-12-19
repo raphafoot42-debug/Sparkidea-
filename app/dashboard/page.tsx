@@ -1,4 +1,5 @@
 import { hasDashboardAccess } from "@/lib/trial";
+import { requireProjectOpen } from "@/lib/project-lock";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
@@ -14,10 +15,10 @@ import { TrialBanner } from "@/components/TrialBanner";
 import { ShareButton } from "@/components/ShareButton";
 import { ExportPdfButton } from "@/components/ExportPdfButton";
 import { QuestChatClient } from "@/components/QuestChatClient";
-import { canExportPdf, QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
-import { messageLimitFor } from "@/lib/entitlements";
-import { countAiMessagesThisMonth } from "@/lib/usage";
-import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { canExportPdf } from "@/lib/plan-limits";
+import { tokenLimitFor } from "@/lib/entitlements";
+import { countAiTokensThisMonth } from "@/lib/usage";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { MarketScan, WithMarket } from "@/lib/market-types";
@@ -71,9 +72,10 @@ export default async function DashboardPage({
       const last = await db.idea.findFirst({
         where: { userId: user.id, ...(searchParams.idea ? { id: searchParams.idea } : {}) },
         orderBy: { createdAt: "desc" },
-        select: { title: true, schemaData: true },
+        select: { id: true, title: true, schemaData: true },
       });
       if (last) {
+        await requireProjectOpen(last.id, `/dashboard?idea=${last.id}`);
         let readOnly: SchemaResult | null = null;
         try {
           readOnly = JSON.parse(last.schemaData) as SchemaResult;
@@ -105,10 +107,10 @@ export default async function DashboardPage({
   // Pendant l'essai, le vrai plafond est celui de l'essai (compteur partagé
   // User.trialMessagesUsed), pas celui d'un forfait payant.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : messageLimitFor(user);
+  const aiMessageLimit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
   const aiUsedThisMonth = isTrial
     ? user.trialMessagesUsed
-    : await countAiMessagesThisMonth(user.id);
+    : await countAiTokensThisMonth(user.id);
 
   if (allIdeas.length === 0) {
     return (
@@ -162,6 +164,9 @@ export default async function DashboardPage({
     orderBy: { createdAt: "desc" },
     include: { goals: { orderBy: { createdAt: "asc" } } },
   }))!;
+
+  // Projet protégé par un code d'accès : demandé avant d'entrer.
+  await requireProjectOpen(activeIdea.id, `/dashboard?idea=${activeIdea.id}`);
 
   // Plan approfondi chiffré retiré si le forfait n'y donne pas droit : ce plan
   // part dans le navigateur (carte, PDF).

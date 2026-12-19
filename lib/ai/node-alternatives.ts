@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
 import { cleanLinkIds, linkCatalogForAI } from "@/lib/official-links";
@@ -7,7 +8,7 @@ import { cleanLinkIds, linkCatalogForAI } from "@/lib/official-links";
 // fiche du plan, adaptées au projet, sa recommandation en premier. Le client
 // choisit ; la fiche choisie remplace l'ancienne (voir /api/plan/node).
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
 
 const OptionSchema = z.object({
   title: z.string().min(2).max(60),

@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
+import { requireProjectOpen } from "@/lib/project-lock";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
-import { messageLimitFor } from "@/lib/entitlements";
-import { countAiMessagesThisMonth } from "@/lib/usage";
+import { hasDashboardAccess, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { tokenLimitFor } from "@/lib/entitlements";
+import { countAiTokensThisMonth } from "@/lib/usage";
 import { TIER_NAMES, tierLevelFor } from "@/lib/plan-rights";
 import { SPARK_WORKSPACE_RIGHTS } from "@/lib/spark-workspace";
 import { SparkWorkspace } from "@/components/SparkWorkspace";
@@ -27,6 +28,9 @@ export default async function SparkPage({ searchParams }: { searchParams: { idea
     (await db.idea.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, schemaData: true } }));
   if (!idea) redirect("/dashboard");
 
+  // Projet protégé par un code d'accès : demandé avant d'entrer.
+  await requireProjectOpen(idea.id, `/dashboard/ai?idea=${idea.id}`);
+
   let schema: SchemaResult | null = null;
   try {
     schema = JSON.parse(idea.schemaData) as SchemaResult;
@@ -41,8 +45,8 @@ export default async function SparkPage({ searchParams }: { searchParams: { idea
     .slice(0, 12);
 
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const limit = isTrial ? TRIAL_MESSAGE_LIMIT : messageLimitFor(user);
-  const used = isTrial ? user.trialMessagesUsed : await countAiMessagesThisMonth(user.id);
+  const limit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
+  const used = isTrial ? user.trialMessagesUsed : await countAiTokensThisMonth(user.id);
   const level = tierLevelFor(user);
 
   return (

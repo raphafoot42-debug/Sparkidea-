@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
@@ -78,6 +79,9 @@ export async function POST(req: NextRequest) {
   });
   if (!idea) {
     return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  }
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
   }
 
   const goals = await syncLegacyGoal(idea);

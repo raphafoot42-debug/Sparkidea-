@@ -1,14 +1,16 @@
 import { replyLanguageLine } from "@/lib/ai/spark-persona";
+import { isProjectOpen } from "@/lib/project-lock";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { answerProjectChatMessage } from "@/lib/ai/quest-generator";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
-import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
-import { messageLimitFor } from "@/lib/entitlements";
-import { countAiMessagesThisMonth, reserveAiMessage } from "@/lib/usage";
-import { hasDashboardAccess, TRIAL_MESSAGE_LIMIT, trialMessagesRemaining } from "@/lib/trial";
+import { formatTokens } from "@/lib/plan-limits";
+import { tokenLimitFor } from "@/lib/entitlements";
+import { countAiTokensThisMonth, reserveAiTokens } from "@/lib/usage";
+import { countTokens } from "@/lib/ai-usage";
+import { hasDashboardAccess, TRIAL_TOKEN_LIMIT, trialTokensRemaining } from "@/lib/trial";
 import { marketRightsFor } from "@/lib/market-watch";
 import { marketDetailForChat, marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import { differentiatorsBrief, type WithMarket } from "@/lib/market-types";
@@ -101,31 +103,33 @@ export async function POST(req: NextRequest) {
   if (!idea) {
     return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
   }
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
 
-  // Essai gratuit : même plafond global de 15 messages que le chat schéma
+  // Essai gratuit : même plafond global de tokens que le chat schéma
   // (un seul compteur partagé sur User.trialMessagesUsed, pas deux quotas
   // séparés — voir lib/trial.ts). Sinon, quota mensuel du forfait payant.
   if (user.subscriptionStatus === "TRIAL") {
-    if (trialMessagesRemaining(user.trialMessagesUsed) <= 0) {
+    if (trialTokensRemaining(user.trialMessagesUsed) <= 0) {
       return NextResponse.json(
         {
-          error: `Limite de ${TRIAL_MESSAGE_LIMIT} messages de l'essai gratuit atteinte. Passe à un forfait pour continuer.`,
+          error: `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`,
           limitReached: true,
         },
         { status: 429 }
       );
     }
   } else {
-    const planKey = toPlanKey(user.plan);
-    const limit = messageLimitFor(user);
+    const limit = tokenLimitFor(user);
 
-    // Compteur unique tous chats confondus (schéma + quêtes), voir lib/usage.ts.
-    const usedThisMonth = await countAiMessagesThisMonth(user.id);
+    // Compteur unique pour tout Spark, en tokens (voir lib/usage.ts).
+    const usedThisMonth = await countAiTokensThisMonth(user.id);
 
     if (usedThisMonth >= limit) {
       return NextResponse.json(
         {
-          error: `Limite de ${limit} messages atteinte ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
+          error: `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
           limitReached: true,
         },
         { status: 429 }
@@ -224,20 +228,20 @@ export async function POST(req: NextRequest) {
   // Réservation atomique du message AVANT l'appel IA (voir lib/usage.ts) :
   // empêche de dépasser le quota avec des requêtes envoyées en parallèle.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const limit = messageLimitFor(user);
-  const reservation = await reserveAiMessage({
+  const limit = tokenLimitFor(user);
+  const reservation = await reserveAiTokens({
     userId: user.id,
     isTrial,
     source: "quest",
     monthlyLimit: limit,
-    trialLimit: TRIAL_MESSAGE_LIMIT,
+    trialLimit: TRIAL_TOKEN_LIMIT,
   });
   if (!reservation.ok) {
     return NextResponse.json(
       {
         error: isTrial
-          ? `Limite de ${TRIAL_MESSAGE_LIMIT} messages de l'essai gratuit atteinte. Passe à un forfait pour continuer.`
-          : `Limite de ${limit} messages atteinte ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
+          ? `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`
+          : `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
         limitReached: true,
       },
       { status: 429 }
@@ -254,7 +258,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await answerProjectChatMessage(
+    const { result, tokens } = await countTokens(() => answerProjectChatMessage(
       schema.projectTitle,
       schema,
       activeQuests,
@@ -288,7 +292,8 @@ export async function POST(req: NextRequest) {
         // Langue choisie dans Paramètres : Spark répond dans cette langue.
         replyLanguageLine(user.language),
       { model: aiRights.model, maxTokens: aiRights.maxTokens }
-    );
+    ));
+    await reservation.commit(tokens);
     if (oldAnswerId) await db.chatMessage.deleteMany({ where: { id: oldAnswerId } });
     await db.chatMessage.create({
       data: { conversationId: conversation.id, role: "assistant", text: result.reply },
@@ -296,7 +301,7 @@ export async function POST(req: NextRequest) {
     // updatedAt sert à trier la liste des conversations (la plus récemment
     // active en premier, comme sur Claude.ai).
     await db.conversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-    return NextResponse.json({ reply: result.reply, conversationId: conversation.id, conversationTitle: conversation.title, mode: aiRights.mode });
+    return NextResponse.json({ reply: result.reply, conversationId: conversation.id, conversationTitle: conversation.title, mode: aiRights.mode, tokensUsed: tokens });
   } catch (err) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();
@@ -328,6 +333,9 @@ export async function GET(req: NextRequest) {
   });
   if (!conversation) {
     return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
+  }
+  if (!(await isProjectOpen(conversation.ideaId))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
   }
 
   // Les 50 derniers messages affichés suffisent largement — pas besoin de

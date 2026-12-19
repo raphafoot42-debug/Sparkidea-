@@ -16,6 +16,10 @@ export function PrestigeClient({ ideaId }: { ideaId: string }) {
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
   const [picked, setPicked] = useState<Suggestion | null>(null);
   const [customText, setCustomText] = useState("");
+  // Chiffre à atteindre pour ce nouveau palier : sans lui, la barre ne
+  // pourrait pas dépasser 40 % (voir lib/progress.ts).
+  const [targetMetric, setTargetMetric] = useState<"clients" | "revenue" | "audience">("revenue");
+  const [targetValue, setTargetValue] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,13 +44,18 @@ export function PrestigeClient({ ideaId }: { ideaId: string }) {
   }
 
   async function confirm() {
+    const value = Number(targetValue.replace(",", "."));
     if (!customText.trim() || confirming) return;
+    if (!Number.isFinite(value) || value <= 0) {
+      setError("Indique le chiffre à atteindre pour ce nouveau palier.");
+      return;
+    }
     setConfirming(true);
     setError(null);
     const res = await fetch("/api/ideas/prestige", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ideaId, goal: customText.trim() }),
+      body: JSON.stringify({ ideaId, goal: customText.trim(), targetMetric, targetValue: value }),
     });
     const data = await res.json();
     setConfirming(false);
@@ -112,6 +121,29 @@ export function PrestigeClient({ ideaId }: { ideaId: string }) {
             rows={3}
             style={{ width: "100%", resize: "vertical", marginBottom: 14 }}
           />
+          <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>
+            Le chiffre à atteindre pour remplir la barre de ce nouveau palier :
+          </p>
+          <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+            <input
+              value={targetValue}
+              onChange={(e) => setTargetValue(e.target.value)}
+              inputMode="decimal"
+              placeholder="ex : 1000"
+              className="field-input"
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            <select
+              value={targetMetric}
+              onChange={(e) => setTargetMetric(e.target.value as "clients" | "revenue" | "audience")}
+              className="field-input"
+              style={{ flex: 1, minWidth: 0 }}
+            >
+              <option value="revenue">€ de revenu par mois</option>
+              <option value="clients">clients</option>
+              <option value="audience">d&apos;audience</option>
+            </select>
+          </div>
           <div style={{ display: "flex", gap: 10 }}>
             <button onClick={() => setPicked(null)} className="btn-secondary" style={{ flex: 1 }}>
               ← Autre choix

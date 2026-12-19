@@ -13,7 +13,7 @@ import {
   type BillingInterval,
   type PlanKey,
 } from "@/lib/plan-limits";
-import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 
 type Props = {
   // "buy" : boutons de paiement (page /pricing).
@@ -78,13 +78,13 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
         {en ? (
           <>
             {TRIAL_DURATION_DAYS}-day free trial, no credit card: your full plan, your quests, your real competition and
-            Spark (1 project, {TRIAL_MESSAGE_LIMIT} messages with Spark). The bank-ready PDF and the detailed financial plan
+            Spark (1 project, {TRIAL_TOKEN_LIMIT.toLocaleString("en-GB")} tokens with Spark). The bank-ready PDF and the detailed financial plan
             are for subscribers.
           </>
         ) : (
           <>
             {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes quêtes, ta concurrence
-            réelle et Spark (1 projet, {TRIAL_MESSAGE_LIMIT} messages avec Spark). Le PDF pour la banque et le plan approfondi
+            réelle et Spark (1 projet, {TRIAL_TOKEN_LIMIT.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le plan approfondi
             chiffré sont réservés aux abonnés.
           </>
         )}

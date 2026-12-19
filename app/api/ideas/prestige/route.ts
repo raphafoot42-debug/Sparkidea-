@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
 import { db } from "@/lib/db";
-import { computeGlobalProgress } from "@/lib/progress";
+import { advanceProjectLevel, computeGlobalProgress } from "@/lib/progress";
 import { suggestPrestigeGoals, evaluateFinalGoal } from "@/lib/ai/quest-generator";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
@@ -28,6 +29,9 @@ export async function GET(req: NextRequest) {
 
   const idea = await db.idea.findFirst({ where: { id: ideaId, userId: user.id } });
   if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
 
   const progress = await computeGlobalProgress(ideaId);
   if (progress < 100) {
@@ -78,6 +82,9 @@ export async function POST(req: NextRequest) {
 
   const idea = await db.idea.findFirst({ where: { id: parsed.data.ideaId, userId: user.id } });
   if (!idea) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  if (!(await isProjectOpen(idea.id))) {
+    return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
+  }
 
   const progress = await computeGlobalProgress(idea.id);
   if (progress < 100) {
@@ -92,6 +99,14 @@ export async function POST(req: NextRequest) {
     console.error("[api/ideas/prestige] Erreur IA :", err);
     feedback = "Nouvel objectif enregistré.";
   }
+
+  // Palier suivant : la barre continue au-delà de 100 % dans une nouvelle
+  // couleur. Fait AVANT de créer l'objectif, pour qu'il compte dans ce palier.
+  // Les quêtes pas encore faites visaient l'ancien objectif : on les retire
+  // (comme quand le plan change, voir api/plan/node) pour qu'un lot neuf soit
+  // généré. Les quêtes faites restent.
+  await advanceProjectLevel(idea.id);
+  await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
 
   const newGoal = await db.goal.create({
     data: {

@@ -1,10 +1,11 @@
 import { SPARK_IDENTITY } from "./spark-persona";
 import Anthropic from "@anthropic-ai/sdk";
+import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
 import { differentiatorsBrief } from "../market-types";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); 
+const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })); 
  
 // ---------------------------------------------------------------------------
 // Deux pistes de quêtes, indépendantes et parallèles :

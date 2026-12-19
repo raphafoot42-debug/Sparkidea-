@@ -1,17 +1,20 @@
 // Essai gratuit après inscription, avant tout paiement : 4 jours (7 avant le
 // 14/12, réduit avec Raphaël pour économiser la clé API), avec toutes
 // les fonctionnalités débloquées (export PDF, suivi...), mais l'IA est
-// plafonnée en nombre de messages pour garder le coût par essai très bas
+// plafonnée en tokens pour garder le coût par essai très bas
 // (cible : moins de 1 € par essai, voir lib/plan-limits.ts).
 // Démarre à l'inscription (subscriptionStatus = "TRIAL" + trialStartedAt).
-// Le vrai garde-fou de coût, c'est TRIAL_MESSAGE_LIMIT : une fois atteint,
+// Le vrai garde-fou de coût, c'est TRIAL_TOKEN_LIMIT : une fois atteint,
 // le chat IA est bloqué même s'il reste des jours d'essai. La durée, elle,
 // ne coûte rien de plus toute seule.
 // Pour ajuster : change UNIQUEMENT ces deux constantes, tout le reste de
 // l'application (bannière, quota affiché, API) les lit d'ici.
 export const TRIAL_DURATION_DAYS = 4;
 export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
-export const TRIAL_MESSAGE_LIMIT = 12; // 25 avant le 14/12
+// 80 000 tokens (19/12, avant : 12 messages) : à peu près le même coût d'IA,
+// moins de 50 centimes par essai. Compteur : User.trialMessagesUsed, qui
+// compte désormais des tokens (nom de colonne gardé pour ne rien casser).
+export const TRIAL_TOKEN_LIMIT = 80_000;
 // Plafond de quêtes générées PAR PISTE (marketing / technique) pendant l'essai.
 // Chaque nouveau lot de quêtes est un appel IA payant (~4 centimes) qui ne
 // passe pas par le compteur de messages : sans plafond, un utilisateur très
@@ -44,6 +47,6 @@ export function trialMsRemaining(user: Pick<TrialUser, "trialStartedAt">): numbe
   return Math.max(0, TRIAL_DURATION_MS - (Date.now() - user.trialStartedAt.getTime()));
 }
 
-export function trialMessagesRemaining(trialMessagesUsed: number): number {
-  return Math.max(0, TRIAL_MESSAGE_LIMIT - trialMessagesUsed);
+export function trialTokensRemaining(trialTokensUsed: number): number {
+  return Math.max(0, TRIAL_TOKEN_LIMIT - trialTokensUsed);
 }

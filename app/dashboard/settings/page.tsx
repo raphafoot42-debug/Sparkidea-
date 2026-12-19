@@ -1,16 +1,24 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { currentSessionId, getCurrentUser } from "@/lib/auth";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { DrawerNav } from "@/components/DrawerNav";
 import { SettingsClient } from "@/components/SettingsClient";
 import { hasDashboardAccess } from "@/lib/trial";
 import { stripe } from "@/lib/stripe";
+import { db } from "@/lib/db";
+import { getLock, isProjectOpen, locksReady } from "@/lib/project-lock";
+import { maskEmail } from "@/lib/security-codes";
+import { getOwnerNames } from "@/lib/project-owner";
+import { listDevices } from "@/lib/devices";
+import { ProjectSettings } from "@/components/ProjectSettings";
+import { DevicesSettings } from "@/components/DevicesSettings";
+import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 export default async function SettingsPage({
   searchParams, 
 }: {
-  searchParams: { blocked?: string };
+  searchParams: { blocked?: string; idea?: string; pin?: string; upgrade?: string };
 }) {
   // Vérification serveur réelle — avant, cette page était un composant
   // client sans aucun contrôle d'accès : n'importe qui pouvait la charger
@@ -37,6 +45,31 @@ export default async function SettingsPage({
     }
   }
 
+  // Carte du projet en cours (?idea=, sinon le plus récent) : propriétaire
+  // et code PIN. Affichée une fois les tables créées dans Supabase.
+  let project: { id: string; title: string } | null = null;
+  if (!blocked && (await locksReady())) {
+    const ideas = await db.idea.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, schemaData: true },
+    });
+    const idea = ideas.find((i) => i.id === searchParams.idea) ?? ideas[0];
+    if (idea) {
+      let title = "Mon projet";
+      try {
+        title = (JSON.parse(idea.schemaData) as SchemaResult).projectTitle || title;
+      } catch {
+        // schéma illisible : titre par défaut
+      }
+      project = { id: idea.id, title };
+    }
+  }
+  const pinLock = project ? await getLock(project.id) : null;
+  const pinOpened = project && pinLock ? await isProjectOpen(project.id) : true;
+  const owner = project ? ((await getOwnerNames([project.id])).get(project.id) ?? null) : null;
+  const devices = await listDevices(user.id, currentSessionId());
+
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
       <AnimatedGrid intensity="discrete" />
@@ -54,7 +87,22 @@ export default async function SettingsPage({
           })()}
           language={user.language as "fr" | "en" | "ja" | "ru"}
           billing={billing}
+          upgrade={searchParams.upgrade === "1"}
         />
+        {project && (
+          <ProjectSettings
+            key={project.id}
+            ideaId={project.id}
+            title={project.title}
+            owner={owner}
+            locked={!!pinLock}
+            opened={pinOpened}
+            recoveryEmail={pinLock && pinOpened ? maskEmail(pinLock.recoveryEmail) : null}
+            accountEmail={user.email}
+            startSetup={searchParams.pin === "setup"}
+          />
+        )}
+        {devices && devices.length > 0 && <DevicesSettings devices={devices} />}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { hasDashboardAccess } from "@/lib/trial";
+import { requireProjectOpen } from "@/lib/project-lock";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -11,10 +12,9 @@ import { QuestChatClient } from "@/components/QuestChatClient";
 import { tierLevelFor } from "@/lib/plan-rights";
 import { ensureQuestBatch } from "@/lib/quests";
 import { computeTechnicalProgress } from "@/lib/progress";
-import { QUEST_CHAT_MESSAGE_LIMITS, toPlanKey } from "@/lib/plan-limits";
-import { messageLimitFor } from "@/lib/entitlements";
-import { countAiMessagesThisMonth } from "@/lib/usage";
-import { TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { tokenLimitFor } from "@/lib/entitlements";
+import { countAiTokensThisMonth } from "@/lib/usage";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 export default async function QuestsPage({
@@ -38,6 +38,9 @@ export default async function QuestsPage({
       });
 
   if (!idea) redirect("/dashboard/new");
+
+  // Projet protégé par un code d'accès : demandé avant d'entrer.
+  await requireProjectOpen(idea.id, `/dashboard/quests?idea=${idea.id}`);
 
   const schema = JSON.parse(idea.schemaData) as SchemaResult;
 
@@ -81,10 +84,10 @@ export default async function QuestsPage({
   // Pendant l'essai, le vrai plafond est celui de l'essai (compteur partagé
   // User.trialMessagesUsed), pas celui d'un forfait payant.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : messageLimitFor(user);
+  const aiMessageLimit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
   const aiUsedThisMonth = isTrial
     ? user.trialMessagesUsed
-    : await countAiMessagesThisMonth(user.id);
+    : await countAiTokensThisMonth(user.id);
 
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>

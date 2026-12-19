@@ -23,8 +23,10 @@ export default function SurMesurePage() {
       <AnimatedGrid intensity="discrete" />
 
       <div style={{ position: "relative", zIndex: 2, textAlign: "center", maxWidth: 640, marginBottom: 30 }}>
-        <Link href="/pricing" style={{ fontSize: 13, color: "var(--muted)" }}>
-          ← Voir les forfaits classiques
+        {/* Retour à la page d'accueil, à la section des forfaits (19/12) :
+            avant, on tombait sur la page /pricing seule. */}
+        <Link href="/#tarifs" style={{ fontSize: 13, color: "var(--muted)" }}>
+          ← Revenir aux forfaits
         </Link>
         <h1 style={{ fontSize: 30, fontWeight: 700, margin: "16px 0 10px" }}>Compose ton abonnement</h1>
         <p style={{ fontSize: 14.5, color: "var(--muted)", lineHeight: 1.65 }}>

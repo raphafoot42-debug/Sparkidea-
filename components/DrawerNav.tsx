@@ -123,7 +123,7 @@ export function DrawerNav() {
           </Link>
         ))}
         <Link
-          href="/dashboard/settings"
+          href={`/dashboard/settings${ideaQuery}`}
           onClick={() => setOpen(false)}
           style={{
             marginTop: "auto",

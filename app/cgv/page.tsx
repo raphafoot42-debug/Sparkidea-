@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LEGAL_INFO, contactLine } from "@/lib/legal-info";
-import { MAX_IDEAS, PLAN_CATALOG, PLAN_PRICES, QUEST_CHAT_MESSAGE_LIMITS, formatEuro, type PlanKey } from "@/lib/plan-limits";
-import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { MAX_IDEAS, PLAN_CATALOG, PLAN_PRICES, AI_TOKEN_LIMITS, formatEuro, tokensPerMonthLabel, type PlanKey } from "@/lib/plan-limits";
+import { TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import {
   CUSTOM_ANNUAL_PAID_MONTHS,
   CUSTOM_MAX_EUROS,
   CUSTOM_MIN_EUROS,
   customMaxIdeas,
-  customMessagesPerMonth,
+  customTokensPerMonth,
 } from "@/lib/custom-plan";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ function planLines(): string[] {
   return ORDER.map((key) => {
     const plan = PLAN_CATALOG[key];
     const price = PLAN_PRICES[key];
-    return `${plan.name} : ${formatEuro(price.monthly)} par mois, ou ${formatEuro(price.yearly)} par an payés en une fois. ${MAX_IDEAS[key]} projet(s) actif(s), ${QUEST_CHAT_MESSAGE_LIMITS[key]} messages avec Spark par mois.`;
+    return `${plan.name} : ${formatEuro(price.monthly)} par mois, ou ${formatEuro(price.yearly)} par an payés en une fois. ${MAX_IDEAS[key]} projet(s) actif(s), ${tokensPerMonthLabel(AI_TOKEN_LIMITS[key])}. Un token est un petit morceau de texte : sont comptés tous les tokens que Spark lit et écrit pour répondre.`;
   });
 }
 
@@ -44,14 +44,14 @@ export default function CgvPage() {
           title: "2. Offres et prix",
           paragraphs: [
             ...planLines(),
-            `Abonnement sur mesure : le client choisit un montant mensuel entier entre ${CUSTOM_MIN_EUROS} et ${CUSTOM_MAX_EUROS} €. Les fonctions incluses, le nombre de projets et de messages avec Spark dépendent du montant choisi (par exemple ${customMessagesPerMonth(CUSTOM_MIN_EUROS)} messages par mois et ${customMaxIdeas(CUSTOM_MIN_EUROS)} projet à ${CUSTOM_MIN_EUROS} €, ${customMessagesPerMonth(CUSTOM_MAX_EUROS)} messages par mois et ${customMaxIdeas(CUSTOM_MAX_EUROS)} projets à ${CUSTOM_MAX_EUROS} €) ; le détail exact est affiché sur la page Sur mesure avant le paiement. En paiement annuel, le client paie ${CUSTOM_ANNUAL_PAID_MONTHS} mois pour 12.`,
+            `Abonnement sur mesure : le client choisit un montant mensuel entier entre ${CUSTOM_MIN_EUROS} et ${CUSTOM_MAX_EUROS} €. Les fonctions incluses, le nombre de projets et de tokens avec Spark dépendent du montant choisi (par exemple ${tokensPerMonthLabel(customTokensPerMonth(CUSTOM_MIN_EUROS))} et ${customMaxIdeas(CUSTOM_MIN_EUROS)} projet à ${CUSTOM_MIN_EUROS} €, ${tokensPerMonthLabel(customTokensPerMonth(CUSTOM_MAX_EUROS))} et ${customMaxIdeas(CUSTOM_MAX_EUROS)} projets à ${CUSTOM_MAX_EUROS} €) ; le détail exact est affiché sur la page Sur mesure avant le paiement. En paiement annuel, le client paie ${CUSTOM_ANNUAL_PAID_MONTHS} mois pour 12.`,
             "Les prix sont indiqués en euros, toutes taxes comprises le cas échéant. Le détail de chaque offre figure sur la page Forfaits au moment de la souscription.",
           ],
         },
         {
           title: "3. Essai gratuit",
           paragraphs: [
-            `Un essai gratuit de ${TRIAL_DURATION_DAYS} jours est proposé à l'inscription, sans carte bancaire : 1 projet et ${TRIAL_MESSAGE_LIMIT} messages avec Spark. À la fin de l'essai, l'accès au tableau de bord nécessite un abonnement. Aucun paiement n'est prélevé automatiquement à la fin de l'essai.`,
+            `Un essai gratuit de ${TRIAL_DURATION_DAYS} jours est proposé à l'inscription, sans carte bancaire : 1 projet et ${TRIAL_TOKEN_LIMIT.toLocaleString("fr-FR")} tokens avec Spark. À la fin de l'essai, l'accès au tableau de bord nécessite un abonnement. Aucun paiement n'est prélevé automatiquement à la fin de l'essai.`,
             "Un seul essai est accordé par appareil, avec une limite par réseau, afin d'éviter les abus.",
           ],
         },
