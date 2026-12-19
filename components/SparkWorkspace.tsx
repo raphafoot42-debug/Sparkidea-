@@ -1273,7 +1273,7 @@ export function SparkWorkspace({
                             </button>
                             {i === lastAssistant && i > 0 && messages[i - 1].role === "user" && (
                               <button
-                                title="Nouvelle réponse · compte pour 1 message"
+                                title="Nouvelle réponse"
                                 onClick={(e) => (e.stopPropagation(), send({ text: messages[i - 1].text, retry: true }))}
                                 disabled={busy}
                               >
@@ -1568,7 +1568,7 @@ export function SparkWorkspace({
                               </button>
                             );
                           })}
-                          <p className="muted">Chaque réponse compte pour 1 message, quel que soit le modèle.</p>
+                          <p className="muted">Chaque réponse utilise des tokens de ton forfait, selon sa longueur et le modèle choisi.</p>
                         </div>
                       </>
                     )}
@@ -1719,7 +1719,7 @@ export function SparkWorkspace({
                   </div>
                 )}
               </div>
-              <div className="sw-hint">Spark peut se tromper : vérifie les chiffres importants. Chaque réponse compte pour 1 message.</div>
+              <div className="sw-hint">Spark peut se tromper : vérifie les chiffres importants.</div>
             </div>
           </>
         )}
@@ -1787,7 +1787,7 @@ export function SparkWorkspace({
           <button className="sw-mi" onClick={() => summarizeConv(dotsConv)}>
             <Icon d={I.summary} />
             <span className="txt">
-              Résumer<small>Compte pour 1 message</small>
+              Résumer<small>Utilise des tokens</small>
             </span>
             {!rights.summarize && <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
           </button>

@@ -633,7 +633,7 @@ function CompetitorDrawer({
                 <div className="cs-run">
                   <p>Spark lit ses pages publiques (site, avis, réseaux) et te résume ce qu&apos;elle propose{level >= 2 ? ", ses points faibles" : ""}{level >= 4 ? " et comment la battre" : ""}.</p>
                   <button className="btn-primary cs-sm" onClick={run} disabled={state === "running"}>
-                    {state === "running" ? "Spark lit ses pages… (30 s environ)" : "Lire sa fiche · 1 message"}
+                    {state === "running" ? "Spark lit ses pages… (30 s environ)" : "Lire sa fiche"}
                   </button>
                   {err && <p className="cs-err">{err}</p>}
                 </div>
@@ -665,7 +665,7 @@ function CompetitorDrawer({
                   )}
                   {incomplete && (
                     <button className="btn-secondary cs-sm" onClick={run} disabled={state === "running"}>
-                      {state === "running" ? "Spark complète la fiche…" : "Compléter avec ton forfait · 1 message"}
+                      {state === "running" ? "Spark complète la fiche…" : "Compléter avec ton forfait"}
                     </button>
                   )}
                   {err && <p className="cs-err">{err}</p>}

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { hasDashboardAccess } from "@/lib/trial";
 import { requireProjectOpen } from "@/lib/project-lock";
 import { redirect } from "next/navigation";
@@ -7,19 +8,18 @@ import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 import { AnalyseClient } from "@/components/AnalyseClient";
-import { generateStrategicAnalysis, generateProgressSummary, type StrategicAnalysis } from "@/lib/ai/analysis-generator";
+import { generateProgressSummary, schemaHashOf } from "@/lib/ai/analysis-generator";
+import { analysisIsStale, analysisLevelFor, patchAnalysis, readAnalysis } from "@/lib/analysis-store";
+import { analysisForLevel } from "@/lib/analysis-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
-export default async function AnalysePage({ 
-  searchParams,
-}: {
-  searchParams: { idea?: string };
-}) {
+// Page Analyse (format 2, 19/12). Elle s'affiche tout de suite avec l'analyse
+// enregistrée ; si elle manque ou n'est plus à jour, la page la fait préparer
+// en arrière-plan (app/api/analyse/generate). Aucun appel IA lourd ici.
+export default async function AnalysePage({ searchParams }: { searchParams: { idea?: string } }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!hasDashboardAccess(user)) {
-    redirect("/dashboard/settings?blocked=1");
-  }
+  if (!hasDashboardAccess(user)) redirect("/dashboard/settings?blocked=1");
 
   const allIdeas = await db.idea.findMany({
     where: { userId: user.id },
@@ -30,50 +30,47 @@ export default async function AnalysePage({
 
   const idea = searchParams.idea
     ? await db.idea.findFirst({ where: { id: searchParams.idea, userId: user.id } })
-    : await db.idea.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
+    : null;
   const activeIdea = idea ?? (await db.idea.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }))!;
 
-  // Projet protégé par un code d'accès : demandé avant d'entrer.
   await requireProjectOpen(activeIdea.id, `/dashboard/analyse?idea=${activeIdea.id}`);
 
-  const [quests, checkIns] = await Promise.all([
+  const [done, pending, checkIns] = await Promise.all([
     db.quest.findMany({
       where: { ideaId: activeIdea.id, status: "DONE", completedAt: { not: null } },
       select: { completedAt: true, track: true },
     }),
+    db.quest.findMany({ where: { ideaId: activeIdea.id, status: "PENDING" }, select: { title: true } }),
     db.checkIn.findMany({ where: { ideaId: activeIdea.id }, orderBy: { createdAt: "asc" } }),
   ]);
 
-  const latest = checkIns[checkIns.length - 1];
   const schema = JSON.parse(activeIdea.schemaData) as SchemaResult;
+  const level = analysisLevelFor(user);
+  const stored = readAnalysis(activeIdea.analysisData);
+  const stale = analysisIsStale(stored, schemaHashOf(schema, activeIdea.rawInput), level);
 
-  // Analyse stratégique — mise en cache sur l'idée elle-même (voir
-  // prisma/schema.prisma, champ analysisData). Générée une seule fois,
-  // jamais à chaque visite : c'est un document long et coûteux à produire
-  // pour un contenu qui ne change pas tout seul entre deux visites.
-  let strategicAnalysis: StrategicAnalysis;
-  if (activeIdea.analysisData) {
-    strategicAnalysis = JSON.parse(activeIdea.analysisData);
-  } else {
-    strategicAnalysis = await generateStrategicAnalysis(schema);
-    await db.idea.update({
-      where: { id: activeIdea.id },
-      data: { analysisData: JSON.stringify(strategicAnalysis) },
-    });
+  // L'avis de Spark : réécrit seulement quand les quêtes ou les chiffres
+  // changent (empreinte ci-dessous), sinon relu tel quel.
+  let analysis = stored;
+  const latest = checkIns[checkIns.length - 1];
+  if (stored && !stale && (done.length > 0 || checkIns.length > 0)) {
+    const stats = {
+      totalDone: done.length,
+      marketingDone: done.filter((q) => q.track === "marketing").length,
+      techniqueDone: done.filter((q) => q.track === "technique").length,
+      clients: latest?.clients ?? 0,
+      revenue: latest?.revenue ?? 0,
+      audience: latest?.audience ?? 0,
+      checkIns: checkIns.length,
+    };
+    const hash = crypto.createHash("sha256").update(JSON.stringify(stats)).digest("hex").slice(0, 24);
+    if (stored.progress?.hash !== hash) {
+      const text = await generateProgressSummary(schema.projectTitle, stats);
+      if (text) {
+        analysis = (await patchAnalysis(activeIdea.id, stored.generatedAt, (a) => ({ ...a, progress: { hash, text } }))) ?? stored;
+      }
+    }
   }
-
-  // Le paragraphe de progression, lui, reste léger et se régénère à
-  // chaque visite — il dépend des chiffres qui évoluent en continu
-  // (quêtes, check-ins), contrairement à l'analyse stratégique.
-  const progressSummary = await generateProgressSummary(schema, {
-    totalDone: quests.length,
-    marketingDone: quests.filter((q) => q.track === "marketing").length,
-    techniqueDone: quests.filter((q) => q.track === "technique").length,
-    latestClients: latest?.clients ?? 0,
-    latestRevenue: latest?.revenue ?? 0,
-    latestAudience: latest?.audience ?? 0,
-    checkInCount: checkIns.length,
-  });
 
   return (
     <div style={{ position: "relative" }}>
@@ -87,7 +84,7 @@ export default async function AnalysePage({
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          padding: "80px 20px 24px",
+          padding: "80px 20px 0",
         }}
       >
         <ProjectSwitcher projects={allIdeas} activeIdeaId={activeIdea.id} />
@@ -95,11 +92,15 @@ export default async function AnalysePage({
 
       <AnalyseClient
         ideaId={activeIdea.id}
-        analysis={strategicAnalysis}
-        progressSummary={progressSummary}
-        quests={quests.map((q) => ({
+        title={schema.projectTitle || activeIdea.title}
+        score={schema.overallScore}
+        level={level}
+        initialAnalysis={analysis ? analysisForLevel(analysis, level) : null}
+        stale={stale}
+        pendingTitles={pending.map((q) => q.title)}
+        quests={done.map((q) => ({
           completedAt: (q.completedAt as Date).toISOString(),
-          track: q.track as "marketing" | "technique",
+          track: q.track === "technique" ? "technique" : "marketing",
         }))}
         checkIns={checkIns.map((c) => ({
           createdAt: c.createdAt.toISOString(),

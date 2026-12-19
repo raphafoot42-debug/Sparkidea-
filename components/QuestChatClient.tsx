@@ -899,7 +899,7 @@ export function QuestChatClient({
                   );
                 })}
                 <div style={{ fontSize: 10.5, color: "var(--muted)", padding: "8px 10px 4px", borderTop: "1px solid var(--border)", marginTop: 4 }}>
-                  Chaque réponse compte pour 1 message, quel que soit le modèle.
+                  Chaque réponse utilise des tokens de ton forfait, selon sa longueur et le modèle choisi.
                 </div>
               </div>
             </>
