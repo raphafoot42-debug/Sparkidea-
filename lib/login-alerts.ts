@@ -3,6 +3,7 @@ import { db } from "./db";
 import { sendEmail } from "./email/send";
 import { deviceDetails } from "./devices";
 import { passwordFingerprintOf, signValue, unsignValue } from "./auth";
+import { rateLimit } from "./rate-limit";
 
 // E-mails de sécurité de la connexion (19/12, demandé par Raphaël) :
 //  - connexion réussie depuis un appareil inconnu → « Est-ce toi ? »
@@ -107,16 +108,25 @@ async function sendAlert(user: { id: string; email: string; passwordHash: string
   }
 }
 
-/** Connexion réussie depuis un appareil inconnu. */
-export function alertNewDevice(user: { id: string; email: string; passwordHash: string }) {
+// Plafonds d'envoi : un inconnu ne peut pas inonder la boîte du client (ni
+// épuiser le quota d'e-mails du site, dont dépendent les codes PIN).
+async function allowed(key: string, max: number): Promise<boolean> {
+  const r = await rateLimit(key, max, 3600);
+  return r.ok;
+}
+
+/** Connexion réussie depuis un appareil inconnu (5 alertes par heure au plus). */
+export async function alertNewDevice(user: { id: string; email: string; passwordHash: string }) {
+  if (!(await allowed(`alert-device:${user.id}`, 5))) return;
   return sendAlert(user, "Nouvelle connexion à ton compte Spark Idea", "Quelqu'un vient de se connecter à ton compte depuis un nouvel appareil.");
 }
 
 /** Plusieurs mots de passe faux d'affilée : le compte vient d'être bloqué 10 minutes. */
-export function alertFailedLogins(user: { id: string; email: string; passwordHash: string }) {
+export async function alertFailedLogins(user: { id: string; email: string; passwordHash: string }) {
+  if (!(await allowed(`alert-fails:${user.id}`, 1))) return;
   return sendAlert(
     user,
     "Tentatives de connexion à ton compte Spark Idea",
-    "Quelqu'un a essayé plusieurs fois de se connecter à ton compte avec un mauvais mot de passe. Par sécurité, la connexion est bloquée 10 minutes."
+    "Quelqu'un a essayé plusieurs fois de se connecter à ton compte avec un mauvais mot de passe. Par sécurité, cet appareil est bloqué 10 minutes."
   );
 }

@@ -31,6 +31,11 @@ export async function POST(req: NextRequest) {
 
   if (!user) return genericResponse;
 
+  // Au plus 3 liens par heure pour un même compte, même depuis plusieurs
+  // connexions : personne ne peut inonder la boîte d'un client.
+  const perAccount = await rateLimit(`forgot-user:${user.id}`, 3, 3600);
+  if (!perAccount.ok) return genericResponse;
+
   const token = await createPasswordResetToken(user.id);
   // Le reste de l'application lit NEXT_PUBLIC_BASE_URL ; ici c'était
   // NEXT_PUBLIC_SITE_URL, une variable différente. Si une seule des deux est

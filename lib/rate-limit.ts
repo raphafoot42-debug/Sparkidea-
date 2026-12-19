@@ -47,3 +47,30 @@ export async function rateLimit(
 export function tooMany(message: string, retryAfterSeconds: number) {
   return NextResponse.json({ error: message }, { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } });
 }
+
+/**
+ * Lit un compteur sans l'augmenter : true si la clé a déjà atteint `limit`
+ * dans la fenêtre en cours (sert à bloquer AVANT de vérifier un mot de passe).
+ */
+export async function isLimited(key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  try {
+    const rows = await db.$queryRaw<{ count: number }[]>`
+      SELECT "count" FROM "RateLimit"
+      WHERE "key" = ${key}
+        AND "windowStart" >= NOW() - make_interval(secs => ${windowSeconds}::double precision)
+      LIMIT 1`;
+    return rows.length > 0 && Number(rows[0].count) >= limit;
+  } catch {
+    return false;
+  }
+}
+
+/** Remet un compteur à zéro (ex. connexion réussie). */
+export async function clearLimit(key: string): Promise<void> {
+  await db.$executeRaw`DELETE FROM "RateLimit" WHERE "key" = ${key}`.catch(() => 0);
+}
+
+/** Fait repartir la fenêtre d'une clé à maintenant (le blocage dure toute la fenêtre). */
+export async function restartLimitWindow(key: string): Promise<void> {
+  await db.$executeRaw`UPDATE "RateLimit" SET "windowStart" = NOW() WHERE "key" = ${key}`.catch(() => 0);
+}
