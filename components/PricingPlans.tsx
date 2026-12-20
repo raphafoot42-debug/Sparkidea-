@@ -83,7 +83,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
           </>
         ) : (
           <>
-            {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes quêtes, ta concurrence
+            {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes actions, ta concurrence
             réelle et Spark (1 projet, {TRIAL_TOKEN_LIMIT.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le plan approfondi
             chiffré sont réservés aux abonnés.
           </>

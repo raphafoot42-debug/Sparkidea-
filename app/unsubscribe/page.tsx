@@ -46,7 +46,7 @@ function UnsubscribeContent() {
       ) : state === "off" ? (
         <>
           <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.6, marginBottom: 16 }}>
-            C&apos;est noté : tu ne recevras plus nos e-mails automatiques (quêtes du jour, alertes). Tout reste
+            C&apos;est noté : tu ne recevras plus nos e-mails automatiques (actions du jour, alertes). Tout reste
             disponible sur ton tableau de bord.
           </p>
           <button type="button" className="btn-secondary" onClick={() => choose(false)} style={{ fontSize: 13 }}>
@@ -60,7 +60,7 @@ function UnsubscribeContent() {
       ) : (
         <>
           <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.6, marginBottom: 18 }}>
-            Tu ne veux plus recevoir nos e-mails automatiques (quêtes du jour, alertes « Du nouveau pour ton
+            Tu ne veux plus recevoir nos e-mails automatiques (actions du jour, alertes « Du nouveau pour ton
             projet ») ? Les e-mails importants liés à ton compte, comme le mot de passe oublié, continueront
             d&apos;arriver.
           </p>

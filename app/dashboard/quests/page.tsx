@@ -45,7 +45,7 @@ export default async function QuestsPage({
   const schema = JSON.parse(idea.schemaData) as SchemaResult;
 
   // Tant que l'utilisateur n'a pas fixé son but final lui-même, on ne génère
-  // aucune quête et on affiche l'écran de saisie à la place.
+  // aucune action et on affiche l'écran de saisie à la place.
   if (!idea.finalGoal) {
     return (
       <div style={{ position: "relative", minHeight: "100vh" }}>
@@ -70,10 +70,10 @@ export default async function QuestsPage({
   try {
     await ensureQuestBatch(idea.id, schema);
   } catch (err) {
-    console.error("[dashboard/quests] Erreur génération des quêtes :", err);
+    console.error("[dashboard/quests] Erreur génération des actions :", err);
   }
 
-  // Toutes les quêtes, faites et à faire, dans l'ordre chronologique — c'est
+  // Toutes les actions, faites et à faire, dans l'ordre chronologique — c'est
   // la roadmap complète "de A à Z" demandée.
   const quests = await db.quest.findMany({
     where: { ideaId: idea.id },
@@ -117,7 +117,7 @@ export default async function QuestsPage({
             className="panel"
             style={{ maxWidth: 560, padding: "14px 18px", marginBottom: 16, fontSize: 13, lineHeight: 1.6, textAlign: "center" }}
           >
-            Tu as terminé toutes les quêtes de l&apos;essai gratuit. Passe à un forfait pour débloquer la suite.{" "}
+            Tu as terminé toutes les actions de l&apos;essai gratuit. Passe à un forfait pour débloquer la suite.{" "}
             <a href="/pricing" style={{ color: "var(--line)" }}>
               Voir les forfaits
             </a>

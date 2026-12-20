@@ -5,7 +5,7 @@
 // et encore le cas sur la page /pricing jusqu'à ce qu'on la fasse lire
 // cette constante directement).
 //
-// Tokens IA par mois, TOUT SPARK CONFONDU (chat du projet, chat des quêtes,
+// Tokens IA par mois, TOUT SPARK CONFONDU (chat du projet, chat des actions,
 // fiches du plan…) : un seul compteur, voir lib/usage.ts. Un token, c'est
 // un petit morceau de texte (environ 3/4 de mot) : on compte tout ce que
 // Spark lit (ta question, ton projet, la conversation) et tout ce qu'il
@@ -147,7 +147,7 @@ export const PLAN_CATALOG: Record<
       "Idées de Spark pour te démarquer de tes concurrents, à ajouter à ton plan",
       "Ton marché en chiffres : habitants, et concurrence comparée à la moyenne du département (INSEE)",
       "Actus & règles officielles pour ton entreprise, chaque mois",
-      "Quêtes guidées chaque jour",
+      "Actions guidées chaque jour",
       tokensPerMonthLabel(AI_TOKEN_LIMITS.STARTER),
       "Spark au choix avec Claude Haiku 5.5 (rapide) ou Claude Sonnet 4.6 (équilibré) · photos, dictée vocale, réponses à copier, écouter, télécharger ou partager",
     ],
@@ -176,7 +176,7 @@ export const PLAN_CATALOG: Record<
     tagline: "Pour les serial-entrepreneurs et studios",
     highlight: false,
     badge: "Le plus complet",
-    forWho: `Toi et ton entourage : jusqu'à ${MAX_IDEAS.STUDIO} projets sur un seul compte. Le tien, celui de ton frère, de tes potes… chacun avec son plan, ses quêtes et son suivi.`,
+    forWho: `Toi et ton entourage : jusqu'à ${MAX_IDEAS.STUDIO} projets sur un seul compte. Le tien, celui de ton frère, de tes potes… chacun avec son plan, ses actions et son suivi.`,
     features: [
       `Jusqu'à ${MAX_IDEAS.STUDIO} idées actives`,
       "Tout le forfait Pro",

@@ -4,7 +4,7 @@
 // audience) : si l'utilisateur n'a pas fait de check-in un jour donné, on ne
 // met PAS 0 sur le graphique — on reporte la dernière valeur connue (il n'a
 // pas perdu tous ses abonnés du jour au lendemain, il n'a juste rien déclaré).
-// Les quêtes, elles, sont un cumul naturel (nombre de quêtes complétées à date), 
+// Les actions, elles, sont un cumul naturel (nombre d'actions complétées à date), 
 // donc pas besoin de report : le cumul ne redescend jamais tout seul.
 
 export type Period = "day" | "week" | "month" | "year";
@@ -89,7 +89,7 @@ export function buildAnalyticsSeries(
   const starts = buildBucketStarts(period);
   const labels = starts.map((s) => bucketLabel(s, period));
 
-  // Quêtes : cumul de quêtes complétées jusqu'à la fin de chaque bucket.
+  // Actions : cumul d'actions complétées jusqu'à la fin de chaque bucket.
   const totalQuests: number[] = [];
   const marketingQuests: number[] = [];
   const techniqueQuests: number[] = [];

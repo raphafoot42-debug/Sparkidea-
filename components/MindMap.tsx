@@ -535,7 +535,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
         if (onSchemaChange) onSchemaChange(data.schema);
         setChatMessages((m) => [
           ...m,
-          { role: "assistant", text: "Ajouté au schéma. Tes prochaines quêtes vont en tenir compte." },
+          { role: "assistant", text: "Ajouté au schéma. Tes prochaines actions vont en tenir compte." },
         ]);
         setPendingProposal(null);
       }
@@ -779,7 +779,7 @@ export function MindMap({ schema, onSchemaChange, ideaId, freeMode, onVoirPlus, 
           {aiText.trim().endsWith("?") ? "Question du projet" : "Analyse en direct"}
         </div>
         <div style={{ fontSize: 11, color: "var(--line)", marginBottom: 6, fontWeight: 600 }}>
-          Un projet complet = des quêtes qui rapportent vraiment.
+          Un projet complet = des actions qui rapportent vraiment.
         </div>
         <div style={{ fontSize: 13.5, lineHeight: 1.7, color: "var(--text-soft)", maxHeight: 140, overflowY: "auto" }}>
           {aiText ? <RichText text={aiText} /> : "En cours d'analyse de ton projet..."}

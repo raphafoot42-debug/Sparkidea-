@@ -55,7 +55,7 @@ export function GoalOnboarding({ ideaId, projectTitle }: { ideaId: string; proje
             style={{ width: "100%", resize: "vertical", marginBottom: 6 }}
           />
           <p style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 14 }}>
-            Sois précis si tu peux : combien d&apos;abonnés, de clients, de revenu — ça aide à te donner des quêtes vraiment utiles.
+            Sois précis si tu peux : combien d&apos;abonnés, de clients, de revenu — ça aide à te donner des actions vraiment utiles.
           </p>
 
           <p style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>

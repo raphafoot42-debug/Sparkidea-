@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Non connecté." }, { status: 401 });
   }
 
-  // Confirmer une quête peut déclencher la génération (payante) du lot
+  // Confirmer une action peut déclencher la génération (payante) du lot
   // suivant : on exige donc un accès valide (forfait actif ou essai en cours),
   // comme le reste du dashboard.
   if (!hasDashboardAccess(user)) {
@@ -31,21 +31,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
 
-  // On vérifie que la quête appartient bien à une idée de l'utilisateur —
-  // sinon n'importe qui pourrait confirmer la quête de quelqu'un d'autre en
+  // On vérifie que l'action appartient bien à une idée de l'utilisateur —
+  // sinon n'importe qui pourrait confirmer l'action de quelqu'un d'autre en
   // devinant un id.
   const quest = await db.quest.findUnique({
     where: { id: parsed.data.questId },
     include: { idea: true },
   });
   if (!quest || quest.idea.userId !== user.id) {
-    return NextResponse.json({ error: "Quête introuvable." }, { status: 404 });
+    return NextResponse.json({ error: "Action introuvable." }, { status: 404 });
   }
   if (!(await isProjectOpen(quest.ideaId))) {
     return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
   }
   if (quest.status === "DONE") {
-    return NextResponse.json({ error: "Cette quête est déjà confirmée." }, { status: 400 });
+    return NextResponse.json({ error: "Cette action est déjà confirmée." }, { status: 400 });
   }
 
   await db.quest.update({
@@ -53,14 +53,14 @@ export async function POST(req: NextRequest) {
     data: { status: "DONE", completedAt: new Date() },
   });
 
-  // Si c'était la dernière quête PENDING de CETTE piste, on enchaîne direct
+  // Si c'était la dernière action PENDING de CETTE piste, on enchaîne direct
   // sur le lot suivant de CETTE piste seulement — l'autre piste (marketing
   // ou technique) n'est pas touchée, elles avancent indépendamment.
   try {
     await ensureNextBatchForQuestTrack(quest.id);
   } catch (err) {
     // Si la génération du prochain lot échoue, on ne fait pas échouer la
-    // confirmation elle-même — l'utilisateur verra juste "pas de quête pour
+    // confirmation elle-même — l'utilisateur verra juste "pas d'action pour
     // l'instant" sur cette piste et pourra recharger la page pour réessayer.
     console.error("[api/quests/complete] Erreur génération du lot suivant :", err);
   }

@@ -16,7 +16,7 @@ import { cleanLinkIds } from "@/lib/official-links";
 // - action "alternatives" : l'IA propose 3 versions de la fiche (compte comme
 //   un message IA, même compteur que le chat) ;
 // - action "replace" : la version choisie remplace l'ancienne fiche. Comme
-//   quand on ajoute un point au plan, les quêtes en attente sont recalculées.
+//   quand on ajoute un point au plan, les actions en attente sont recalculées.
 export const maxDuration = 120;
 
 const Option = z.object({

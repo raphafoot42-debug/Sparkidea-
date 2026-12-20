@@ -221,7 +221,7 @@ const ClarifyResultSchema = z.union([
 // ---------------------------------------------------------------------------
 // Contrôle qualité des réponses pendant les questions de clarification —
 // décidé avec Raphaël : une réponse pas claire/vide/hors-sujet est refusée
-// avec une explication, pour garantir un schéma (et donc des quêtes) 100%
+// avec une explication, pour garantir un schéma (et donc des actions) 100%
 // propres en sortie, plutôt que de laisser passer n'importe quoi.
 // ---------------------------------------------------------------------------
 const ClarityResultSchema = z.union([

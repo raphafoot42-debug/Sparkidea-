@@ -36,7 +36,7 @@ const LS = { mode: "spark_mode", style: "spark_style", voice: "spark_read_aloud"
 
 const NAV_ITEMS = [
   { label: "Tableau de bord", href: "/dashboard" },
-  { label: "Quêtes", href: "/dashboard/quests" },
+  { label: "Actions", href: "/dashboard/quests" },
   { label: "Spark", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
   { label: "Plan approfondi", href: "/dashboard/plan" },
@@ -837,7 +837,7 @@ export function SparkWorkspace({
       list: [
         `les ${convs.length} conversations de ce projet seront effacées`,
         "tes dossiers resteront, vides",
-        "ton plan, tes quêtes et ta concurrence ne sont pas touchés",
+        "ton plan, tes actions et ta concurrence ne sont pas touchés",
       ],
       typeWord: true,
       goLabel: "Tout supprimer",
@@ -1221,7 +1221,7 @@ export function SparkWorkspace({
                       <Icon d={I.spark} size={22} />
                     </div>
                     <h1>{firstName ? `Bonjour ${firstName}, on avance ?` : "On avance sur ton projet ?"}</h1>
-                    <p>Spark connaît ton projet « {projectTitle} », ton plan, tes quêtes et les chiffres de ton marché.</p>
+                    <p>Spark connaît ton projet « {projectTitle} », ton plan, tes actions et les chiffres de ton marché.</p>
                     <div className="sw-sugg">
                       {[
                         "Quelle est ma prochaine étape la plus importante ?",

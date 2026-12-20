@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 
-// Désinscription des e-mails automatiques (quêtes du jour, veille).
+// Désinscription des e-mails automatiques (actions du jour, veille).
 // Chaque e-mail contient un lien signé (impossible à deviner pour un autre
 // compte). Le choix est rangé dans la table "EmailOptOut", créée à la main
 // dans Supabase (comme "RateLimit", elle n'est PAS dans schema.prisma) :

@@ -8,14 +8,14 @@ import { differentiatorsBrief } from "../market-types";
 const anthropic = trackedAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })); 
  
 // ---------------------------------------------------------------------------
-// Deux pistes de quêtes, indépendantes et parallèles :
+// Deux pistes d'actions, indépendantes et parallèles :
 // - "technique" : construire le produit/service (MVP → lancement → croissance)
 // - "marketing" : trouver des clients / de la visibilité (préparation →
 //   diffusion → scale)
-// Chaque piste avance par lots de 1 à 5 quêtes — le nombre n'est plus fixe :
+// Chaque piste avance par lots de 1 à 5 actions — le nombre n'est plus fixe :
 // l'IA décide combien sont vraiment utiles maintenant pour ce projet précis,
 // plutôt qu'un chiffre identique imposé des deux côtés en permanence. Pas de fin fixe :
-// une fois la piste bien avancée, l'IA continue de proposer des quêtes
+// une fois la piste bien avancée, l'IA continue de proposer des actions
 // pertinentes pour ce stade (croissance continue, optimisation, etc).
 // ---------------------------------------------------------------------------
 export type Track = "marketing" | "technique";
@@ -26,14 +26,14 @@ const QuestBatchSchema = z.object({
     .array(
       z.object({
         title: z.string().max(90),
-        // Relevé à 1500 (au lieu de 600) : une quête doit vraiment aider,
+        // Relevé à 1500 (au lieu de 600) : une action doit vraiment aider,
         // pas juste pointer une direction en une phrase. Voir TRACK_GUIDANCE
         // ci-dessous pour ce qu'on exige dans ce champ.
         detail: z.string().max(1500),
       })
     )
     // Avant : toujours exactement 3, sur les deux pistes, systématiquement.
-    // Décidé avec Raphaël : le nombre de quêtes par lot doit refléter ce qui
+    // Décidé avec Raphaël : le nombre d'actions par lot doit refléter ce qui
     // compte VRAIMENT maintenant pour rapporter de l'argent au client, pas
     // un chiffre arbitraire identique des deux côtés en permanence. L'IA
     // décide elle-même combien sont utiles (voir la règle dédiée plus bas).
@@ -98,7 +98,7 @@ projet, jamais à empiler toutes en même temps) :
 const TRACK_GUIDANCE: Record<Track, string> = {
   technique: `Piste TECHNIQUE : construire le produit ou service en lui-même. Progresse naturellement de "sortir un premier prototype minimal" vers "l'améliorer avec les vrais retours utilisateurs" puis "l'optimiser une fois qu'il a des utilisateurs actifs". Reste concret : quoi construire exactement, avec quels outils, dans quel ordre.
 
-FORMAT OBLIGATOIRE du champ "detail" pour CHAQUE quête technique : aide vraiment, ne te contente jamais d'une seule phrase de direction vague. Structure toujours en deux parties :
+FORMAT OBLIGATOIRE du champ "detail" pour CHAQUE action technique : aide vraiment, ne te contente jamais d'une seule phrase de direction vague. Structure toujours en deux parties :
 1. Un court paragraphe qui explique CE qu'il faut faire et POURQUOI, concrètement, pour ce projet précis (pas un conseil générique).
 2. Un prompt prêt à copier-coller vers l'IA du projet, introduit par exactement la ligne "PROMPT À UTILISER AVEC TON IA :" suivi du texte du prompt entre guillemets. Ce prompt doit être écrit à la première personne comme si l'utilisateur le tapait lui-même, suffisamment précis et contextualisé pour que l'IA du projet puisse répondre utilement tout de suite.`,
   marketing: `Piste MARKETING : trouver de la visibilité et des clients pour ce projet précis.
@@ -107,7 +107,7 @@ RÈGLE ABSOLUE : si les objectifs de l'utilisateur (fournis plus bas) précisent
 
 Si une présence sur les réseaux sociaux est pertinente pour ce projet, tu PEUX t'appuyer sur cette technique de préparation de compte (à adapter, pas à copier mot pour mot) :\n\n${ACCOUNT_WARMING_TECHNIQUE}\n\nD'autres techniques de croissance à piocher et adapter selon pertinence (jamais à imposer telles quelles) :\n${VIRALITY_TOOLBOX}\n\nMais reste toujours pertinent pour LE PROJET : si un autre canal (bouche-à-oreille local, forums, groupes, prospection directe) est plus adapté, propose-le à la place. Progresse de "préparer le terrain" vers "diffuser activement" puis "optimiser ce qui convertit le mieux".
 
-FORMAT OBLIGATOIRE du champ "detail" pour CHAQUE quête marketing : aide vraiment, jamais une seule phrase vague. Explique concrètement quoi faire, dans quel ordre, avec quel angle précis pour CE projet, en respectant la préférence de communication ci-dessus.`,
+FORMAT OBLIGATOIRE du champ "detail" pour CHAQUE action marketing : aide vraiment, jamais une seule phrase vague. Explique concrètement quoi faire, dans quel ordre, avec quel angle précis pour CE projet, en respectant la préférence de communication ci-dessus.`,
 };
 
 // completedTitles : titres déjà faits sur CETTE piste précise, pour ne jamais
@@ -121,7 +121,7 @@ export async function generateQuestBatch(
   otherTrackCompleted: string[] = [],
   // Derniers chiffres déclarés par l'utilisateur (clients/revenu/audience)
   // — avant, seul le système de Prestige (déclenché à 100% d'un objectif)
-  // en tenait compte. La génération de quêtes du quotidien l'ignorait
+  // en tenait compte. La génération d'actions du quotidien l'ignorait
   // complètement : impossible de proposer "automatise/délègue" une fois
   // du revenu réel obtenu, seulement du texte générique dans le prompt
   // sans aucun signal concret pour le déclencher.
@@ -129,15 +129,15 @@ export async function generateQuestBatch(
 ): Promise<QuestBatchResult> {
   const historyBlock =
     completedTitles.length > 0
-      ? `Quêtes déjà faites par l'utilisateur sur cette piste "${track}", dans l'ordre :\n${completedTitles
+      ? `Actions déjà faites par l'utilisateur sur cette piste "${track}", dans l'ordre :\n${completedTitles
           .map((t, i) => `${i + 1}. ${t}`)
-          .join("\n")}\n\nÉtape précédente : "${lastStageLabel}". Ne répète jamais une quête déjà faite. Enchaîne logiquement dessus — l'étape doit progresser, pas boucler.`
-      : `Aucune quête faite pour l'instant sur cette piste : c'est la toute première série.`;
+          .join("\n")}\n\nÉtape précédente : "${lastStageLabel}". Ne répète jamais une action déjà faite. Enchaîne logiquement dessus — l'étape doit progresser, pas boucler.`
+      : `Aucune action faite pour l'instant sur cette piste : c'est la toute première série.`;
 
   const goalBlock = goals.length > 0
-    ? `OBJECTIFS FIXÉS PAR L'UTILISATEUR (fil rouge de toutes les quêtes, marketing ET technique) :\n${goals
+    ? `OBJECTIFS FIXÉS PAR L'UTILISATEUR (fil rouge de toutes les actions, marketing ET technique) :\n${goals
         .map((goal, index) => `${index + 1}. "${goal}"`)
-        .join("\n")}\nChaque quête de ce lot doit faire avancer concrètement vers ces objectifs sans disperser l'utilisateur : priorise les actions les plus importantes.`
+        .join("\n")}\nChaque action de ce lot doit faire avancer concrètement vers ces objectifs sans disperser l'utilisateur : priorise les actions les plus importantes.`
     : `L'utilisateur n'a pas encore précisé de but chiffré : reste générique mais oriente déjà vers la monétisation.`;
 
   const otherTrack: Track = track === "marketing" ? "technique" : "marketing";
@@ -149,15 +149,15 @@ export async function generateQuestBatch(
       : `Rien de fait pour l'instant sur l'autre piste ("${otherTrack}").`;
 
   const checkInBlock = latestCheckIn
-    ? `CHIFFRES RÉELS DÉCLARÉS PAR L'UTILISATEUR : ${latestCheckIn.clients} clients, ${latestCheckIn.revenue}€ de revenu, ${latestCheckIn.audience} d'audience. C'est un signal concret, pas une supposition : s'il y a déjà du revenu réel (> 0€), les prochaines quêtes doivent viser à l'AUGMENTER et le STABILISER (fidélisation, montée en gamme, automatisation de ce qui marche déjà) plutôt que repartir sur des bases de démarrage déjà dépassées. S'il y a des clients mais peu ou pas de revenu, le problème est la monétisation, pas l'acquisition — oriente les quêtes là-dessus en priorité.`
+    ? `CHIFFRES RÉELS DÉCLARÉS PAR L'UTILISATEUR : ${latestCheckIn.clients} clients, ${latestCheckIn.revenue}€ de revenu, ${latestCheckIn.audience} d'audience. C'est un signal concret, pas une supposition : s'il y a déjà du revenu réel (> 0€), les prochaines actions doivent viser à l'AUGMENTER et le STABILISER (fidélisation, montée en gamme, automatisation de ce qui marche déjà) plutôt que repartir sur des bases de démarrage déjà dépassées. S'il y a des clients mais peu ou pas de revenu, le problème est la monétisation, pas l'acquisition — oriente les actions là-dessus en priorité.`
     : `Aucun chiffre déclaré pour l'instant — reste sur les bases (construire, valider, préparer la première vente).`;
 
   const productReadinessRule =
     track === "marketing"
-      ? `\n7. GARDE-FOU IMPORTANT : ne propose JAMAIS une quête qui suppose que le produit/service existe déjà et est utilisable (ex: "trouve tes 5 premiers clients", "démarche des entreprises pour vendre", "récolte des avis clients") tant que la piste technique (voir ci-dessus) ne montre pas qu'une version utilisable existe. Si ce n'est pas encore le cas, oriente le marketing vers ce qui ne nécessite PAS de produit fini : valider l'idée auprès de vraies personnes, construire une audience, une liste d'attente, du contenu qui prépare le lancement. Vendre un produit qui n'existe pas encore, c'est ce qu'on veut éviter à tout prix.`
+      ? `\n7. GARDE-FOU IMPORTANT : ne propose JAMAIS une action qui suppose que le produit/service existe déjà et est utilisable (ex: "trouve tes 5 premiers clients", "démarche des entreprises pour vendre", "récolte des avis clients") tant que la piste technique (voir ci-dessus) ne montre pas qu'une version utilisable existe. Si ce n'est pas encore le cas, oriente le marketing vers ce qui ne nécessite PAS de produit fini : valider l'idée auprès de vraies personnes, construire une audience, une liste d'attente, du contenu qui prépare le lancement. Vendre un produit qui n'existe pas encore, c'est ce qu'on veut éviter à tout prix.`
       : "";
 
-  const system = `Tu es le moteur de quêtes du produit "Spark Idea". Les objectifs de l'utilisateur sont le fil rouge de son projet "${schema.projectTitle}". Ton rôle : le faire avancer sur la piste "${track}", une quête concrète à la fois.
+  const system = `Tu es le moteur d'actions du produit "Spark Idea". Les objectifs de l'utilisateur sont le fil rouge de son projet "${schema.projectTitle}". Ton rôle : le faire avancer sur la piste "${track}", une action concrète à la fois.
 
 PROJET : ${schema.projectTitle}
 ANALYSE DÉJÀ FAITE :
@@ -176,16 +176,16 @@ ${historyBlock}
 RÈGLES STRICTES :
 1. Réponds UNIQUEMENT en JSON valide, sans texte avant/après, sans balises markdown.
 2. "stageLabel" : nomme l'étape actuelle en 2-4 mots (ex: "Préparation du compte", "Premiers utilisateurs", "Optimisation du prix").
-3. Génère ENTRE 1 ET 5 quêtes, jamais un nombre fixe imposé — décide toi-même combien sont réellement utiles MAINTENANT sur cette piste précise, pour CE projet, à ce stade précis. S'il y a peu de choses pertinentes à faire sur cette piste en ce moment (ex: le produit n'existe pas encore côté marketing, voir la règle dédiée plus bas), génère-en moins (1 ou 2) plutôt que de remplir artificiellement. S'il y a beaucoup à faire, va jusqu'à 5. Priorité absolue sur les deux pistes : rapprocher le client de son PREMIER REVENU réel le plus vite possible — chaque quête générée doit pouvoir se justifier par "voici comment ça rapproche concrètement de vendre ou de gagner de l'argent", même indirectement (construire l'audience qui achètera, par exemple). Une fois le premier revenu obtenu, les quêtes doivent naturellement viser à l'augmenter et à le stabiliser, pas repartir sur des bases déjà acquises.
-4. Chaque quête a un "title" court (moins de 12 mots, verbe d'action) et un "detail" TRÈS concret : étapes numérotées précises, avec le nom des outils/sites/plateformes exacts à utiliser quand c'est pertinent (pas "utilise un outil de design", mais "utilise Canva, gratuit, modèle Story Instagram"), écrit à la deuxième personne ("tu"), spécifique à CE projet — jamais générique. TOUJOURS terminer le "detail" par 1-2 phrases qui expliquent POURQUOI cette quête compte (ce que ça débloque ou améliore concrètement pour le projet) — l'utilisateur doit comprendre le sens de l'étape, pas juste l'exécuter à l'aveugle.
-5. Reste réaliste sur ce qu'une personne seule peut faire en une journée par quête : chaque quête doit être faisable en environ UNE HEURE de travail (pas une demi-journée). Si une étape est trop grosse pour tenir en une heure, découpe-la en plusieurs quêtes successives plutôt que d'en faire une seule trop longue — l'utilisateur a une vie à côté, l'objectif est une progression quotidienne tenable, pas un sprint épuisant.
+3. Génère ENTRE 1 ET 5 actions, jamais un nombre fixe imposé — décide toi-même combien sont réellement utiles MAINTENANT sur cette piste précise, pour CE projet, à ce stade précis. S'il y a peu de choses pertinentes à faire sur cette piste en ce moment (ex: le produit n'existe pas encore côté marketing, voir la règle dédiée plus bas), génère-en moins (1 ou 2) plutôt que de remplir artificiellement. S'il y a beaucoup à faire, va jusqu'à 5. Priorité absolue sur les deux pistes : rapprocher le client de son PREMIER REVENU réel le plus vite possible — chaque action générée doit pouvoir se justifier par "voici comment ça rapproche concrètement de vendre ou de gagner de l'argent", même indirectement (construire l'audience qui achètera, par exemple). Une fois le premier revenu obtenu, les actions doivent naturellement viser à l'augmenter et à le stabiliser, pas repartir sur des bases déjà acquises.
+4. Chaque action a un "title" court (moins de 12 mots, verbe d'action) et un "detail" TRÈS concret : étapes numérotées précises, avec le nom des outils/sites/plateformes exacts à utiliser quand c'est pertinent (pas "utilise un outil de design", mais "utilise Canva, gratuit, modèle Story Instagram"), écrit à la deuxième personne ("tu"), spécifique à CE projet — jamais générique. TOUJOURS terminer le "detail" par 1-2 phrases qui expliquent POURQUOI cette action compte (ce que ça débloque ou améliore concrètement pour le projet) — l'utilisateur doit comprendre le sens de l'étape, pas juste l'exécuter à l'aveugle.
+5. Reste réaliste sur ce qu'une personne seule peut faire en une journée par action : chaque action doit être faisable en environ UNE HEURE de travail (pas une demi-journée). Si une étape est trop grosse pour tenir en une heure, découpe-la en plusieurs actions successives plutôt que d'en faire une seule trop longue — l'utilisateur a une vie à côté, l'objectif est une progression quotidienne tenable, pas un sprint épuisant.
 6. Format : { "stageLabel": "...", "quests": [ { "title": "...", "detail": "..." } ] }${productReadinessRule}`;
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 2500,
     system,
-    messages: [{ role: "user", content: "Génère le prochain lot de quêtes pour cette piste (entre 1 et 5, selon ce qui est vraiment utile maintenant)." }],
+    messages: [{ role: "user", content: "Génère le prochain lot d'actions pour cette piste (entre 1 et 5, selon ce qui est vraiment utile maintenant)." }],
   });
 
   const textBlock = message.content.find((b) => b.type === "text");
@@ -211,11 +211,11 @@ RÈGLES STRICTES :
 }
 
 // ---------------------------------------------------------------------------
-// But final — écrit par l'utilisateur lui-même à son arrivée sur Quêtes (pas
+// But final — écrit par l'utilisateur lui-même à son arrivée sur Actions (pas
 // généré par l'IA). L'IA se contente ici de donner un avis honnête et court
 // sur la faisabilité, à la deuxième personne : réaliste ? ambitieux mais
 // possible ? Le but est ensuite stocké tel quel et sert de fil rouge à
-// TOUTES les quêtes générées (marketing ET technique) sur ce projet.
+// TOUTES les actions générées (marketing ET technique) sur ce projet.
 export async function evaluateFinalGoal(schema: SchemaResult, goalText: string): Promise<string> {
   const system = `Tu donnes un avis honnête et bref (2-3 phrases MAXIMUM) sur le but qu'un utilisateur vient de fixer pour son projet, en français, à la deuxième personne ("tu"). Pas de blabla motivant creux, du concret.
 
@@ -240,7 +240,7 @@ Dis-lui clairement si ce but est réaliste tel quel, ambitieux mais atteignable 
 
 // ---------------------------------------------------------------------------
 // "Prestige" : une fois qu'un projet atteint 100% (voir lib/progress.ts),
-// on ne réinitialise RIEN — le schéma, l'historique et les quêtes faites
+// on ne réinitialise RIEN — le schéma, l'historique et les actions faites
 // restent. On propose juste un objectif nettement plus ambitieux, adapté à
 // ce que l'utilisateur a réellement atteint (ses derniers chiffres de
 // check-in), pour continuer sur LE MÊME projet.
@@ -263,7 +263,7 @@ export async function suggestPrestigeGoals(
 ): Promise<{ title: string; pitch: string }[]> {
   const achievedBlock = latestCheckIn
     ? `Derniers chiffres déclarés : ${latestCheckIn.clients} clients, ${latestCheckIn.revenue}€ de revenu, ${latestCheckIn.audience} d'audience.`
-    : `Aucun chiffre précis déclaré, mais l'utilisateur a rempli toutes ses quêtes.`;
+    : `Aucun chiffre précis déclaré, mais l'utilisateur a rempli toutes ses actions.`;
 
   const system = `Tu es le moteur de "prestige" du produit "Spark Idea". Un utilisateur vient d'ATTEINDRE son objectif initial sur son projet "${schema.projectTitle}" : "${achievedGoalText}". ${achievedBlock}
 
@@ -297,12 +297,12 @@ export async function answerQuestChatMessage(
   message: string,
   image?: { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" }
 ): Promise<{ reply: string }> {
-  const system = `Tu aides un utilisateur bloqué sur une quête précise du projet "${projectTitle}".
+  const system = `Tu aides un utilisateur bloqué sur une action précise du projet "${projectTitle}".
 
 QUÊTE EN COURS : ${quest.title}
 DÉTAIL DÉJÀ DONNÉ : ${quest.detail}
 
-L'utilisateur a déjà lu ce détail et ne comprend toujours pas ou ne sait pas comment s'y prendre. Aide-le concrètement, à la deuxième personne ("tu"), avec des exemples précis (noms d'outils/sites exacts si pertinent) si besoin. Si l'utilisateur a joint une capture d'écran ou une photo, regarde-la et base ta réponse dessus (ex: dis-lui exactement où cliquer, ou ce qui cloche sur l'image). Reste concentré uniquement sur CETTE quête — ne dévie pas vers d'autres sujets du projet. Réponds en 2-5 phrases maximum, pas de liste à puces sauf si vraiment nécessaire.`;
+L'utilisateur a déjà lu ce détail et ne comprend toujours pas ou ne sait pas comment s'y prendre. Aide-le concrètement, à la deuxième personne ("tu"), avec des exemples précis (noms d'outils/sites exacts si pertinent) si besoin. Si l'utilisateur a joint une capture d'écran ou une photo, regarde-la et base ta réponse dessus (ex: dis-lui exactement où cliquer, ou ce qui cloche sur l'image). Reste concentré uniquement sur CETTE action — ne dévie pas vers d'autres sujets du projet. Réponds en 2-5 phrases maximum, pas de liste à puces sauf si vraiment nécessaire.`;
 
   const content: Anthropic.MessageParam["content"] = image
     ? [
@@ -327,11 +327,11 @@ L'utilisateur a déjà lu ce détail et ne comprend toujours pas ou ne sait pas 
 
 // ---------------------------------------------------------------------------
 // Chat libre, spécialisé sur le projet entier — décidé avec Raphaël : plus
-// besoin de sélectionner une quête précise avant de parler à l'IA. Elle
-// connaît tout le contexte du projet (schéma complet, quêtes en cours) et
+// besoin de sélectionner une action précise avant de parler à l'IA. Elle
+// connaît tout le contexte du projet (schéma complet, actions en cours) et
 // répond librement à n'importe quelle question, tant que ça reste utile pour
 // avancer sur CE projet précis — comme un cerveau dédié, pas un simple
-// assistant de déblocage de quête.
+// assistant de déblocage d'action.
 // ---------------------------------------------------------------------------
 export async function answerProjectChatMessage(
   projectTitle: string,
@@ -362,14 +362,14 @@ export async function answerProjectChatMessage(
 ): Promise<{ reply: string }> {
   const questsText = activeQuests.length
     ? activeQuests.map((q) => `- [${q.track}] ${q.title}`).join("\n")
-    : "(aucune quête en cours pour l'instant)";
+    : "(aucune action en cours pour l'instant)";
 
   const criteriaText = Object.entries(schema.criteria)
     .map(([key, c]) => `- ${key} : ${c.score}/5 — ${c.note}`)
     .join("\n");
 
-  const system = `Tu es Spark, l'assistant personnel du projet "${projectTitle}" sur Spark Idea. ${SPARK_IDENTITY} Tu es un cerveau dédié à CE projet précis — l'utilisateur peut te parler librement de n'importe quel souci ou question, pas seulement d'une quête précise.
-${firstName ? `\nL'utilisateur s'appelle ${firstName}. Utilise son prénom naturellement de temps en temps (pas à chaque message, ça deviendrait lourd) — surtout pour l'accueillir au tout début d'une nouvelle conversation, ou pour une touche personnelle sur un moment important (une quête terminée, une bonne nouvelle). Ne le force jamais artificiellement dans chaque phrase.\n` : ""}
+  const system = `Tu es Spark, l'assistant personnel du projet "${projectTitle}" sur Spark Idea. ${SPARK_IDENTITY} Tu es un cerveau dédié à CE projet précis — l'utilisateur peut te parler librement de n'importe quel souci ou question, pas seulement d'une action précise.
+${firstName ? `\nL'utilisateur s'appelle ${firstName}. Utilise son prénom naturellement de temps en temps (pas à chaque message, ça deviendrait lourd) — surtout pour l'accueillir au tout début d'une nouvelle conversation, ou pour une touche personnelle sur un moment important (une action terminée, une bonne nouvelle). Ne le force jamais artificiellement dans chaque phrase.\n` : ""}
 CONTEXTE DU PROJET :
 Score global : ${schema.overallScore}/10
 ${criteriaText}
@@ -379,7 +379,7 @@ ${questsText}
 
 RÈGLES :
 - Tu as accès à l'historique récent de cette conversation ci-dessous — appuie-toi dessus, ne redemande jamais une information déjà donnée par l'utilisateur plus haut dans l'échange.
-- Réponds à n'importe quelle question ou problème que soulève l'utilisateur, même si ça ne correspond à aucune quête listée — reste utile avant tout.
+- Réponds à n'importe quelle question ou problème que soulève l'utilisateur, même si ça ne correspond à aucune action listée — reste utile avant tout.
 - Recentre toujours ta réponse sur les objectifs concrets de CE projet, jamais un conseil générique qui irait pour n'importe quel projet.
 - Si l'utilisateur semble partir sur un sujet totalement différent (un autre projet, hors-sujet complet), signale-le-lui honnêtement avant de continuer.
 - Si l'utilisateur a joint une image, regarde-la et base ta réponse dessus.

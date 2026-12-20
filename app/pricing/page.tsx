@@ -170,7 +170,7 @@ export default function PricingPage() {
               : "Ton idée est prête. Passe à l'étape suivante."
             : en
               ? "Plan, quests, real competition and Spark, your assistant: pick the level that suits you."
-              : "Plan, quêtes, concurrence réelle et Spark, ton assistant : choisis le niveau qui te va."}
+              : "Plan, actions, concurrence réelle et Spark, ton assistant : choisis le niveau qui te va."}
         </div>
       </div>
 

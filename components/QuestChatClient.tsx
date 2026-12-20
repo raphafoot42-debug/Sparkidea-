@@ -365,11 +365,11 @@ export function QuestChatClient({
     // messages, seul le premier montage du composant le faisait.
   }, [activeConversationId]);
 
-  // Reçoit une demande venant du bouton "Demander à l'IA" d'une quête
+  // Reçoit une demande venant du bouton "Demander à l'IA" d'une action
   // (AllQuestsClient) — ouvre l'assistant et envoie le prompt tout de
   // suite, sans navigation ni copier-coller manuel. Avant, ce bouton
   // renvoyait vers une page séparée (/dashboard/ai) qui ignorait
-  // complètement la quête concernée — un assistant vide, sans rapport
+  // complètement l'action concernée — un assistant vide, sans rapport
   // avec ce qui venait d'être cliqué.
   //
   // sendRef : la fonction send() dépend de plusieurs états qui changent
@@ -555,7 +555,7 @@ export function QuestChatClient({
     return (
       <button
         // Ouvre Spark en pleine page (conversations, dossiers…). La petite
-        // fenêtre reste utilisée pour « Demander à l'IA » depuis une quête.
+        // fenêtre reste utilisée pour « Demander à l'IA » depuis une action.
         onClick={() => {
           window.location.href = `/dashboard/ai?idea=${encodeURIComponent(ideaId)}`;
         }}
@@ -745,7 +745,7 @@ export function QuestChatClient({
         <div className="panel" style={{ padding: 16, marginBottom: 14, minHeight: 160, maxHeight: 300, overflowY: "auto" }}>
           {historyLoaded && messages.length === 0 && !busy && (
             <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
-              {firstName ? `Salut ${firstName} — pose` : "Pose"}-moi n&apos;importe quelle question sur ton projet, je connais déjà ton schéma et tes quêtes en cours.
+              {firstName ? `Salut ${firstName} — pose` : "Pose"}-moi n&apos;importe quelle question sur ton projet, je connais déjà ton schéma et tes actions en cours.
             </p>
           )}
           {messages.map((m, i) => (

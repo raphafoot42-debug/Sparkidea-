@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FeedbackWidget } from "./FeedbackWidget";
 
-// Attention : "Dashboard" et "Quêtes" pointent vers des pages qui, au
-// chargement, vérifient s'il faut générer un nouveau lot de quêtes via
+// Attention : "Dashboard" et "Actions" pointent vers des pages qui, au
+// chargement, vérifient s'il faut générer un nouveau lot d'actions via
 // l'IA (donc un appel payant à Claude). Par défaut, Next.js précharge en
 // arrière-plan TOUT lien visible à l'écran — même juste affiché dans le
 // menu, jamais cliqué. Ça veut dire que le menu pouvait, à lui seul,
-// redéclencher une génération de quêtes payante à chaque fois qu'il 
+// redéclencher une génération d'actions payante à chaque fois qu'il 
 // s'affichait, sans aucune action de l'utilisateur. C'est très
 // probablement la cause du bug de génération en boucle qui a consommé du
 // crédit API pour rien. `prefetch={false}` désactive ce préchargement
@@ -18,11 +18,10 @@ const PAGES_WITH_PAID_SIDE_EFFECT = new Set(["/dashboard", "/dashboard/quests"])
 
 const NAV_ITEMS = [
   { label: "Tableau de bord", href: "/dashboard" },
-  { label: "Quêtes", href: "/dashboard/quests" },
-  { label: "Spark", href: "/dashboard/ai" },
+  { label: "Actions", href: "/dashboard/quests" },
   { label: "Analyse", href: "/dashboard/analyse" },
-  { label: "Plan approfondi", href: "/dashboard/plan" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
+  { label: "Plan approfondi", href: "/dashboard/plan" },
   { label: "Actus & règles", href: "/dashboard/actus" },
   { label: "Historique", href: "/dashboard/ideas" },
 ];
@@ -122,6 +121,48 @@ export function DrawerNav() {
             {item.label}
           </Link>
         ))}
+        {/* Spark, l'IA : à part, sous le menu, avec son logo, pour que le
+            client prenne l'habitude d'y aller (19/12, décidé avec Raphaël). */}
+        <Link
+          href={`/dashboard/ai${ideaQuery}`}
+          onClick={() => setOpen(false)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            marginTop: 22,
+            padding: "11px 10px",
+            borderRadius: 12,
+            border: "1px solid var(--border)",
+            background: "var(--surface-subtle)",
+            color: "var(--text)",
+            fontSize: 14,
+            fontWeight: 600,
+            textDecoration: "none",
+          }}
+        >
+          <span
+            aria-hidden
+            style={{
+              flex: "none",
+              width: 26,
+              height: 26,
+              borderRadius: "50%",
+              background: "linear-gradient(135deg, #22d3ee, #a855f7)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16">
+              <path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="#fff" />
+            </svg>
+          </span>
+          <span>
+            Spark
+            <span style={{ display: "block", fontWeight: 400, fontSize: 11.5, color: "var(--muted)", marginTop: 1 }}>Ton IA, pose-lui tout</span>
+          </span>
+        </Link>
         <Link
           href={`/dashboard/settings${ideaQuery}`}
           onClick={() => setOpen(false)}

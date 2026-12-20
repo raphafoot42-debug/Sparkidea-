@@ -43,7 +43,7 @@ const BodySchema = z.object({
 // Étape GRATUITE : rien n'est sauvegardé en base ici. L'IA pose d'abord ses
 // questions de clarification (voir askClarifyingQuestion), refuse toute
 // réponse pas claire (checkAnswerClarity) pour garantir un schéma — et donc
-// des quêtes — 100% propres, puis génère le schéma complet une fois qu'elle
+// des actions — 100% propres, puis génère le schéma complet une fois qu'elle
 // a assez d'infos. Le résultat final repart au client, qui le garde en
 // mémoire jusqu'à l'inscription (voir /api/ideas/start-trial).
 export async function POST(req: NextRequest) {

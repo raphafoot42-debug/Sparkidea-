@@ -41,7 +41,7 @@ export function buildDailyDigestEmail(params: {
             `<li style="margin-bottom:8px;"><strong>${q.track === "marketing" ? "Marketing" : "Technique"}</strong> — ${escapeHtml(q.title)}</li>`
         )
         .join("")
-    : `<li>Tes prochaines quêtes t'attendent déjà sur ton tableau de bord.</li>`;
+    : `<li>Tes prochaines actions t'attendent déjà sur ton tableau de bord.</li>`;
 
   const subject = ideaTitle
     ? `Aujourd'hui, fais avancer ${ideaTitle}`

@@ -754,7 +754,7 @@ export default function HomePage() {
           résultat" (idée fictive qui ne ressemblait pas vraiment à l'écran
           réel du produit). Chaque carte décrit une fonction qui EXISTE
           vraiment dans l'application : carte mentale, analyse en 10 points,
-          quêtes sur 2 pistes, Spark, l'assistant qui garde la mémoire du projet, objectifs
+          actions sur 2 pistes, Spark, l'assistant qui garde la mémoire du projet, objectifs
           chiffrés et suivi, PDF et lien de partage. (L'email quotidien n'est volontairement PAS mis en avant tant que l'envoi d'emails n'est pas configuré sur Vercel.) Ne rien
           ajouter ici qui n'existe pas dans le produit. */}
       <div

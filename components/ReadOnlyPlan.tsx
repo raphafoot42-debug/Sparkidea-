@@ -3,7 +3,7 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // Après une résiliation : le client garde la LECTURE de son plan (c'est son
 // travail, il le retrouve s'il revient), mais tout ce qui le fait avancer est
-// en pause — IA personnelle, quêtes, actus, veille, modifications. Décidé le
+// en pause — IA personnelle, actions, actus, veille, modifications. Décidé le
 // 29/11 avec Raphaël : on peut partir librement, mais on perd l'aide.
 
 const ORDER: Record<string, number> = { todo: 0, win: 1, risk: 2 };
@@ -12,7 +12,7 @@ const COLOR: Record<string, string> = { todo: "var(--line)", win: "var(--success
 
 export const PAUSED_FEATURES = [
   "Spark, qui connaît ton projet et répond à tes questions",
-  "Tes quêtes du jour, pour avancer étape par étape",
+  "Tes actions du jour, pour avancer étape par étape",
   "Les actus et règles officielles qui concernent ton entreprise",
   "La veille de ta concurrence et ton espace Concurrence",
   "La modification de ton plan et l'export PDF",

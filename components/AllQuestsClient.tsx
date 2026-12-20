@@ -17,9 +17,9 @@ const TRACK_LABELS: Record<string, string> = {
 };
 
 // Repère le prompt prêt à coller que l'IA a inclus dans le détail d'une
-// quête technique (voir TRACK_GUIDANCE.technique dans quest-generator.ts —
+// action technique (voir TRACK_GUIDANCE.technique dans quest-generator.ts —
 // toujours introduit par "PROMPT À UTILISER AVEC TON IA :"). S'il n'y en a
-// pas (quête marketing, ou ancienne quête générée avant ce format), on
+// pas (action marketing, ou ancienne action générée avant ce format), on
 // retombe sur le titre + détail complet, pour que le bouton envoie quand
 // même quelque chose d'utile plutôt que rien.
 function extractReadyPrompt(quest: QuestItem): string {
@@ -32,10 +32,10 @@ function extractReadyPrompt(quest: QuestItem): string {
     .replace(/^"|"$/g, ""); // retire les guillemets englobants s'il y en a
 }
 
-// Envoie directement le prompt de la quête à l'assistant IA flottant —
+// Envoie directement le prompt de l'action à l'assistant IA flottant —
 // aucune navigation, aucun copier-coller manuel. Avant, ce bouton menait
 // vers /dashboard/ai, une page séparée qui ignorait totalement quelle
-// quête avait été cliquée : un assistant vide, sans rapport avec ce qui
+// action avait été cliquée : un assistant vide, sans rapport avec ce qui
 // venait de se passer. L'assistant écoute cet événement (voir
 // QuestChatClient.tsx) et s'ouvre avec le message déjà envoyé.
 function askAIAboutQuest(quest: QuestItem) {
@@ -65,13 +65,13 @@ function QuestOfDayCard({
       {quest ? (
         <div className="panel" style={{ padding: "18px 18px", border: "1px solid rgba(var(--line-rgb), 0.35)" }}>
           <span style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--line)" }}>
-            Quête du jour · {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}
+            Action du jour · {new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}
           </span>
           <div style={{ fontSize: 15, fontWeight: 600, margin: "8px 0" }}>{quest.title}</div>
           <p style={{ fontSize: 13, lineHeight: 1.6, color: "var(--muted)", marginBottom: 14 }}>{quest.detail}</p>
 
           <button onClick={onConfirm} disabled={loading} className="btn-primary" style={{ width: "100%", marginBottom: 8, fontSize: 13 }}>
-            {loading ? "..." : "Confirmer la quête ✓"}
+            {loading ? "..." : "Confirmer l'action ✓"}
           </button>
           <button onClick={onVoirPlus} className="btn-secondary" style={{ width: "100%", fontSize: 12 }}>
             Voir plus
@@ -113,14 +113,14 @@ export function AllQuestsClient({
   const [detailQuest, setDetailQuest] = useState<QuestItem | null>(null);
   const [listTrack, setListTrack] = useState<"marketing" | "technique">("marketing");
   const [justConfirmed, setJustConfirmed] = useState(false);
-  const [confirmMessage, setConfirmMessage] = useState("Bien joué, quête confirmée ✓");
+  const [confirmMessage, setConfirmMessage] = useState("Bien joué, action confirmée ✓");
   // Compteur de confirmations sur cette session — sert uniquement à espacer
   // le petit rappel anti-triche (pas à chaque fois, ça deviendrait lourd et
   // ça sonnerait comme une accusation permanente).
   const [confirmCount, setConfirmCount] = useState(0);
   const HONESTY_REMINDERS = [
     "Sois honnête si tu veux vraiment gagner en efficacité.",
-    "Une quête bien faite compte plus qu'une quête vite cochée.",
+    "Une action bien faite compte plus qu'une action vite cochée.",
   ];
 
   const currentMarketing = quests.find((q) => q.track === "marketing" && q.status === "PENDING");
@@ -149,7 +149,7 @@ export function AllQuestsClient({
     setConfirmMessage(
       nextCount % 3 === 0
         ? HONESTY_REMINDERS[Math.floor(Math.random() * HONESTY_REMINDERS.length)]
-        : "Bien joué, quête confirmée ✓"
+        : "Bien joué, action confirmée ✓"
     );
     setJustConfirmed(true);
     setTimeout(() => setJustConfirmed(false), 2500);
@@ -159,12 +159,12 @@ export function AllQuestsClient({
 
   return (
     <div style={{ width: "100%", maxWidth: 900 }}>
-      <h1 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>Quêtes — {projectTitle}</h1>
+      <h1 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4 }}>Actions — {projectTitle}</h1>
       <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 4 }}>
-        Un nombre de quêtes marketing et technique qui s&apos;adapte à ton avancement, pour gagner de l&apos;argent le plus vite possible.
+        Un nombre d'actions marketing et technique qui s&apos;adapte à ton avancement, pour gagner de l&apos;argent le plus vite possible.
       </p>
       <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>
-        Pour des quêtes toujours pertinentes,{" "}
+        Pour des actions toujours pertinentes,{" "}
         <a href={`/dashboard?idea=${activeIdeaId}`} style={{ color: "var(--line)" }}>
           garde ton schéma à jour dans le dashboard →
         </a>
@@ -204,7 +204,7 @@ export function AllQuestsClient({
         </div>
       )}
 
-      {/* Quête du jour : une marketing + une technique, côte à côte */}
+      {/* Action du jour : une marketing + une technique, côte à côte */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 16, marginBottom: 30 }} className="qod-grid">
         <QuestOfDayCard
           quest={currentMarketing}
@@ -224,10 +224,10 @@ export function AllQuestsClient({
         />
       </div>
 
-      {/* Quête totale : bouton Marketing / Technique en haut */}
+      {/* Toutes les actions : bouton Marketing / Technique en haut */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-          Quête totale
+          Toutes les actions
         </span>
         <div style={{ display: "flex", gap: 6 }}>
           {(["marketing", "technique"] as const).map((t) => (
@@ -282,7 +282,7 @@ export function AllQuestsClient({
               {q.title}
             </span>
             {/* Confirmer directement depuis le tableau — pas besoin d'attendre que ce
-                soit "la" quête du jour affichée en haut, pour ceux qui ont plus de temps. */}
+                soit "la" action du jour affichée en haut, pour ceux qui ont plus de temps. */}
             {q.status === "PENDING" && (
               <button
                 onClick={() => handleConfirm(q)}
@@ -317,7 +317,7 @@ export function AllQuestsClient({
           </div>
         ))}
         {listQuests.length === 0 && (
-          <div style={{ padding: 16, fontSize: 13, color: "var(--muted)" }}>Aucune quête pour l&apos;instant.</div>
+          <div style={{ padding: 16, fontSize: 13, color: "var(--muted)" }}>Aucune action pour l&apos;instant.</div>
         )}
       </div>
 
@@ -339,7 +339,7 @@ export function AllQuestsClient({
         >
           <div style={{ width: "100%", maxWidth: 560 }}>
             <button onClick={() => setDetailQuest(null)} className="btn-secondary" style={{ marginBottom: 22 }}>
-              ← Retour aux quêtes
+              ← Retour aux actions
             </button>
             <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)", marginBottom: 8 }}>
               {TRACK_LABELS[detailQuest.track]}

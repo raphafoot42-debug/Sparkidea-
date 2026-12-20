@@ -132,7 +132,7 @@ export default async function DashboardPage({
             </h1>
             <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.6, marginBottom: 20 }}>
               Ton espace est prêt. Il ne manque plus que ton projet : décris-le en quelques mots, Spark te pose
-              quelques questions, puis on te prépare ton plan, tes quêtes du jour et ta concurrence réelle.
+              quelques questions, puis on te prépare ton plan, tes actions du jour et ta concurrence réelle.
             </p>
             <Link href="/" className="btn-primary" style={{ display: "inline-block", fontSize: 14, padding: "10px 20px" }}>
               Décrire mon projet →
@@ -194,7 +194,7 @@ export default async function DashboardPage({
   try {
     await ensureQuestBatch(activeIdea.id, schema);
   } catch (err) {
-    console.error("[dashboard] Erreur génération des quêtes :", err);
+    console.error("[dashboard] Erreur génération des actions :", err);
   }
 
   const progress = await computeGlobalProgress(activeIdea.id);
@@ -234,7 +234,7 @@ export default async function DashboardPage({
       <AnimatedGrid intensity="discrete" />
       <DrawerNav />
 
-      {/* Sélecteur de projet + bouton vers la quête du jour — en haut de page */}
+      {/* Sélecteur de projet + bouton vers l'action du jour — en haut de page */}
       <div
         style={{
           position: "relative",
@@ -276,7 +276,7 @@ export default async function DashboardPage({
           className="btn-primary"
           style={{ marginTop: 16, display: "inline-block", padding: "8px 18px", fontSize: 13 }}
         >
-          Voir mes quêtes →
+          Voir mes actions →
         </Link>
         {progress >= 100 && <PrestigeClient ideaId={activeIdea.id} />}
       </div>
@@ -310,9 +310,9 @@ export default async function DashboardPage({
       </div>
 
       {/* Assistant IA personnel du projet — flottant, toujours disponible
-          ici, pas caché derrière un clic sur une quête précise (avant,
+          ici, pas caché derrière un clic sur une action précise (avant,
           seule /dashboard/ai le montait, atteignable uniquement via "Voir
-          plus" sur une quête). Il connaît déjà le schéma et les quêtes en
+          plus" sur une action). Il connaît déjà le schéma et les actions en
           cours, comme un vrai assistant dédié au projet. */}
       <QuestChatClient
         ideaId={activeIdea.id}

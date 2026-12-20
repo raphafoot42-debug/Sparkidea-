@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Les quêtes déjà terminées restent dans l'historique, mais les quêtes
+  // Les actions déjà terminées restent dans l'historique, mais les actions
   // encore à faire doivent être recalculées autour du nouvel objectif.
   await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
 

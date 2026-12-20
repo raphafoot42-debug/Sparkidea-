@@ -60,7 +60,7 @@ export type UniqueIdea = {
 };
 
 // Idée ajoutée au plan depuis « Ce qui te rendra unique » : rangée dans le
-// schéma du projet, elle guide les quêtes et Spark.
+// schéma du projet, elle guide les actions et Spark.
 export type Differentiator = { id: string; title: string; summary: string; addedAt: string };
 
 export function differentiatorsBrief(list: unknown): string {
@@ -70,7 +70,7 @@ export function differentiatorsBrief(list: unknown): string {
     .slice(0, 6)
     .map((d) => `- ${d.title}${d.summary ? ` : ${d.summary}` : ""}`);
   return lines.length
-    ? `\n\nCE QUI DOIT RENDRE CE PROJET UNIQUE (choisi par le client, à intégrer dans tes conseils et tes quêtes) :\n${lines.join("\n")}`
+    ? `\n\nCE QUI DOIT RENDRE CE PROJET UNIQUE (choisi par le client, à intégrer dans tes conseils et tes actions) :\n${lines.join("\n")}`
     : "";
 }
 

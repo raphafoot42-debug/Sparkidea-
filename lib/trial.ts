@@ -15,11 +15,11 @@ export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 // moins de 50 centimes par essai. Compteur : User.trialMessagesUsed, qui
 // compte désormais des tokens (nom de colonne gardé pour ne rien casser).
 export const TRIAL_TOKEN_LIMIT = 80_000;
-// Plafond de quêtes générées PAR PISTE (marketing / technique) pendant l'essai.
-// Chaque nouveau lot de quêtes est un appel IA payant (~4 centimes) qui ne
+// Plafond d'actions générées PAR PISTE (marketing / technique) pendant l'essai.
+// Chaque nouveau lot d'actions est un appel IA payant (~4 centimes) qui ne
 // passe pas par le compteur de messages : sans plafond, un utilisateur très
 // actif (ou un script) pouvait en déclencher un nombre illimité pendant l'essai.
-// Un lot contient 1 à 5 quêtes : 6 par piste = environ 2 lots par piste
+// Un lot contient 1 à 5 actions : 6 par piste = environ 2 lots par piste
 // (10 avant le 14/12, réduit avec l'essai de 4 jours).
 export const TRIAL_MAX_QUESTS_PER_TRACK = 6;
 

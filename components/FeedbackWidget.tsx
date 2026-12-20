@@ -6,7 +6,7 @@ import { useState } from "react";
 // le client met une note de 1 à 5 étoiles et écrit ce qu'il veut (ce qui lui
 // plaît, ce qui bloque, ce qui manque). Les avis arrivent dans /admin.
 // Monté par DrawerNav, donc présent sur toutes les pages du tableau de bord.
-// zIndex 19 : sous le chat des quêtes sur mobile (21), qui doit rester devant.
+// zIndex 19 : sous le chat des actions sur mobile (21), qui doit rester devant.
 
 const LABELS = ["", "Très déçu", "Déçu", "Correct", "Bien", "Excellent"];
 

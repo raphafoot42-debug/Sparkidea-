@@ -105,7 +105,7 @@ export const HOME_FR = {
     { title: "Idée", desc: "Tu décris ton projet en une phrase." },
     { title: "Analyse", desc: "Spark étudie marché, cible, concurrence, monétisation." },
     { title: "Schéma", desc: "Un plan visuel structuré : forces, risques, opportunités." },
-    { title: "Quêtes", desc: "Des actions concrètes chaque jour, techniques et marketing." },
+    { title: "Actions", desc: "Des actions concrètes chaque jour, techniques et marketing." },
     { title: "Assistant", desc: "Spark, ton assistant, connaît ton projet en permanence et t'aide à chaque étape." },
     { title: "Progression", desc: "Tu suis tes clients, ton revenu, ton avancée réelle." },
   ] as Step[],
@@ -128,13 +128,13 @@ export const HOME_FR = {
     },
     {
       tag: "Chaque jour",
-      title: "Des quêtes sur deux pistes : marketing et technique",
-      text: "Des actions concrètes à faire aujourd'hui, avec de nouvelles quêtes générées à mesure que tu avances. Plus de « par où je commence ? ».",
+      title: "Des actions sur deux pistes : marketing et technique",
+      text: "Des actions concrètes à faire aujourd'hui, avec de nouvelles actions générées à mesure que tu avances. Plus de « par où je commence ? ».",
     },
     {
       tag: "Spark",
       title: "Spark, l'assistant qui connaît ton projet",
-      text: "Ton score, tes critères et tes quêtes en cours sont dans son contexte. Tes conversations sont gardées, tu peux joindre une capture d'écran et lui parler à la voix.",
+      text: "Ton score, tes critères et tes actions en cours sont dans son contexte. Tes conversations sont gardées, tu peux joindre une capture d'écran et lui parler à la voix.",
     },
     {
       tag: "Les résultats",
@@ -159,7 +159,7 @@ export const HOME_FR = {
   faq: (trialDays: number, trialTokens: number): Faq[] => [
     {
       q: "Est-ce vraiment gratuit pour commencer ?",
-      a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${trialDays} jours d'essai gratuit pour découvrir ton plan complet, tes quêtes, ta concurrence réelle et Spark (1 projet, ${trialTokens.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
+      a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${trialDays} jours d'essai gratuit pour découvrir ton plan complet, tes actions, ta concurrence réelle et Spark (1 projet, ${trialTokens.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
     },
     {
       q: "Que se passe-t-il à la fin de l'essai ?",

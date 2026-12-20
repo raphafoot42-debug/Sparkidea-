@@ -36,7 +36,7 @@ export default function CgvPage() {
         {
           title: "1. Le service",
           paragraphs: [
-            "Spark Idea aide ses utilisateurs à analyser et structurer un projet de création d'activité : analyse et score du projet, carte mentale, plan d'action, quêtes quotidiennes, objectifs chiffrés, assistant IA qui connaît le projet, et selon l'offre, export PDF et suivi dans le temps.",
+            "Spark Idea aide ses utilisateurs à analyser et structurer un projet de création d'activité : analyse et score du projet, carte mentale, plan d'action, actions quotidiennes, objectifs chiffrés, assistant IA qui connaît le projet, et selon l'offre, export PDF et suivi dans le temps.",
             "Les contenus sont générés en partie par intelligence artificielle. Ils constituent une aide à la décision et non un conseil juridique, fiscal ou financier personnalisé.",
           ],
         },

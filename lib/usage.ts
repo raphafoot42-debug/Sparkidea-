@@ -4,7 +4,7 @@ import { startOfCurrentMonth } from "./plan-limits";
 
 // ---------------------------------------------------------------------------
 // Quota IA en TOKENS (19/12, avant : en messages) — UN SEUL compteur par mois
-// pour tout Spark (chat du projet, chat des quêtes, fiches du plan…).
+// pour tout Spark (chat du projet, chat des actions, fiches du plan…).
 // Chaque action IA est notée dans UsageLog avec le nombre exact de tokens
 // consommés (colonne "tokens", ajoutée à la main dans Supabase : voir
 // SQL-a-coller-dans-Supabase.txt). Tant que la colonne n'existe pas, chaque

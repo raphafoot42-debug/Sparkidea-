@@ -49,7 +49,7 @@ export default async function AnalysePage({ searchParams }: { searchParams: { id
   const stored = readAnalysis(activeIdea.analysisData);
   const stale = analysisIsStale(stored, schemaHashOf(schema, activeIdea.rawInput), level);
 
-  // L'avis de Spark : réécrit seulement quand les quêtes ou les chiffres
+  // L'avis de Spark : réécrit seulement quand les actions ou les chiffres
   // changent (empreinte ci-dessous), sinon relu tel quel.
   let analysis = stored;
   const latest = checkIns[checkIns.length - 1];

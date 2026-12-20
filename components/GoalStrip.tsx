@@ -133,7 +133,7 @@ export function GoalStrip({
           <>
             <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 5 }}>Fixe le cap de ton projet</div>
             <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
-              Tes quêtes seront choisies autour de cet objectif.
+              Tes actions seront choisies autour de cet objectif.
             </div>
             <button type="button" className="btn-primary" style={{ fontSize: 12 }} onClick={openCreate}>
               Définir mon objectif
@@ -154,7 +154,7 @@ export function GoalStrip({
             </h2>
             <p style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--muted)", marginBottom: 16 }}>
               {modal.mode === "create"
-                ? "Un objectif clair aide Spark à choisir les quêtes les plus importantes, dans le bon ordre."
+                ? "Un objectif clair aide Spark à choisir les actions les plus importantes, dans le bon ordre."
                 : "On ne change pas de cap sur un coup de tête : une raison permet de garder une progression cohérente."}
             </p>
             <textarea

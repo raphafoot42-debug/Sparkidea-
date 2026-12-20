@@ -5,9 +5,9 @@ import { TRIAL_MAX_QUESTS_PER_TRACK } from "./trial";
 
 const TRACKS: Track[] = ["marketing", "technique"];
 
-// Garantit qu'il existe au moins une quête PENDING pour CHAQUE piste
+// Garantit qu'il existe au moins une action PENDING pour CHAQUE piste
 // (marketing ET technique) de cette idée — génère un nouveau lot pour la
-// piste concernée si besoin. Appelé au chargement des pages dashboard/quêtes.
+// piste concernée si besoin. Appelé au chargement des pages dashboard/actions.
 // Ne fait rien tant que l'utilisateur n'a pas fixé son but final (voir
 // app/dashboard/quests/page.tsx : l'écran de saisie du but passe avant).
 export async function ensureQuestBatch(ideaId: string, schema: SchemaResult) {
@@ -23,7 +23,7 @@ export async function ensureQuestBatch(ideaId: string, schema: SchemaResult) {
   // generateQuestBatch gère déjà très bien un tableau goals vide (voir son
   // prompt). Avant, l'absence d'objectif faisait sortir la fonction ici
   // sans rien générer, silencieusement, ce qui laissait le dashboard
-  // "charger" indéfiniment sans qu'aucune quête n'apparaisse jamais.
+  // "charger" indéfiniment sans qu'aucune action n'apparaisse jamais.
 
   // Les deux pistes (marketing + technique) n'ont aucune dépendance l'une
   // sur l'autre pour cette génération — on les lance en parallèle plutôt
@@ -37,7 +37,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
   });
   if (pending.length > 0) return;
 
-  // Plafond de l'essai gratuit : au-delà de TRIAL_MAX_QUESTS_PER_TRACK quêtes
+  // Plafond de l'essai gratuit : au-delà de TRIAL_MAX_QUESTS_PER_TRACK actions
   // déjà générées sur cette piste, on ne lance plus de génération payante.
   // L'utilisateur voit alors le message l'invitant à choisir un forfait
   // (voir app/dashboard/quests/page.tsx). Les forfaits payants ne sont pas
@@ -71,7 +71,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
   const lastStageLabel = allOnTrack.length > 0 ? allOnTrack[allOnTrack.length - 1].stageLabel : null;
   const completedTitles = allOnTrack.filter((q) => q.status === "DONE").map((q) => q.title);
 
-  // Progression de l'AUTRE piste : sert à éviter par exemple des quêtes
+  // Progression de l'AUTRE piste : sert à éviter par exemple des actions
   // marketing du type "trouve des clients" tant que la piste technique n'a
   // pas encore posé les bases d'un produit livrable — voir la règle dédiée
   // dans le prompt (quest-generator.ts).
@@ -85,7 +85,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
 
   // Derniers chiffres réels déclarés par l'utilisateur (voir AnalyseClient.tsx
   // où il les saisit) — avant, seul le système de Prestige à 100% s'en
-  // servait. Maintenant la génération de quêtes du quotidien en tient
+  // servait. Maintenant la génération d'actions du quotidien en tient
   // compte aussi (voir checkInBlock dans quest-generator.ts).
   const latestCheckIn = await db.checkIn.findFirst({
     where: { ideaId },
@@ -104,9 +104,9 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
     // repartait pour un tour, payante à chaque essai, sans jamais réussir à
     // débloquer la piste. C'est ce qui a pu ressembler à une "régénération
     // en continu" qui consomme du crédit API pour rien. Maintenant, un
-    // échec insère une quête de secours immédiatement : la piste n'est
+    // échec insère une action de secours immédiatement : la piste n'est
     // plus jamais "vide" après un seul essai raté, donc plus de nouvelle
-    // tentative payante tant que l'utilisateur n'a pas traité cette quête.
+    // tentative payante tant que l'utilisateur n'a pas traité cette action.
     console.error(`[ensureTrackBatch] Échec génération IA pour la piste "${track}" (idée ${ideaId}) :`, err);
     const stillPendingAfterFailure = await db.quest.findMany({ where: { ideaId, track, status: "PENDING" } });
     if (stillPendingAfterFailure.length > 0) return;
@@ -115,9 +115,9 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
         ideaId,
         track,
         stageLabel: lastStageLabel ?? "Démarrage",
-        title: "Réessayer la génération de quêtes",
+        title: "Réessayer la génération d'actions",
         detail:
-          "La génération automatique a rencontré un problème temporaire. Écris à Spark \"relance mes quêtes\" pour réessayer manuellement.",
+          "La génération automatique a rencontré un problème temporaire. Écris à Spark \"relance mes actions\" pour réessayer manuellement.",
         order: 0,
       },
     });
@@ -128,7 +128,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
   // onglets ouverts, ou un préchargement Next.js) a généré un lot pendant
   // que celui-ci tournait, on ne l'insère pas une deuxième fois. On a payé
   // l'appel IA dans les deux cas si la course a eu lieu, mais au moins on
-  // n'empile pas des quêtes en double dans la base.
+  // n'empile pas des actions en double dans la base.
   const stillPending = await db.quest.findMany({ where: { ideaId, track, status: "PENDING" } });
   if (stillPending.length > 0) return;
 
@@ -144,7 +144,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
   });
 }
 
-// Régénère le lot suivant UNIQUEMENT sur la piste de la quête qui vient
+// Régénère le lot suivant UNIQUEMENT sur la piste de l'action qui vient
 // d'être confirmée — l'autre piste n'est pas touchée (indépendantes).
 export async function ensureNextBatchForQuestTrack(questId: string) {
   const quest = await db.quest.findUnique({

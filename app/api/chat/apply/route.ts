@@ -52,12 +52,12 @@ export async function POST(req: NextRequest) {
   });
 
   // Cascade demandée par Raphaël : si le schéma change, l'horizon des
-  // quêtes n'est plus forcément pertinent (les quêtes ont été générées sur
-  // la base de l'ancien schéma). On supprime les quêtes PENDING des deux
+  // actions n'est plus forcément pertinent (les actions ont été générées sur
+  // la base de l'ancien schéma). On supprime les actions PENDING des deux
   // pistes — pas les DONE, on garde l'historique — pour qu'elles se
   // régénèrent au prochain chargement, avec les garde-fous anti-boucle déjà
   // en place (lib/quests.ts : pas plus d'une génération payante par piste
-  // toutes les 20 secondes, et repli sur une quête de secours en cas
+  // toutes les 20 secondes, et repli sur une action de secours en cas
   // d'échec IA).
   await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
 

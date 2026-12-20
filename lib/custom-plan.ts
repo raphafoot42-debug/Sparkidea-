@@ -127,12 +127,12 @@ export const CUSTOM_TIERS: CustomTier[] = [
     tagline: "L'essentiel pour lancer ton projet",
     perks: [
       { text: "Ton plan complet débloqué : chaque fiche avec toutes ses étapes détaillées, et ta carte mentale interactive" },
-      { text: "Des quêtes concrètes chaque jour, côté marketing et côté technique, dans l'ordre réel où il faut agir" },
+      { text: "Des actions concrètes chaque jour, côté marketing et côté technique, dans l'ordre réel où il faut agir" },
       {
         text: `Spark, qui connaît ton projet et répond à toute heure (au moins ${formatTokens(AI_TOKEN_LIMITS.STARTER)} de tokens par mois)`,
       },
       { text: "Ton espace Concurrence : les entreprises installées autour de toi sur une vraie carte, classées par niveau de menace, tirées de l'annuaire officiel et mises à jour chaque mois" },
-      { text: "Des idées de Spark pour te démarquer de tes concurrents, à ajouter à ton plan et à tes quêtes" },
+      { text: "Des idées de Spark pour te démarquer de tes concurrents, à ajouter à ton plan et à tes actions" },
       { text: "Actus & règles : les nouvelles règles, aides et obligations officielles qui concernent ton entreprise, chaque mois" },
     ],
   },

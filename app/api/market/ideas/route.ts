@@ -8,7 +8,7 @@ import type { Differentiator, UniqueIdea } from "@/lib/market-types";
 // « Ce qui te rendra unique » : une série d'idées générée d'un coup (modèle
 // rapide, coût minime, non décompté), gardée dans le projet. « Autre idée »
 // pioche dans la série, sans attendre. Le client peut garder une idée, ou
-// l'ajouter à son plan : elle guide alors ses quêtes et Spark.
+// l'ajouter à son plan : elle guide alors ses actions et Spark.
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {

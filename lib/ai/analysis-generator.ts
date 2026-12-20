@@ -348,14 +348,14 @@ export async function generateAnalysis(schema: SchemaResult, rawInput: string, l
 
 // --- L'avis de Spark sur les chiffres ----------------------------------------
 // Court, sur Claude Haiku (quelques centimes pour mille avis), et gardé en
-// mémoire : il n'est réécrit que quand les quêtes ou les chiffres changent
+// mémoire : il n'est réécrit que quand les actions ou les chiffres changent
 // (avant : un appel à CHAQUE visite de la page).
 export async function generateProgressSummary(
   projectTitle: string,
   stats: { totalDone: number; marketingDone: number; techniqueDone: number; clients: number; revenue: number; audience: number; checkIns: number }
 ): Promise<string | null> {
   const system = `Tu es Spark. En 2 ou 3 phrases courtes, en français, à la deuxième personne, donne une lecture honnête de la progression du projet « ${projectTitle} » : ce qui avance, ce qui traîne, et une seule chose à faire maintenant. Pas de titre, pas de liste, pas d'emoji.
-Chiffres : ${stats.totalDone} quêtes faites (${stats.marketingDone} marketing, ${stats.techniqueDone} technique). Dernier check-in : ${stats.clients} clients, ${stats.revenue} € de revenu, ${stats.audience} d'audience. ${stats.checkIns} check-ins au total.`;
+Chiffres : ${stats.totalDone} actions faites (${stats.marketingDone} marketing, ${stats.techniqueDone} technique). Dernier check-in : ${stats.clients} clients, ${stats.revenue} € de revenu, ${stats.audience} d'audience. ${stats.checkIns} check-ins au total.`;
   try {
     const res = await anthropic.messages.create({
       model: "claude-haiku-5-5",

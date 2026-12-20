@@ -2,12 +2,12 @@ import { db } from "./db";
 
 // Barre de progression globale d'un projet (écran Historique), sur 0-100%.
 //
-// Volontairement PAS un simple ratio "quêtes cochées". Un client qui
-// confirme toutes ses quêtes sans jamais déclarer de résultat réel ne doit
+// Volontairement PAS un simple ratio "actions cochées". Un client qui
+// confirme toutes ses actions sans jamais déclarer de résultat réel ne doit
 // jamais atteindre 100% — sinon la barre ne veut plus rien dire. 
 //
 // Répartition :
-//   - Effort (quêtes confirmées, toutes pistes confondues) : plafonné à 40%.
+//   - Effort (actions confirmées, toutes pistes confondues) : plafonné à 40%.
 //   - Résultat réel (dernier check-in vs l'objectif chiffré fixé)  : 60%.
 // Sans objectif chiffré (targetMetric/targetValue), le résultat réel est
 // impossible à évaluer : la barre reste plafonnée à la part effort (40%
@@ -16,7 +16,7 @@ import { db } from "./db";
 // Progression sans fin (19/12, demandé par Raphaël) : à 100 %, le client
 // passe au palier suivant (bouton « niveau suivant », PrestigeClient). La
 // barre continue (100 → 200 %, puis 200 → 300 %…) en changeant de couleur
-// (voir lib/level-colors.ts) et ne compte que les quêtes et objectifs du
+// (voir lib/level-colors.ts) et ne compte que les actions et objectifs du
 // palier en cours. Le numéro du palier vit dans des colonnes ajoutées à la
 // main dans Supabase (SQL-a-coller-dans-Supabase.txt) : sans elles, palier 0
 // pour tout le monde, exactement comme avant.
@@ -78,7 +78,7 @@ export async function computeGlobalProgress(ideaId: string, startedAt?: Date | n
   return Math.round(Math.min(100, effortScore + resultScore));
 }
 
-// Progression technique seule (écran Quêtes/Analyse) — un simple ratio de
+// Progression technique seule (écran Actions/Analyse) — un simple ratio de
 // complétion sur la piste "technique", volontairement plus simple que la
 // barre globale : ici on mesure juste l'effort d'affinage technique, pas
 // un résultat business.

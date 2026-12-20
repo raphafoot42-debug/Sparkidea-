@@ -10,7 +10,7 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // GET : propose 3 objectifs suivants, UNIQUEMENT si le projet est déjà à 100%.
 // Rien n'est réinitialisé nulle part ici — le schéma, l'historique et les 
-// quêtes déjà faites restent tels quels, on ajoute juste un nouveau palier.
+// actions déjà faites restent tels quels, on ajoute juste un nouveau palier.
 export async function GET(req: NextRequest) {
   let user;
   try {
@@ -60,7 +60,7 @@ const PostSchema = z.object({
 
 // POST : confirme l'objectif choisi (une des 3 suggestions, éventuellement
 // reformulée par l'utilisateur) comme nouveau Goal actif du projet — les
-// quêtes reprennent automatiquement dessus (ensureQuestBatch lit tous les
+// actions reprennent automatiquement dessus (ensureQuestBatch lit tous les
 // Goal du projet, voir lib/quests.ts).
 export async function POST(req: NextRequest) {
   let user;
@@ -102,9 +102,9 @@ export async function POST(req: NextRequest) {
 
   // Palier suivant : la barre continue au-delà de 100 % dans une nouvelle
   // couleur. Fait AVANT de créer l'objectif, pour qu'il compte dans ce palier.
-  // Les quêtes pas encore faites visaient l'ancien objectif : on les retire
+  // Les actions pas encore faites visaient l'ancien objectif : on les retire
   // (comme quand le plan change, voir api/plan/node) pour qu'un lot neuf soit
-  // généré. Les quêtes faites restent.
+  // généré. Les actions faites restent.
   await advanceProjectLevel(idea.id);
   await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
 

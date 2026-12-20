@@ -22,7 +22,7 @@ export function recommendPlan(input: { rawInput: string; overallScore?: number }
 
   if (MULTI.test(text)) {
     return build("STUDIO", "Tu veux mener plusieurs projets de front : il te faut de la place pour les comparer et un suivi dans le temps.", [
-      `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs, chacun avec son plan et ses quêtes`,
+      `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs, chacun avec son plan et ses actions`,
       "Suivi dans le temps et historique des versions de chaque projet",
       tokensPerMonthLabel(AI_TOKEN_LIMITS.STUDIO),
     ]);
@@ -42,7 +42,7 @@ export function recommendPlan(input: { rawInput: string; overallScore?: number }
 
   return build("STARTER", "Ton projet peut démarrer simplement : l'essentiel est d'avancer chaque jour avec un plan clair.", [
     "Ton plan complet et ta carte mentale, débloqués",
-    "Des quêtes concrètes chaque jour, marketing et technique",
+    "Des actions concrètes chaque jour, marketing et technique",
     tokensPerMonthLabel(AI_TOKEN_LIMITS.STARTER),
   ]);
 }

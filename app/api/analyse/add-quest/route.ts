@@ -6,8 +6,8 @@ import { isProjectOpen } from "@/lib/project-lock";
 import { hasDashboardAccess } from "@/lib/trial";
 import { rateLimit } from "@/lib/rate-limit";
 
-// « Ajouter aux quêtes » depuis la page Analyse : la priorité, un test ou un
-// conseil devient une quête à faire. Aucun appel IA.
+// « Ajouter aux actions » depuis la page Analyse : la priorité, un test ou un
+// conseil devient une action à faire. Aucun appel IA.
 const BodySchema = z.object({
   ideaId: z.string().min(1).max(64),
   title: z.string().trim().min(3).max(200),
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   }
 
   const limit = await rateLimit(`analyse-quest:${user.id}`, 30, 24 * 3600);
-  if (!limit.ok) return NextResponse.json({ error: "Tu as ajouté beaucoup de quêtes aujourd'hui. Réessaie demain." }, { status: 429 });
+  if (!limit.ok) return NextResponse.json({ error: "Tu as ajouté beaucoup d'actions aujourd'hui. Réessaie demain." }, { status: 429 });
 
   const { title, track } = parsed.data;
   const already = await db.quest.findFirst({ where: { ideaId: idea.id, status: "PENDING", title } , select: { id: true } });
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   const pending = await db.quest.count({ where: { ideaId: idea.id, status: "PENDING" } });
   if (pending >= MAX_PENDING) {
-    return NextResponse.json({ error: "Tu as déjà beaucoup de quêtes en cours. Termine-en quelques-unes d'abord." }, { status: 409 });
+    return NextResponse.json({ error: "Tu as déjà beaucoup d'actions en cours. Termine-en quelques-unes d'abord." }, { status: 409 });
   }
 
   const last = await db.quest.findFirst({ where: { ideaId: idea.id, track }, orderBy: { createdAt: "desc" }, select: { stageLabel: true } });

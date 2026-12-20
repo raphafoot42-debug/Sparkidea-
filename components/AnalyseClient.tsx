@@ -320,7 +320,7 @@ function AddQuest({ ideaId, title, detail, track, added, onAdded }: { ideaId: st
             <path d="M2 5.2l2 2 4-4.4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
-        Dans tes quêtes
+        Dans tes actions
       </span>
     );
   }
@@ -348,7 +348,7 @@ function AddQuest({ ideaId, title, detail, track, added, onAdded }: { ideaId: st
             <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </span>
-        {busy ? "Ajout…" : "Ajouter aux quêtes"}
+        {busy ? "Ajout…" : "Ajouter aux actions"}
       </button>
       {err && <span className="an-err">{err}</span>}
     </span>
@@ -363,7 +363,7 @@ const METRICS: Record<MetricKey, { title: string; unit: string; color: string }>
   revenue: { title: "Revenu", unit: " €", color: "#a855f7" },
   audience: { title: "Audience", unit: "", color: "#22d3ee" },
   perClient: { title: "Revenu par client", unit: " €", color: "#a855f7" },
-  rythme: { title: "Quêtes faites", unit: "", color: "#22d3ee" },
+  rythme: { title: "Actions faites", unit: "", color: "#22d3ee" },
 };
 type Range = "semaine" | "mois" | "an";
 const RANGE_PERIOD: Record<Range, Period> = { semaine: "day", mois: "week", an: "month" };
@@ -652,7 +652,7 @@ export function AnalyseClient({
             <div className="an-pop-l">{m.title}</div>
             <div className="an-pop-v">{zoom === "rythme" ? fmt(delta) : fmt(last, m.unit)}</div>
             <div className="an-pop-d" style={{ color: delta > 0 ? "var(--success-text)" : "var(--muted)" }}>
-              {zoom === "rythme" ? `quêtes faites ${per}` : delta !== 0 ? `${delta > 0 ? "+" : ""}${fmt(delta, m.unit)} ${per}` : `Stable ${per}`}
+              {zoom === "rythme" ? `actions faites ${per}` : delta !== 0 ? `${delta > 0 ? "+" : ""}${fmt(delta, m.unit)} ${per}` : `Stable ${per}`}
             </div>
           </div>
           <div className="an-seg">
@@ -855,7 +855,7 @@ export function AnalyseClient({
               labels={mainSeries.labels}
               series={[
                 { name: "Revenu", vals: mainSeries.revenue, color: "#a855f7", unit: " €", area: true },
-                { name: "Quêtes faites", vals: mainSeries.totalQuests, color: "#22d3ee", unit: "", dashed: true },
+                { name: "Actions faites", vals: mainSeries.totalQuests, color: "#22d3ee", unit: "", dashed: true },
               ]}
             />
             <div className="an-legend">
@@ -865,26 +865,26 @@ export function AnalyseClient({
               </span>
               <span>
                 <i style={{ background: "#22d3ee" }} />
-                Quêtes faites
+                Actions faites
               </span>
             </div>
           </div>
 
           <div className="an-tiles two">
             {tile("perClient", latest!.clients > 0 ? fmt(latest!.revenue / latest!.clients, " €") : "—", "par client", weeks.perClient)}
-            {tile("rythme", fmt(weeks.rythme[weeks.rythme.length - 1] ?? 0), "quêtes cette semaine", weeks.rythme)}
+            {tile("rythme", fmt(weeks.rythme[weeks.rythme.length - 1] ?? 0), "actions cette semaine", weeks.rythme)}
           </div>
           {quests.length > 0 && (
             <div className="an-card an-split">
               <div className="l">Où va ton travail</div>
               <div className="bar">
-                Technique · {doneTech} quête{doneTech > 1 ? "s" : ""}
+                Technique · {doneTech} action{doneTech > 1 ? "s" : ""}
                 <div className="tr">
                   <i style={{ width: `${(doneTech / quests.length) * 100}%`, background: "#22d3ee" }} />
                 </div>
               </div>
               <div className="bar">
-                Marketing · {doneMarketing} quête{doneMarketing > 1 ? "s" : ""}
+                Marketing · {doneMarketing} action{doneMarketing > 1 ? "s" : ""}
                 <div className="tr">
                   <i style={{ width: `${(doneMarketing / quests.length) * 100}%`, background: "#a855f7" }} />
                 </div>

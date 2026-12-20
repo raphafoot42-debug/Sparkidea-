@@ -19,7 +19,7 @@ export const settingsDict = {
       "Le site reste en français. Dans la langue choisie, cette page est traduite et Spark, ton assistant, te répond dans cette langue.",
     blockedTitle: "Accès bloqué",
     blockedCanceled:
-      "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver Spark, tes quêtes, tes actus et la modification de ton plan.",
+      "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver Spark, tes actions, tes actus et la modification de ton plan.",
     blockedNoPlan: "Ton compte n'a pas encore de forfait actif. Choisis un forfait pour accéder à ton tableau de bord.",
     viewPlans: "Voir les forfaits →",
     account: "Compte",

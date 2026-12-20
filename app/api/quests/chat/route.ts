@@ -21,7 +21,7 @@ import { SPARK_WORKSPACE_RIGHTS, touchConversation } from "@/lib/spark-workspace
 import type { WithNews } from "@/lib/news-types";
 
 // ideaId remplace questId — décidé avec Raphaël : le chat n'est plus limité
-// à une quête sélectionnée, il connaît tout le projet et répond librement.
+// à une action sélectionnée, il connaît tout le projet et répond librement.
 // conversationId est optionnel : s'il est absent, une nouvelle conversation
 // est créée automatiquement (premier message d'un chat flambant neuf).
 
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
     if (usedThisMonth >= limit) {
       return NextResponse.json(
         {
-          error: `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
+          error: `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain.`,
           limitReached: true,
         },
         { status: 429 }
@@ -184,7 +184,7 @@ export async function POST(req: NextRequest) {
   // allers-retours) pour ne pas laisser le coût grimper sans limite sur une
   // conversation qui traîne en longueur. Récupéré AVANT d'enregistrer le
   // message actuel, pour ne pas se l'envoyer deux fois. Le contexte du
-  // PROJET (schéma, quêtes), lui, reste toujours envoyé quelle que soit la
+  // PROJET (schéma, actions), lui, reste toujours envoyé quelle que soit la
   // conversation — voir plus haut.
   // Selon le forfait : modèle d'IA, longueur de réponse et mémoire de la
   // conversation (lib/plan-rights.ts).
@@ -241,7 +241,7 @@ export async function POST(req: NextRequest) {
       {
         error: isTrial
           ? `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`
-          : `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes quêtes restent accessibles, la conversation reprendra le mois prochain.`,
+          : `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain.`,
         limitReached: true,
       },
       { status: 429 }

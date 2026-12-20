@@ -1152,12 +1152,12 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
               )}
               <section>
                 <button className={diffs.some((d) => d.id === opened.id) ? "btn-secondary" : "btn-primary"} onClick={() => void togglePlan(opened.id)} disabled={planBusy}>
-                  {diffs.some((d) => d.id === opened.id) ? "Retirer de mon plan" : "Ajouter à mon plan et à mes quêtes"}
+                  {diffs.some((d) => d.id === opened.id) ? "Retirer de mon plan" : "Ajouter à mon plan et à mes actions"}
                 </button>
                 <p className="cs-hint">
                   {diffs.some((d) => d.id === opened.id)
-                    ? "Cette idée est dans ton plan : tes prochaines quêtes et Spark en tiennent compte."
-                    : "Tes prochaines quêtes t'aideront à la mettre en place, et Spark en tiendra compte dans ses réponses."}
+                    ? "Cette idée est dans ton plan : tes prochaines actions et Spark en tiennent compte."
+                    : "Tes prochaines actions t'aideront à la mettre en place, et Spark en tiendra compte dans ses réponses."}
                 </p>
                 {err && <p className="cs-err">{err}</p>}
               </section>
