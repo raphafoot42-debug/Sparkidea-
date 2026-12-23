@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Tu as déjà beaucoup d'actions en cours. Termine-en quelques-unes d'abord." }, { status: 409 });
   }
 
-  const last = await db.quest.findFirst({ where: { ideaId: idea.id, track }, orderBy: { createdAt: "desc" }, select: { stageLabel: true } });
+  const last = await db.quest.findFirst({ where: { ideaId: idea.id, track, stageLabel: { not: "Trouvé par Spark" } }, orderBy: { createdAt: "desc" }, select: { stageLabel: true } });
   const maxOrder = await db.quest.aggregate({ where: { ideaId: idea.id, track }, _max: { order: true } });
   await db.quest.create({
     data: {

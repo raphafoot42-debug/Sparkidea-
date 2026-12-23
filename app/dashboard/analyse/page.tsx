@@ -9,7 +9,8 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 import { AnalyseClient } from "@/components/AnalyseClient";
 import { generateProgressSummary, schemaHashOf } from "@/lib/ai/analysis-generator";
-import { analysisIsStale, analysisLevelFor, patchAnalysis, readAnalysis } from "@/lib/analysis-store";
+import { analysisLevelFor, analysisNeedsRefresh, patchAnalysis, readAnalysis } from "@/lib/analysis-store";
+import { lastActivityAt, sparkReports } from "@/lib/action-data";
 import { analysisForLevel } from "@/lib/analysis-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
@@ -47,7 +48,8 @@ export default async function AnalysePage({ searchParams }: { searchParams: { id
   const schema = JSON.parse(activeIdea.schemaData) as SchemaResult;
   const level = analysisLevelFor(user);
   const stored = readAnalysis(activeIdea.analysisData);
-  const stale = analysisIsStale(stored, schemaHashOf(schema, activeIdea.rawInput), level);
+  const [activity, reports] = await Promise.all([lastActivityAt(activeIdea.id), sparkReports(activeIdea.id)]);
+  const stale = analysisNeedsRefresh(stored, schemaHashOf(schema, activeIdea.rawInput), level, activity);
 
   // L'avis de Spark : réécrit seulement quand les actions ou les chiffres
   // changent (empreinte ci-dessous), sinon relu tel quel.
@@ -97,6 +99,7 @@ export default async function AnalysePage({ searchParams }: { searchParams: { id
         level={level}
         initialAnalysis={analysis ? analysisForLevel(analysis, level) : null}
         stale={stale}
+        reports={reports}
         pendingTitles={pending.map((q) => q.title)}
         quests={done.map((q) => ({
           completedAt: (q.completedAt as Date).toISOString(),

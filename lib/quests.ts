@@ -1,7 +1,12 @@
 import { db } from "./db";
 import { generateQuestBatch, type Track } from "./ai/quest-generator";
 import type { SchemaResult } from "./ai/schema-generator";
-import { TRIAL_MAX_QUESTS_PER_TRACK } from "./trial";
+import { TRIAL_MAX_QUESTS_PER_TRACK, TRIAL_TOKEN_LIMIT } from "./trial";
+import { tokenLimitFor } from "./entitlements";
+import { reserveAiTokens } from "./usage";
+import { countTokens } from "./ai-usage";
+import { writeActionData } from "./action-data";
+import { cleanActionData, FOUND_STAGE } from "./action-types";
 
 const TRACKS: Track[] = ["marketing", "technique"];
 
@@ -44,7 +49,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
   // concernés.
   const owner = await db.idea.findUnique({
     where: { id: ideaId },
-    select: { user: { select: { subscriptionStatus: true } } },
+    select: { user: true },
   });
   if (owner?.user?.subscriptionStatus === "TRIAL") {
     const generatedOnTrack = await db.quest.count({ where: { ideaId, track } });
@@ -68,7 +73,8 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
     where: { ideaId, track },
     orderBy: { createdAt: "asc" },
   });
-  const lastStageLabel = allOnTrack.length > 0 ? allOnTrack[allOnTrack.length - 1].stageLabel : null;
+  const ownSteps = allOnTrack.filter((q) => q.stageLabel !== FOUND_STAGE);
+  const lastStageLabel = ownSteps.length > 0 ? ownSteps[ownSteps.length - 1].stageLabel : null;
   const completedTitles = allOnTrack.filter((q) => q.status === "DONE").map((q) => q.title);
 
   // Progression de l'AUTRE piste : sert à éviter par exemple des actions
@@ -93,10 +99,31 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
     select: { clients: true, revenue: true, audience: true },
   });
 
+  // Les nouvelles actions sont comptées dans les tokens du client (23/12).
+  // S'il n'en a plus, il garde une série par jour et par piste, offerte.
+  const user = owner?.user;
+  const reservation = user
+    ? await reserveAiTokens({
+        userId: user.id,
+        isTrial: user.subscriptionStatus === "TRIAL",
+        source: "quest",
+        monthlyLimit: tokenLimitFor(user),
+        trialLimit: TRIAL_TOKEN_LIMIT,
+      })
+    : { ok: false as const };
+  if (!reservation.ok && mostRecentAttempt && Date.now() - mostRecentAttempt.createdAt.getTime() < 20 * 3600 * 1000) {
+    return;
+  }
+
   let batch;
   try {
-    batch = await generateQuestBatch(schema, track, lastStageLabel, completedTitles, goals, otherTrackCompleted, latestCheckIn);
+    const run = await countTokens(() =>
+      generateQuestBatch(schema, track, lastStageLabel, completedTitles, goals, otherTrackCompleted, latestCheckIn)
+    );
+    batch = run.result;
+    if (reservation.ok) await reservation.commit(run.tokens);
   } catch (err) {
+    if (reservation.ok) await reservation.release();
     // Garde-fou critique : avant, un échec ici (JSON mal formé renvoyé par
     // l'IA, erreur réseau...) repartait les mains vides — "pending" restait
     // à zéro, donc la PROCHAINE fois que cette page se chargeait (y compris
@@ -132,16 +159,14 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
   const stillPending = await db.quest.findMany({ where: { ideaId, track, status: "PENDING" } });
   if (stillPending.length > 0) return;
 
-  await db.quest.createMany({
-    data: batch.quests.map((q, i) => ({
-      ideaId,
-      track,
-      stageLabel: batch.stageLabel,
-      title: q.title,
-      detail: q.detail,
-      order: i,
-    })),
-  });
+  for (const [i, q] of batch.quests.entries()) {
+    const created = await db.quest.create({
+      data: { ideaId, track, stageLabel: batch.stageLabel, title: q.title, detail: q.detail, order: i },
+      select: { id: true },
+    });
+    const data = cleanActionData({ ...q.extra, v: 2, label: "", result: null });
+    if (data) await writeActionData(created.id, data);
+  }
 }
 
 // Régénère le lot suivant UNIQUEMENT sur la piste de l'action qui vient

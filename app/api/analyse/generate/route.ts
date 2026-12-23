@@ -9,7 +9,8 @@ import { reserveAiTokens } from "@/lib/usage";
 import { countTokens } from "@/lib/ai-usage";
 import { clearLimit, rateLimit } from "@/lib/rate-limit";
 import { generateAnalysis, schemaHashOf } from "@/lib/ai/analysis-generator";
-import { analysisIsStale, analysisLevelFor, readAnalysis } from "@/lib/analysis-store";
+import { analysisLevelFor, analysisNeedsRefresh, progressBrief, readAnalysis } from "@/lib/analysis-store";
+import { lastActivityAt } from "@/lib/action-data";
 import { analysisForLevel } from "@/lib/analysis-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
@@ -18,7 +19,9 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 // client est monté de forfait — il n'y a plus de bouton « Régénérer ».
 // Le serveur revérifie lui-même qu'une mise à jour est utile : appeler cette
 // adresse en boucle ne relance rien et ne coûte rien.
-// Les tokens réellement consommés sont comptés sur le forfait du client.
+// Forfaits payants : l'analyse est offerte (elle tourne toute seule, le
+// client ne l'a pas demandée) ; son rythme est limité par
+// analysisNeedsRefresh. Essai gratuit : comptée dans les tokens de l'essai.
 export const maxDuration = 300;
 
 const BodySchema = z.object({ ideaId: z.string().min(1).max(64) });
@@ -51,7 +54,7 @@ export async function POST(req: NextRequest) {
   const level = analysisLevelFor(user);
   const hash = schemaHashOf(schema, idea.rawInput);
   const current = readAnalysis(idea.analysisData);
-  if (!analysisIsStale(current, hash, level)) {
+  if (!analysisNeedsRefresh(current, hash, level, await lastActivityAt(idea.id))) {
     return NextResponse.json({ analysis: analysisForLevel(current!, level) });
   }
 
@@ -67,26 +70,33 @@ export async function POST(req: NextRequest) {
   }
 
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const reservation = await reserveAiTokens({
-    userId: user.id,
-    isTrial,
-    source: "schema",
-    monthlyLimit: tokenLimitFor(user),
-    trialLimit: TRIAL_TOKEN_LIMIT,
-  });
-  if (!reservation.ok) {
+  const reservation = isTrial
+    ? await reserveAiTokens({
+        userId: user.id,
+        isTrial,
+        source: "schema",
+        monthlyLimit: tokenLimitFor(user),
+        trialLimit: TRIAL_TOKEN_LIMIT,
+      })
+    : null;
+  if (reservation && !reservation.ok) {
     await clearLimit(lockKey);
     return NextResponse.json({ error: "Tu as utilisé tous tes tokens de ce mois-ci.", limitReached: true }, { status: 429 });
   }
 
   try {
-    const { result: analysis, tokens } = await countTokens(() => generateAnalysis(schema, idea.rawInput, level, !isTrial));
-    await reservation.commit(tokens);
+    const progress = await progressBrief(idea.id);
+    const { result: fresh, tokens } = await countTokens(() => generateAnalysis(schema, idea.rawInput, level, !isTrial, progress));
+    if (reservation?.ok) await reservation.commit(tokens);
+    // Les tests déjà cochés par le client gardent leur état.
+    const analysis = current
+      ? { ...fresh, tests: fresh.tests.map((t) => ({ ...t, status: current.tests.find((o) => o.q === t.q)?.status ?? t.status })) }
+      : fresh;
     await db.idea.update({ where: { id: idea.id }, data: { analysisData: JSON.stringify(analysis) } });
     return NextResponse.json({ analysis: analysisForLevel(analysis, level) });
   } catch (err) {
     console.error("[analyse/generate] Erreur IA :", err);
-    await reservation.release();
+    if (reservation?.ok) await reservation.release();
     return NextResponse.json({ error: "Spark n'a pas pu préparer ton analyse. Réessaie dans un instant (aucun token décompté)." }, { status: 502 });
   } finally {
     await clearLimit(lockKey);

@@ -55,7 +55,7 @@ export function schemaHashOf(schema: SchemaResult, rawInput: string): string {
 
 // --- lecture prudente de la réponse ----------------------------------------
 
-function lastJson(text: string): Record<string, unknown> | null {
+export function lastJson(text: string): Record<string, unknown> | null {
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   const t = fence ? fence[1] : text;
   const start = t.indexOf("{");
@@ -69,7 +69,7 @@ function lastJson(text: string): Record<string, unknown> | null {
   }
 }
 
-function textOf(content: unknown[]): string {
+export function textOf(content: unknown[]): string {
   return content
     .map((b) => (b && typeof b === "object" && (b as { type?: unknown }).type === "text" ? String((b as { text?: unknown }).text ?? "") : ""))
     .join("");
@@ -97,7 +97,7 @@ function domainOf(url: string): string {
 
 // Pages réellement lues : adresse, titre, date et passages cités.
 type ReadPage = { title: string; date: string; quote: string };
-function pagesRead(content: unknown[]): Map<string, ReadPage> {
+export function pagesRead(content: unknown[]): Map<string, ReadPage> {
   const pages = new Map<string, ReadPage>();
   const add = (url: unknown, title: unknown, date: unknown, quote: unknown) => {
     if (typeof url !== "string" || !/^https?:\/\//.test(url)) return;
@@ -126,7 +126,7 @@ function pagesRead(content: unknown[]): Map<string, ReadPage> {
   return pages;
 }
 
-async function createWithSearch(model: string, system: string, user: string, maxUses: number, maxTokens: number) {
+export async function createWithSearch(model: string, system: string, user: string, maxUses: number, maxTokens: number) {
   // Recherche web récente, puis version de base, puis sans recherche (la page
   // reste utile, simplement sans sources).
   const attempts: (string | null)[] = maxUses > 0 ? ["web_search_20260318", "web_search_20250305", null] : [null];
@@ -148,7 +148,12 @@ async function createWithSearch(model: string, system: string, user: string, max
   throw lastErr;
 }
 
-function projectBrief(schema: SchemaResult, rawInput: string): string {
+// Ce que le client a déjà fait (actions, résultats de Spark, chiffres) :
+// ajouté à la fiche du projet pour que l'analyse parle de son avancement.
+function projectBrief(schema: SchemaResult, rawInput: string, progress = ""): string {
+  return projectBriefBase(schema, rawInput) + (progress ? `\n\nOÙ EN EST LE CLIENT (à prendre en compte : dis ce qui avance, ce qui bloque, et adapte la suite) :\n${progress.slice(0, 3000)}` : "");
+}
+function projectBriefBase(schema: SchemaResult, rawInput: string): string {
   const criteria = Object.entries(schema.criteria)
     .map(([k, c]) => `- ${k} : ${c.score}/5 — ${c.note}`)
     .join("\n");
@@ -167,12 +172,12 @@ Règle absolue : n'invente aucun chiffre, aucun prix de marché, aucun nom d'ent
 
 // --- A. Ton projet en profondeur (avec recherche web) ------------------------
 
-async function generateSections(schema: SchemaResult, rawInput: string, level: AnalysisLevel, search: boolean) {
+async function generateSections(schema: SchemaResult, rawInput: string, level: AnalysisLevel, search: boolean, progress: string) {
   const vip = level >= 4;
   const sections = SECTION_DEFS.map((s) => `"${s.key}" (${s.title})`).join(", ");
   const system = `Tu es Spark, le conseiller d'un créateur d'entreprise. Tu prépares « Ton projet en profondeur » : 9 fiches courtes et utiles pour avancer et gagner de l'argent.
 
-${projectBrief(schema, rawInput)}
+${projectBrief(schema, rawInput, progress)}
 
 ${search ? `Commence par chercher sur le web des informations fiables et récentes sur ce marché en France (taille, demande, prix pratiqués, règles à respecter). ${level >= 2 ? "Privilégie les études, les statistiques officielles et la presse économique." : "Reste sur l'essentiel."}` : "Tu n'as pas accès au web : \"sources\" et \"links\" restent vides et chaque chiffre est une estimation de ta part (\"src\": null)."}
 
@@ -256,13 +261,13 @@ Les 9 clés de "sections", toutes obligatoires : ${sections}.
 
 // --- B. Atouts, freins, tests et analyse complète -----------------------------
 
-async function generateCore(schema: SchemaResult, rawInput: string, level: AnalysisLevel) {
+async function generateCore(schema: SchemaResult, rawInput: string, level: AnalysisLevel, progress: string) {
   const vip = level >= 4;
   const nTests = TESTS_BY_LEVEL[level];
   const steps = REPORT_STEPS[level].map((t, i) => `${i + 1}. ${t}`).join("\n");
   const system = `Tu es Spark, le conseiller d'un créateur d'entreprise. Tu rédiges son analyse : ce qui joue pour lui, ce qui peut le freiner, ce qu'il doit vérifier avant d'investir, et un plan pour avancer et gagner ses premiers euros.
 
-${projectBrief(schema, rawInput)}
+${projectBrief(schema, rawInput, progress)}
 
 ${STYLE}
 
@@ -334,8 +339,17 @@ Dans « Comprendre ton idée », explique la note de ${schema.overallScore}/10 e
 
 // search = false pendant l'essai gratuit : la recherche web gonfle beaucoup
 // les tokens lus, et l'essai n'en a que 80 000.
-export async function generateAnalysis(schema: SchemaResult, rawInput: string, level: AnalysisLevel, search: boolean): Promise<AnalysisV2> {
-  const [a, b] = await Promise.all([generateSections(schema, rawInput, level, search), generateCore(schema, rawInput, level)]);
+export async function generateAnalysis(
+  schema: SchemaResult,
+  rawInput: string,
+  level: AnalysisLevel,
+  search: boolean,
+  progress = ""
+): Promise<AnalysisV2> {
+  const [a, b] = await Promise.all([
+    generateSections(schema, rawInput, level, search, progress),
+    generateCore(schema, rawInput, level, progress),
+  ]);
   return {
     v: 2,
     level,

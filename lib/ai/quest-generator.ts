@@ -31,6 +31,9 @@ const QuestBatchSchema = z.object({
         // ci-dessous pour ce qu'on exige dans ce champ.
         detail: z.string().max(1500),
       })
+        // Champs du format riche (why, minutes, steps, links, ok, spark,
+        // effort) : gardés tels quels puis nettoyés par cleanActionData.
+        .passthrough()
     )
     // Avant : toujours exactement 3, sur les deux pistes, systématiquement.
     // Décidé avec Raphaël : le nombre d'actions par lot doit refléter ce qui
@@ -55,7 +58,7 @@ function extractJson(raw: string): string {
 
 export type QuestBatchResult = {
   stageLabel: string;
-  quests: { title: string; detail: string }[];
+  quests: { title: string; detail: string; extra: Record<string, unknown> }[];
 };
 
 // La technique de "chauffe de compte" ci-dessous est une vraie méthode
@@ -179,11 +182,19 @@ RÈGLES STRICTES :
 3. Génère ENTRE 1 ET 5 actions, jamais un nombre fixe imposé — décide toi-même combien sont réellement utiles MAINTENANT sur cette piste précise, pour CE projet, à ce stade précis. S'il y a peu de choses pertinentes à faire sur cette piste en ce moment (ex: le produit n'existe pas encore côté marketing, voir la règle dédiée plus bas), génère-en moins (1 ou 2) plutôt que de remplir artificiellement. S'il y a beaucoup à faire, va jusqu'à 5. Priorité absolue sur les deux pistes : rapprocher le client de son PREMIER REVENU réel le plus vite possible — chaque action générée doit pouvoir se justifier par "voici comment ça rapproche concrètement de vendre ou de gagner de l'argent", même indirectement (construire l'audience qui achètera, par exemple). Une fois le premier revenu obtenu, les actions doivent naturellement viser à l'augmenter et à le stabiliser, pas repartir sur des bases déjà acquises.
 4. Chaque action a un "title" court (moins de 12 mots, verbe d'action) et un "detail" TRÈS concret : étapes numérotées précises, avec le nom des outils/sites/plateformes exacts à utiliser quand c'est pertinent (pas "utilise un outil de design", mais "utilise Canva, gratuit, modèle Story Instagram"), écrit à la deuxième personne ("tu"), spécifique à CE projet — jamais générique. TOUJOURS terminer le "detail" par 1-2 phrases qui expliquent POURQUOI cette action compte (ce que ça débloque ou améliore concrètement pour le projet) — l'utilisateur doit comprendre le sens de l'étape, pas juste l'exécuter à l'aveugle.
 5. Reste réaliste sur ce qu'une personne seule peut faire en une journée par action : chaque action doit être faisable en environ UNE HEURE de travail (pas une demi-journée). Si une étape est trop grosse pour tenir en une heure, découpe-la en plusieurs actions successives plutôt que d'en faire une seule trop longue — l'utilisateur a une vie à côté, l'objectif est une progression quotidienne tenable, pas un sprint épuisant.
-6. Format : { "stageLabel": "...", "quests": [ { "title": "...", "detail": "..." } ] }${productReadinessRule}`;
+6. Format : { "stageLabel": "...", "quests": [ { "title": "...", "detail": "...", "why": "...", "minutes": 45, "steps": ["...", "..."], "links": [{"name": "...", "desc": "...", "url": "https://..."}], "ok": "...", "spark": "...", "effort": "medium" } ] }
+   - "detail" : le guide complet décrit plus haut (il s'affiche derrière « Voir le guide complet »).
+   - "why" : pourquoi cette action maintenant, UNE phrase courte.
+   - "minutes" : durée réaliste en minutes (15 à 90).
+   - "steps" : 3 à 5 étapes très courtes (10 mots maximum chacune), le résumé du guide.
+   - "links" : 1 à 3 sites où aller pour faire l'action. Uniquement des sites connus et réels (outil, service public, plateforme) : la page d'accueil ou une page officielle stable. N'invente JAMAIS une adresse. "desc" : à quoi sert le site ici, 6 mots maximum.
+   - "ok" : c'est fait quand…, une phrase vérifiable.
+   - "spark" : ce que Spark peut faire à la place de l'utilisateur pour cette action (chercher, comparer, rédiger, préparer, calculer), UNE phrase de 10 mots maximum qui commence par « Spark » (ex : « Spark trouve 10 entreprises et leur contact »). Spark ne peut ni payer, ni signer, ni appeler.
+   - "effort" : "small", "medium" ou "big", selon le travail de recherche que ça demanderait à Spark.${productReadinessRule}`;
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
-    max_tokens: 2500,
+    max_tokens: 6000,
     system,
     messages: [{ role: "user", content: "Génère le prochain lot d'actions pour cette piste (entre 1 et 5, selon ce qui est vraiment utile maintenant)." }],
   });
@@ -207,7 +218,10 @@ RÈGLES STRICTES :
     throw new Error("La réponse de l'IA ne respecte pas le format attendu.");
   }
 
-  return result.data;
+  return {
+    stageLabel: result.data.stageLabel,
+    quests: result.data.quests.map((q) => ({ title: q.title, detail: q.detail, extra: q as Record<string, unknown> })),
+  };
 }
 
 // ---------------------------------------------------------------------------

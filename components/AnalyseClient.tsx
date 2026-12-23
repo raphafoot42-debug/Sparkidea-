@@ -369,6 +369,13 @@ type Range = "semaine" | "mois" | "an";
 const RANGE_PERIOD: Record<Range, Period> = { semaine: "day", mois: "week", an: "month" };
 const RANGE_LABEL: Record<Range, string> = { semaine: "Semaine", mois: "Mois", an: "Année" };
 
+// Ce que Spark a fait pour le client (page Actions, « Laisser Spark faire »).
+type SparkReport = {
+  id: string;
+  title: string;
+  result: { at: string; summary: string; next: string; items: { title: string; sub: string; status: "yes" | "no" | null; url: string }[] };
+};
+
 export function AnalyseClient({
   ideaId,
   title,
@@ -379,6 +386,7 @@ export function AnalyseClient({
   pendingTitles,
   quests,
   checkIns,
+  reports = [],
 }: {
   ideaId: string;
   title: string;
@@ -389,6 +397,7 @@ export function AnalyseClient({
   pendingTitles: string[];
   quests: QuestIn[];
   checkIns: CheckInIn[];
+  reports?: SparkReport[];
 }) {
   const router = useRouter();
   const [analysis, setAnalysis] = useState<AnalysisV2 | null>(initialAnalysis);
@@ -744,6 +753,42 @@ export function AnalyseClient({
         </div>
       )}
       {gen === "error" && <div className="an-card an-gen an-gen-err">{genMsg}</div>}
+
+      {reports.length > 0 && (
+        <>
+          <div className="an-h2">
+            Ce que Spark a fait pour toi
+            <small>
+              <a href={`/dashboard/quests?idea=${ideaId}`}>Tes actions</a>
+            </small>
+          </div>
+          <div className="an-card an-rep">
+            {reports.map((r) => (
+              <div key={r.id} className="an-rep-i">
+                <div className="an-rep-h">
+                  <b>{r.title}</b>
+                  <span>{new Date(r.result.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>
+                </div>
+                {r.result.summary && <p>{r.result.summary}</p>}
+                {r.result.items.slice(0, 3).map((it, i) => (
+                  <div key={i} className="an-rep-l">
+                    <span>
+                      {it.url ? (
+                        <a href={it.url} target="_blank" rel="noopener noreferrer">{it.title}</a>
+                      ) : (
+                        it.title
+                      )}
+                      {it.sub && <small>{it.sub.slice(0, 140)}</small>}
+                    </span>
+                    {it.status && <em className={it.status}>{it.status === "yes" ? "Oui" : "Non"}</em>}
+                  </div>
+                ))}
+                {r.result.next && <p className="nx">{r.result.next}</p>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       {analysis && (
         <>
@@ -1170,6 +1215,18 @@ const CSS = `
 .an-page{position:relative;z-index:2;max-width:720px;margin:0 auto;padding:18px 20px 90px;color:var(--text)}
 .an-eyebrow{font-size:13px;color:var(--muted);font-weight:500}
 .an-card{background:var(--panel);border:1px solid var(--border);border-radius:18px}
+.an-rep{padding:4px 18px}
+.an-rep-i{padding:14px 0;border-bottom:1px solid var(--border)}
+.an-rep-i:last-child{border-bottom:none}
+.an-rep-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.an-rep-h b{font-size:15px}.an-rep-h span{font-size:12px;color:var(--muted);flex:none}
+.an-rep-i p{font-size:14px;line-height:1.55;color:var(--text-soft,var(--text));margin:5px 0 0}
+.an-rep-i p.nx{color:var(--muted);font-size:13px}
+.an-rep-l{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0 0;font-size:13.5px}
+.an-rep-l a{text-decoration:underline;text-underline-offset:2px}
+.an-rep-l small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.an-rep-l em{flex:none;font-style:normal;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(var(--tint-rgb),.07);color:var(--muted)}
+.an-rep-l em.yes{background:rgba(var(--success-rgb,52,211,153),.15);color:var(--success-text,#6ee7b7)}
 .an-chev{flex:none;color:var(--muted);opacity:.7}
 .an-head{display:flex;align-items:center;gap:16px;padding:16px 18px;margin-top:10px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;transition:border-color .15s}
 .an-head:hover{border-color:rgba(var(--tint-rgb),.18)}

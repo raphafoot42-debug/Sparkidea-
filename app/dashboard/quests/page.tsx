@@ -5,13 +5,15 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
-import { AllQuestsClient } from "@/components/AllQuestsClient";
+import { ActionsClient } from "@/components/ActionsClient";
 import { GoalOnboarding } from "@/components/GoalOnboarding";
 import { GoalStrip } from "@/components/GoalStrip";
 import { QuestChatClient } from "@/components/QuestChatClient";
 import { tierLevelFor } from "@/lib/plan-rights";
 import { ensureQuestBatch } from "@/lib/quests";
-import { computeTechnicalProgress } from "@/lib/progress";
+import { analysisLevelFor } from "@/lib/analysis-store";
+import { foundIsDue, giftUsed, readActionData } from "@/lib/action-data";
+import { giftFor, sparkCanDo } from "@/lib/action-types";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth } from "@/lib/usage";
 import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
@@ -76,11 +78,17 @@ export default async function QuestsPage({
   // Toutes les actions, faites et à faire, dans l'ordre chronologique — c'est
   // la roadmap complète "de A à Z" demandée.
   const quests = await db.quest.findMany({
-    where: { ideaId: idea.id },
+    where: { ideaId: idea.id, status: { in: ["PENDING", "DONE", "FOUND"] } },
     orderBy: [{ createdAt: "asc" }, { order: "asc" }],
   });
+  const actionData = await readActionData(quests.map((q) => q.id));
 
-  const technicalProgress = await computeTechnicalProgress(idea.id);
+  // Forfait : 0 Starter, 1 Pro, 2 Élite, 3 Veille, 4 VIP (-1 pendant l'essai).
+  const level = user.subscriptionStatus === "TRIAL" ? -1 : analysisLevelFor(user);
+  const g = level >= 0 && !sparkCanDo(level) ? giftFor(level) : null;
+  const gift = g && !(await giftUsed(user.id, g.key)) ? { label: g.label } : null;
+  const due = level >= 2 ? await foundIsDue(idea.id, level) : false;
+
   // Pendant l'essai, le vrai plafond est celui de l'essai (compteur partagé
   // User.trialMessagesUsed), pas celui d'un forfait payant.
   const isTrial = user.subscriptionStatus === "TRIAL";
@@ -123,16 +131,20 @@ export default async function QuestsPage({
             </a>
           </div>
         )}
-        <AllQuestsClient
+        <ActionsClient
+          ideaId={idea.id}
           projectTitle={schema.projectTitle}
-          activeIdeaId={idea.id}
-          technicalProgress={technicalProgress}
-          quests={quests.map((q) => ({
+          level={Math.max(0, level)}
+          gift={gift}
+          foundDue={due}
+          actions={quests.map((q) => ({
             id: q.id,
             title: q.title,
             detail: q.detail,
-            track: q.track as "marketing" | "technique",
-            status: q.status as "PENDING" | "DONE",
+            track: q.track === "technique" ? ("technique" as const) : ("marketing" as const),
+            status: q.status as "PENDING" | "DONE" | "FOUND",
+            completedAt: q.completedAt ? q.completedAt.toISOString() : null,
+            data: actionData.get(q.id) ?? null,
           }))}
         />
       </div>

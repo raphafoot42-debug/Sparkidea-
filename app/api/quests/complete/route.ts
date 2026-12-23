@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ensureNextBatchForQuestTrack } from "@/lib/quests";
 import { hasDashboardAccess } from "@/lib/trial";
+import { touchActivity } from "@/lib/action-data";
 
 const BodySchema = z.object({
   questId: z.string(),
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   if (!(await isProjectOpen(quest.ideaId))) {
     return NextResponse.json({ error: "Ce projet est protégé par un code PIN." }, { status: 423 });
   }
-  if (quest.status === "DONE") {
+  if (quest.status === "DONE" || quest.status === "DISMISSED") {
     return NextResponse.json({ error: "Cette action est déjà confirmée." }, { status: 400 });
   }
 
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
     where: { id: quest.id },
     data: { status: "DONE", completedAt: new Date() },
   });
+  await touchActivity(quest.ideaId);
 
   // Si c'était la dernière action PENDING de CETTE piste, on enchaîne direct
   // sur le lot suivant de CETTE piste seulement — l'autre piste (marketing
