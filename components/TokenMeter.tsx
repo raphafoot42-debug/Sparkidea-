@@ -58,10 +58,12 @@ function install() {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const method = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
       if (method !== "GET" && /\/api\//.test(url) && !/\/api\/usage/.test(url)) {
-        // Réponse en flux (chat) : on relit aussi à la fin du flux.
         refreshTokens(900);
-        if (res.body && (res.headers.get("content-type") || "").includes("stream")) {
-          res.clone().text().then(() => refreshTokens(400)).catch(() => undefined);
+        // Réponse en flux (chat) : on relit plus tard, sans copier le flux
+        // (une copie empêcherait le bouton Stop d'arrêter vraiment la réponse).
+        if ((res.headers.get("content-type") || "").includes("stream")) {
+          setTimeout(() => refreshTokens(0), 12_000);
+          setTimeout(() => refreshTokens(0), 40_000);
         }
       }
     } catch {

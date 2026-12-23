@@ -159,7 +159,7 @@ export const HOME_FR = {
   faq: (trialDays: number, trialTokens: number): Faq[] => [
     {
       q: "Est-ce vraiment gratuit pour commencer ?",
-      a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${trialDays} jours d'essai gratuit pour découvrir ton plan complet, tes actions, ta concurrence réelle et Spark (1 projet, ${trialTokens.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le plan approfondi chiffré sont réservés aux abonnés.`,
+      a: `L'analyse de ton idée est gratuite, sans inscription ni carte bancaire. Ensuite, tu as ${trialDays} jours d'essai gratuit pour découvrir ton plan complet, tes actions, ta concurrence réelle et Spark (1 projet, ${trialTokens.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le business plan chiffré sont réservés aux abonnés.`,
     },
     {
       q: "Que se passe-t-il à la fin de l'essai ?",

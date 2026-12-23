@@ -141,7 +141,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
     name: "Pro",
     tagline: "Monter un dossier sérieux",
     perks: [
-      { text: "Plan approfondi : le chiffrage de ton projet, budget de départ poste par poste, charges mensuelles et seuil de rentabilité" },
+      { text: "Business plan : le chiffrage de ton projet, budget de départ poste par poste, charges mensuelles et seuil de rentabilité" },
       { text: "Export PDF de ton dossier complet, à montrer à ta banque, à un associé ou à un conseiller" },
       { text: `Jusqu'à ${MAX_IDEAS.PRO} projets en parallèle, pour comparer plusieurs pistes avant de choisir` },
       { text: `Au moins ${formatTokens(AI_TOKEN_LIMITS.PRO)} de tokens avec Spark par mois` },
@@ -161,7 +161,7 @@ export const CUSTOM_TIERS: CustomTier[] = [
       {
         text: `Jusqu'à ${MAX_IDEAS.STUDIO} projets actifs et au moins ${formatTokens(AI_TOKEN_LIMITS.STUDIO)} de tokens avec Spark par mois`,
       },
-      { text: "Plan approfondi complet : prévisionnel sur 12 mois, statut juridique conseillé comparé aux autres, démarches dans l'ordre avec délais et coûts" },
+      { text: "Business plan complet : prévisionnel sur 12 mois, statut juridique conseillé comparé aux autres, démarches dans l'ordre avec délais et coûts" },
       { text: "Spark en version la plus puissante (Claude Opus) pour tes questions les plus complexes, avec une mémoire encore plus longue" },
       { text: "Les points faibles de chaque concurrent, relevés dans ses avis publics" },
       { text: "Tes actus chaque jour : tu apprends les changements dès le lendemain" },

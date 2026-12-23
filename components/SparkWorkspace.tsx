@@ -35,15 +35,15 @@ const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const RECENT_COUNT = 10;
 const LS = { mode: "spark_mode", style: "spark_style", voice: "spark_read_aloud", sources: "spark_sources", side: "spark_side" };
 
+// Même ordre que le menu des autres pages (components/DrawerNav.tsx).
 const NAV_ITEMS = [
-  { label: "Accueil", href: "/dashboard/ideas" },
   { label: "Carte du projet", href: "/dashboard" },
   { label: "Actions", href: "/dashboard/quests" },
-  { label: "Spark", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
-  { label: "Business plan", href: "/dashboard/plan" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
+  { label: "Business plan", href: "/dashboard/plan" },
   { label: "Actus & règles", href: "/dashboard/actus" },
+  { label: "Spark", href: "/dashboard/ai" },
 ];
 
 // --- Icônes fines (style Apple), pas d'émojis ---
@@ -237,6 +237,8 @@ export function SparkWorkspace({
   initialDraft?: string; // question préparée depuis une autre page (Concurrence…)
 }) {
   const ideaQ = `?idea=${encodeURIComponent(ideaId)}`;
+  // Projets du menu (23/12), chargés quand on ouvre le menu du site.
+  const [navProjects, setNavProjects] = useState<{ id: string; title: string; hidden: boolean }[] | null>(null);
   const allowedModes = allowedSparkModes(tier);
 
   // --- Liste ---
@@ -254,6 +256,13 @@ export function SparkWorkspace({
   const [isMobile, setIsMobile] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [navMode, setNavMode] = useState(false);
+  useEffect(() => {
+    if (!navMode || navProjects) return;
+    fetch("/api/projects/list", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setNavProjects(Array.isArray(d?.projects) ? d.projects : []))
+      .catch(() => setNavProjects([]));
+  }, [navMode, navProjects]);
   const [view, setView] = useState<"chat" | "all">("chat");
   const [allFilter, setAllFilter] = useState<string>("all");
   const [allSearch, setAllSearch] = useState("");
@@ -954,6 +963,30 @@ export function SparkWorkspace({
             <span className="sw-brand">Menu</span>
           </div>
           <nav className="sw-nav">
+            <Link href="/dashboard/ideas" prefetch={false} className="sw-nav-i">
+              Accueil
+            </Link>
+            {navProjects && navProjects.length > 0 && (
+              <>
+                <div className="sw-sec">Projets</div>
+                {navProjects.map((p) => (
+                  <Link
+                    key={p.id}
+                    href={
+                      p.hidden
+                        ? `/dashboard/ideas?unlock=${encodeURIComponent(p.id)}&next=${encodeURIComponent(`/dashboard/ai?idea=${p.id}`)}`
+                        : `/dashboard/ai?idea=${encodeURIComponent(p.id)}`
+                    }
+                    prefetch={false}
+                    className={`sw-nav-i${p.id === ideaId ? " on" : ""}`}
+                  >
+                    {p.title}
+                    {p.hidden ? " · PIN" : ""}
+                  </Link>
+                ))}
+                <div className="sw-sec">Ce projet</div>
+              </>
+            )}
             {NAV_ITEMS.map((n) =>
               n.href === "/dashboard/ai" ? (
                 <button key={n.href} className="sw-nav-i on" onClick={() => setNavMode(false)}>
@@ -966,7 +999,7 @@ export function SparkWorkspace({
               )
             )}
             <TokenMeter variant="card" />
-            <Link href="/dashboard/settings" prefetch={false} className="sw-nav-i muted">
+            <Link href={`/dashboard/settings${ideaQ}`} prefetch={false} className="sw-nav-i muted">
               Paramètres
             </Link>
           </nav>
@@ -1080,7 +1113,7 @@ export function SparkWorkspace({
               Nouvelle conversation
               {!isMobile && <kbd>⌘⇧O</kbd>}
             </button>
-            <Link href="/dashboard/settings" prefetch={false} className="sw-account" title="Paramètres">
+            <Link href={`/dashboard/settings${ideaQ}`} prefetch={false} className="sw-account" title="Paramètres">
               <span className="sw-avatar">{initials}</span>
               <span className="sw-acc-txt">
                 <span className="sw-acc-name">

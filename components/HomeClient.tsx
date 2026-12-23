@@ -155,6 +155,8 @@ export function HomeClient({
     if (!prefs.weather || typeof navigator === "undefined" || !navigator.geolocation) return;
     const KEY = "spark_wx";
     try {
+      // Météo masquée dans les réglages : on ne demande jamais la position.
+      if (JSON.parse(localStorage.getItem(PREFS) || "null")?.weather === false) return;
       const c = JSON.parse(localStorage.getItem(KEY) || "null");
       if (c && Date.now() - c.at < 30 * 60_000) {
         setWx(c.wx);
@@ -233,10 +235,11 @@ export function HomeClient({
 
   // Courbe : étapes finies cumulées sur 28 jours, une ligne par projet.
   const curve = useMemo(() => {
-    const ids = Array.from(new Set(done.map((d) => d.ideaId)));
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     start.setDate(start.getDate() - 27);
+    // Seulement les projets actifs sur ces 4 semaines (pas de ligne plate).
+    const ids = Array.from(new Set(done.filter((d) => new Date(d.at) >= start).map((d) => d.ideaId)));
     return ids.slice(0, COLORS.length).map((id, k) => {
       const days = Array.from({ length: 28 }, () => 0);
       for (const d of done) {
@@ -463,7 +466,7 @@ function Activity({
     start.setDate(start.getDate() - (period - 1));
   }
   const inPeriod = done.filter((d) => new Date(d.at) >= start);
-  const ids = Array.from(new Set(done.map((d) => d.ideaId))).slice(0, COLORS.length);
+  const ids = Array.from(new Set(inPeriod.map((d) => d.ideaId))).slice(0, COLORS.length);
   const lines = ids.map((id, k) => {
     const days = Array.from({ length: period }, () => 0);
     for (const d of inPeriod) {

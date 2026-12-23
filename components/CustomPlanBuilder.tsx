@@ -146,7 +146,7 @@ export function CustomPlanBuilder() {
     { label: "Export PDF du dossier", value: summary.pdfExport ? "Inclus" : "À partir de 49 €", on: summary.pdfExport },
     { label: "Suivi dans le temps + historique", value: summary.tracking ? "Inclus" : "À partir de 97 €", on: summary.tracking },
     {
-      label: "Plan approfondi (chiffres, statut, démarches)",
+      label: "Business plan (chiffres, statut, démarches)",
       value: amount >= 97 ? "Complet" : amount >= 49 ? "Chiffrage" : "À partir de 49 €",
       on: amount >= 49,
     },

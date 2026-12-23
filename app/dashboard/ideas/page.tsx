@@ -43,7 +43,13 @@ export default async function IdeasPage({
 
   const projects: HistoryProject[] = await Promise.all(
     ideas.map(async (idea) => {
-      const schema = JSON.parse(idea.schemaData) as SchemaResult;
+      // Un projet mal enregistré ne doit pas casser tout l'Accueil.
+      let schema = { projectTitle: idea.title, overallScore: null } as unknown as SchemaResult;
+      try {
+        schema = JSON.parse(idea.schemaData) as SchemaResult;
+      } catch {
+        // on garde le titre enregistré
+      }
       const locked = lockedIds.has(idea.id);
       // Projet protégé et code pas encore tapé sur cet appareil : on n'envoie
       // au navigateur que son nom, rien de son contenu.
@@ -51,7 +57,7 @@ export default async function IdeasPage({
       const { level, startedAt } = hidden ? { level: 0, startedAt: null } : await getProjectLevel(idea.id);
       return {
         id: idea.id,
-        title: schema.projectTitle,
+        title: schema.projectTitle || idea.title,
         score: hidden ? null : schema.overallScore,
         excerpt: hidden ? "" : `${idea.rawInput.slice(0, 80)}${idea.rawInput.length > 80 ? "..." : ""}`,
         progress: hidden ? 0 : await computeGlobalProgress(idea.id, startedAt),
@@ -91,7 +97,10 @@ export default async function IdeasPage({
       // projet illisible : pas d'actus
     }
   }
-  news.sort((a, b) => (a.date < b.date ? 1 : -1));
+  // Les nouvelles d'abord, puis les plus récentes ; 4 au plus pour garder le
+  // widget court même avec 15 projets.
+  news.sort((a, b) => (a.fresh !== b.fresh ? (a.fresh ? -1 : 1) : a.date < b.date ? 1 : -1));
+  news.splice(4);
 
   const lang = user.language === "en" ? "en" : "fr";
   const weather = await weatherForVisitor(lang);

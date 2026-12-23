@@ -45,16 +45,16 @@ export default async function SettingsPage({
     }
   }
 
-  // Carte du projet en cours (?idea=, sinon le plus récent) : propriétaire
-  // et code PIN. Affichée une fois les tables créées dans Supabase.
+  // Carte du projet en cours (?idea=) : propriétaire et code PIN. Depuis
+  // l'Accueil (sans ?idea, 23/12), seulement le compte : pas de projet.
   let project: { id: string; title: string } | null = null;
-  if (!blocked && (await locksReady())) {
+  if (!blocked && searchParams.idea && (await locksReady())) {
     const ideas = await db.idea.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       select: { id: true, schemaData: true },
     });
-    const idea = ideas.find((i) => i.id === searchParams.idea) ?? ideas[0];
+    const idea = ideas.find((i) => i.id === searchParams.idea);
     if (idea) {
       let title = "Mon projet";
       try {
@@ -73,7 +73,7 @@ export default async function SettingsPage({
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
       <AnimatedGrid intensity="discrete" />
-      <DrawerNav />
+      <DrawerNav home={!project} />
 
       <div style={{ position: "relative", zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", padding: "80px 20px 40px" }}>
         <SettingsClient
