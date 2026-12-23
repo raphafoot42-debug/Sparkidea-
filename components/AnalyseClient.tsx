@@ -1,5 +1,6 @@
 "use client";
 
+import { TrialUpsell } from "./TrialUpsell";
 import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -387,6 +388,7 @@ export function AnalyseClient({
   quests,
   checkIns,
   reports = [],
+  trial = false,
 }: {
   ideaId: string;
   title: string;
@@ -398,6 +400,9 @@ export function AnalyseClient({
   quests: QuestIn[];
   checkIns: CheckInIn[];
   reports?: SparkReport[];
+  // Essai gratuit (23/12) : forces, freins et priorité tirés du plan, sans
+  // IA ; les tests et l'analyse en profondeur s'ouvrent avec un forfait.
+  trial?: boolean;
 }) {
   const router = useRouter();
   const [analysis, setAnalysis] = useState<AnalysisV2 | null>(initialAnalysis);
@@ -720,7 +725,7 @@ export function AnalyseClient({
       <style>{CSS}</style>
 
       <div className="an-eyebrow">Analyse</div>
-      <button type="button" className="an-card an-head" onClick={() => analysis && setReport(true)} disabled={!analysis}>
+      <button type="button" className="an-card an-head" onClick={() => (trial ? router.push("/pricing") : analysis && setReport(true))} disabled={!analysis}>
         <span className="an-ring">
           <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden>
             <defs>
@@ -740,7 +745,7 @@ export function AnalyseClient({
         </span>
         {analysis && (
           <span className="go">
-            Analyse complète
+            {trial ? "Analyse complète · Starter" : "Analyse complète"}
             <Chev />
           </span>
         )}
@@ -948,7 +953,47 @@ export function AnalyseClient({
         </div>
       )}
 
-      {analysis && (
+      {trial && (
+        <>
+          <div className="an-h2">
+            À vérifier avant d&apos;investir <small>3 tests · Starter</small>
+          </div>
+          <div className="an-card">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="an-hyp" aria-hidden>
+                <div className="q an-blur">
+                  <span className="n">{i + 1}</span>
+                  <span style={{ flex: 1 }}>Un test simple à faire sur le terrain avant d&apos;investir</span>
+                </div>
+              </div>
+            ))}
+            <div className="an-hint">
+              <LockLine text="Tes tests sont prêts, avec comment les faire" plan="Starter" />
+            </div>
+          </div>
+
+          <div className="an-h2">Ton projet en profondeur</div>
+          <div className="an-card">
+            {SECTION_DEFS.map((d) => (
+              <Link key={d.key} href="/pricing" className="an-row">
+                <span className="ic">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+                    {ICONS[d.icon]}
+                  </svg>
+                </span>
+                <span className="tx">
+                  {d.title}
+                  <span className="sub">{d.sub}</span>
+                </span>
+                <span className="an-lk">Starter</span>
+              </Link>
+            ))}
+          </div>
+          <TrialUpsell page="analyse" />
+        </>
+      )}
+
+      {analysis && !trial && (
         <>
           {/* --- Tests --- */}
           <div className="an-h2">
@@ -1215,6 +1260,8 @@ const CSS = `
 .an-page{position:relative;z-index:2;max-width:720px;margin:0 auto;padding:18px 20px 90px;color:var(--text)}
 .an-eyebrow{font-size:13px;color:var(--muted);font-weight:500}
 .an-card{background:var(--panel);border:1px solid var(--border);border-radius:18px}
+.an-blur{filter:blur(5px);user-select:none;pointer-events:none}
+.an-lk{flex:none;font-size:10.5px;font-weight:700;color:var(--muted);border:1px solid var(--border);border-radius:7px;padding:3px 8px}
 .an-rep{padding:4px 18px}
 .an-rep-i{padding:14px 0;border-bottom:1px solid var(--border)}
 .an-rep-i:last-child{border-bottom:none}

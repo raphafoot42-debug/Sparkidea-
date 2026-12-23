@@ -223,6 +223,7 @@ export function SparkWorkspace({
   steps,
   language,
   initialDraft,
+  trial = false,
 }: {
   ideaId: string;
   projectTitle: string;
@@ -235,6 +236,8 @@ export function SparkWorkspace({
   steps: string[];
   language?: string;
   initialDraft?: string; // question préparée depuis une autre page (Concurrence…)
+  // Essai gratuit : quota en messages (8 en tout, lib/trial-messages.ts).
+  trial?: boolean;
 }) {
   const ideaQ = `?idea=${encodeURIComponent(ideaId)}`;
   // Projets du menu (23/12), chargés quand on ouvre le menu du site.
@@ -617,7 +620,7 @@ export function SparkWorkspace({
     // touche pas à ce qu'il regarde, la réponse est enregistrée là où elle
     // a été demandée.
     if (activeRef.current !== sentFor) {
-      if (ok) setUsedMessages((u) => u + (Number(data?.tokensUsed) || 0));
+      if (ok) setUsedMessages((u) => u + (trial ? 1 : Number(data?.tokensUsed) || 0));
       loadList();
       return;
     }
@@ -639,7 +642,7 @@ export function SparkWorkspace({
       }
       return;
     }
-    setUsedMessages((u) => u + (Number(data?.tokensUsed) || 0));
+    setUsedMessages((u) => u + (trial ? 1 : Number(data?.tokensUsed) || 0));
     if (!activeId && data.conversationId) {
       setActiveId(data.conversationId);
       setConvs((c) => [
@@ -1120,7 +1123,9 @@ export function SparkWorkspace({
                   {firstName || "Mon compte"} <em>{planLabel}</em>
                 </span>
                 <span className="sw-acc-q">
-                  {formatTokensShort(usedMessages)} / {formatTokensShort(quota.limit)} tokens {planLabel === "Essai gratuit" ? "pendant l'essai" : "ce mois-ci"}
+                  {trial
+                    ? `${Math.max(0, quota.limit - usedMessages)} messages restants sur ${quota.limit}`
+                    : `${formatTokensShort(usedMessages)} / ${formatTokensShort(quota.limit)} tokens ce mois-ci`}
                 </span>
                 <span className="sw-acc-bar">
                   <i style={{ width: `${quotaPct}%` }} />
@@ -1352,7 +1357,7 @@ export function SparkWorkspace({
                 {error && (
                   <div className="sw-error">
                     {error}
-                    {/forfait|Limite/.test(error) ? (
+                    {/forfait|Limite|Choose a plan/.test(error) ? (
                       <Link href="/pricing" prefetch={false}>
                         Voir les forfaits →
                       </Link>

@@ -7,6 +7,7 @@ import type { ActionResult } from "@/lib/action-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { exportSchemaPdf } from "./ExportPdfButton";
 import { TokenMeter } from "./TokenMeter";
+import { TrialUpsell } from "./TrialUpsell";
 import { useSiteLang } from "./LangProvider";
 
 // ---------------------------------------------------------------------------
@@ -110,6 +111,9 @@ const FR = {
   failed: "La préparation a échoué.",
   retry: "Réessayer",
   trialTitle: "Ton business plan est prêt",
+  trialBreakEven: "Ventes pour être rentable",
+  trialLeft: "Il te reste chaque mois",
+  trialFrom: "Tiré des fiches de ton plan.",
   trialText: "Voici les postes que Spark a préparés pour ton projet. Les montants, les aides et les démarches s'affichent avec un forfait.",
   trialBudget: "Budget de départ",
   trialCharges: "Charges par mois",
@@ -205,6 +209,9 @@ const EN: typeof FR = {
   failed: "Preparation failed.",
   retry: "Try again",
   trialTitle: "Your business plan is ready",
+  trialBreakEven: "Sales to break even",
+  trialLeft: "Left each month",
+  trialFrom: "Taken from your plan's cards.",
   trialText: "Here are the items Spark prepared for your project. Amounts, funding and steps show with a plan.",
   trialBudget: "Start-up budget",
   trialCharges: "Monthly costs",
@@ -573,35 +580,44 @@ export function BusinessPlanSpace({
 
   const tabs = forecast ? [0, 1, 2, 3] : [0, 2, 3];
 
-  // --- Essai gratuit : aperçu seulement -------------------------------------
+  // --- Essai gratuit (23/12) : les postes tirés des fiches du plan, sans IA,
+  // montants floutés ; puis ce que chaque forfait ajoute et les forfaits.
   if (trial) {
+    const kpis = [t.trialBudget, t.trialCharges, t.trialBreakEven, t.trialLeft];
     return (
       <div className="bp-wrap">
         <Styles />
         <div className="bp-k">{t.kicker}</div>
         <h1 className="bp-h1">{projectTitle}</h1>
-        <section className="bp-card">
-          <h2 className="bp-h2">{t.trialTitle}</h2>
-          <p className="bp-p" style={{ marginTop: 6 }}>{t.trialText}</p>
-          {preview ? (
-            <div className="bp-trial">
-              <div>
-                <div className="bp-h4">{t.trialBudget}</div>
-                {preview.budgetPostes.map((p) => <div key={p} className="bp-trial-i">{p}</div>)}
-              </div>
-              <div>
-                <div className="bp-h4">{t.trialCharges}</div>
-                {preview.chargesPostes.map((p) => <div key={p} className="bp-trial-i">{p}</div>)}
-              </div>
+        <p className="bp-p" style={{ marginTop: 6 }}>{t.trialText}</p>
+        <div className="bp-tk">
+          {kpis.map((k) => (
+            <div key={k} className="bp-card bp-tk-i">
+              <span>{k}</span>
+              <b className="bp-blur" aria-hidden>00 000 €</b>
             </div>
-          ) : busy ? (
-            <Loading t={t} />
-          ) : (
-            <button className="bp-b main" style={{ marginTop: 14 }} onClick={generate}>{t.trialPrepare}</button>
-          )}
-          <Link href="/pricing" className="bp-b" style={{ display: "inline-block", marginTop: 14, textDecoration: "none" }}>{t.trialCta}</Link>
-          {error && <p className="bp-err">{error}</p>}
-        </section>
+          ))}
+        </div>
+        {preview && (
+          <section className="bp-card">
+            <h2 className="bp-h2">{t.trialBudget}</h2>
+            <p className="bp-p" style={{ marginTop: 4 }}>{t.trialFrom}</p>
+            {preview.budgetPostes.map((p) => (
+              <div key={p} className="bp-trial-row">
+                <span>{p}</span>
+                <b className="bp-blur" aria-hidden>0 000 €</b>
+              </div>
+            ))}
+            <h2 className="bp-h2" style={{ marginTop: 22 }}>{t.trialCharges}</h2>
+            {preview.chargesPostes.map((p) => (
+              <div key={p} className="bp-trial-row">
+                <span>{p}</span>
+                <b className="bp-blur" aria-hidden>000 €</b>
+              </div>
+            ))}
+          </section>
+        )}
+        <TrialUpsell page="plan" />
       </div>
     );
   }
@@ -1205,6 +1221,11 @@ function Styles() {
 .bp-loading{display:flex;gap:14px;align-items:center;padding:8px 0}
 .bp-dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#22d3ee,#a855f7);animation:bppulse 1.2s infinite;flex:none}
 .bp-trial{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.bp-tk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.bp-tk-i{display:grid;gap:8px;padding:14px 16px}.bp-tk-i span{font-size:12.5px;color:var(--muted)}.bp-tk-i b{font-size:20px}
+@media(max-width:700px){.bp-tk{grid-template-columns:1fr 1fr}}
+.bp-blur{filter:blur(6px);user-select:none;opacity:.8}
+.bp-trial-row{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:14px;padding:11px 0;border-top:1px solid var(--border)}
 .bp-trial-i{font-size:14px;padding:8px 0;border-top:1px solid var(--border);color:var(--text-soft,var(--text))}
 @media(max-width:700px){.bp-hero{grid-template-columns:1fr}.bp-kpis{grid-template-columns:1fr 1fr}.bp-h1{font-size:25px}.bp-veil{align-items:flex-end;padding:0}.bp-sheet{border-radius:22px 22px 0 0;width:100%;max-height:92vh}.bp-dock span{display:none}.bp-trial{grid-template-columns:1fr}}
 `}</style>

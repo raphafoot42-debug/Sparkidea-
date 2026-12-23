@@ -19,11 +19,47 @@ type Done = { ideaId: string; title: string; at: string };
 
 const COLORS = ["#22d3ee", "#a855f7", "#22c55e", "#f59e0b", "#f472b6", "#60a5fa"];
 
+// Fin de l'essai, à l'heure près, dans l'heure du téléphone du client :
+// « demain à 18 h 40 », « aujourd'hui à 9 h 05 », « jeudi 26 décembre à 18 h 40 ».
+function trialEndText(iso: string, lang: "fr" | "en"): string {
+  const end = new Date(iso);
+  const now = new Date();
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(end) - day(now)) / 86400000);
+  if (lang === "en") {
+    const time = end.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" });
+    if (diff <= 0) return `today at ${time}`;
+    if (diff === 1) return `tomorrow at ${time}`;
+    return `on ${end.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${time}`;
+  }
+  const time = `${end.getHours()} h ${String(end.getMinutes()).padStart(2, "0")}`;
+  if (diff <= 0) return `aujourd'hui à ${time}`;
+  if (diff === 1) return `demain à ${time}`;
+  return `le ${end.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} à ${time}`;
+}
+function trialElapsed(iso: string): number {
+  const total = 4 * 86400000;
+  const left = new Date(iso).getTime() - Date.now();
+  return Math.min(1, Math.max(0.03, 1 - left / total));
+}
+
 const FR = {
   hello: "Bonjour",
   evening: "Bonsoir",
   trial: (d: number) => `Essai gratuit · ${d} jour${d > 1 ? "s" : ""} restant${d > 1 ? "s" : ""}`,
   trialText: "Choisis ton forfait pour garder ton projet et tout débloquer.",
+  trialLast: "Ton essai se termine demain",
+  trialDone: (s: number, c: number, city: string) =>
+    `Déjà fait : ${[s > 0 ? `${s} étape${s > 1 ? "s" : ""} finie${s > 1 ? "s" : ""}` : "", c > 0 ? `${c} concurrent${c > 1 ? "s" : ""} repéré${c > 1 ? "s" : ""}${city ? ` à ${city}` : ""}` : ""].filter(Boolean).join(", ")}. Choisis ton forfait pour tout garder.`,
+  keep: ["Ton plan, ta carte et tes étapes finies", "Tes actions de chaque jour, sans limite", "1 million de tokens par mois avec Spark"],
+  trialEnds: (when: string) => `Ton essai se termine ${when}`,
+  trialKeep: "Choisis ton forfait pour garder ton projet et tout ce que tu as fait.",
+  trialStatSteps: "étapes finies",
+  trialStatComp: "concurrents",
+  trialStatActions: "actions faites",
+  trialStatMsg: "messages restants",
+  trialBilan: "Voir le bilan de mon projet",
+  keepCta: "Garder mon projet",
   plans: "Voir les forfaits",
   week: "Cette semaine",
   steps: (n: number) => `${n} étape${n > 1 ? "s" : ""}`,
@@ -59,6 +95,18 @@ const EN: typeof FR = {
   evening: "Good evening",
   trial: (d) => `Free trial · ${d} day${d > 1 ? "s" : ""} left`,
   trialText: "Choose a plan to keep your project and unlock everything.",
+  trialLast: "Your trial ends tomorrow",
+  trialDone: (s: number, c: number, city: string) =>
+    `Done so far: ${[s > 0 ? `${s} step${s > 1 ? "s" : ""} finished` : "", c > 0 ? `${c} competitor${c > 1 ? "s" : ""} found${city ? ` in ${city}` : ""}` : ""].filter(Boolean).join(", ")}. Choose a plan to keep everything.`,
+  keep: ["Your plan, your map and your finished steps", "Your daily actions, without limit", "1 million tokens a month with Spark"],
+  trialEnds: (when: string) => `Your trial ends ${when}`,
+  trialKeep: "Choose a plan to keep your project and everything you've done.",
+  trialStatSteps: "steps done",
+  trialStatComp: "competitors",
+  trialStatActions: "actions done",
+  trialStatMsg: "messages left",
+  trialBilan: "See my project summary",
+  keepCta: "Keep my project",
   plans: "See plans",
   week: "This week",
   steps: (n) => `${n} step${n > 1 ? "s" : ""}`,
@@ -104,6 +152,7 @@ export function HomeClient({
   firstName,
   weather,
   trialDaysLeft,
+  trialStats = null,
   projects,
   maxIdeas,
   locksReady,
@@ -115,6 +164,7 @@ export function HomeClient({
   firstName: string;
   weather: Weather | null;
   trialDaysLeft: number | null;
+  trialStats?: { steps: number; competitors: number; city: string; actions: number; messagesLeft: number; endsAt: string } | null;
   projects: HistoryProject[];
   maxIdeas: number;
   locksReady: boolean;
@@ -125,6 +175,16 @@ export function HomeClient({
 }) {
   const en = useSiteLang() === "en";
   const t = en ? EN : FR;
+  // Heure de fin calculée dans le navigateur (heure locale du client), après
+  // l'affichage, pour éviter un écart avec la page préparée par le serveur.
+  const [trialEnd, setTrialEnd] = useState<{ text: string; elapsed: number } | null>(null);
+  useEffect(() => {
+    if (!trialStats?.endsAt) return;
+    const upd = () => setTrialEnd({ text: trialEndText(trialStats.endsAt, en ? "en" : "fr"), elapsed: trialElapsed(trialStats.endsAt) });
+    upd();
+    const id = setInterval(upd, 60_000);
+    return () => clearInterval(id);
+  }, [trialStats?.endsAt, en]);
   const locale = en ? "en-GB" : "fr-FR";
   const [now, setNow] = useState<Date | null>(null);
   const [sheet, setSheet] = useState<"activity" | "settings" | null>(null);
@@ -285,12 +345,36 @@ export function HomeClient({
       </section>
 
       {trialDaysLeft !== null && (
-        <div className="hm-trial">
-          <div>
-            <b>{t.trial(trialDaysLeft)}</b>
-            <p>{t.trialText}</p>
-          </div>
-          <Link href="/pricing" className="hm-trial-b">{t.plans}</Link>
+        <div className="hm-trial2">
+          <Link href="/dashboard/bilan" className="hm-t2-top">
+            <b>{trialEnd ? t.trialEnds(trialEnd.text) : t.trial(trialDaysLeft)}</b>
+            <p>{t.trialKeep}</p>
+            {trialStats && (
+              <>
+                <span className="hm-t2-bar">
+                  <i style={{ width: `${Math.round((trialEnd?.elapsed ?? 0) * 100)}%` }} />
+                </span>
+                <span className="hm-t2-stats">
+                  {[
+                    [trialStats.steps, t.trialStatSteps],
+                    [trialStats.competitors, t.trialStatComp],
+                    [trialStats.actions, t.trialStatActions],
+                    [trialStats.messagesLeft, t.trialStatMsg],
+                  ].map(([v, l]) => (
+                    <span key={String(l)}>
+                      <b>{v}</b>
+                      <small>{l}</small>
+                    </span>
+                  ))}
+                </span>
+              </>
+            )}
+            <span className="hm-t2-link">
+              {t.trialBilan}
+              <span aria-hidden>›</span>
+            </span>
+          </Link>
+          <Link href="/pricing" className="hm-trial-b">{t.keepCta}</Link>
         </div>
       )}
 
@@ -544,7 +628,19 @@ function Styles() {
 .hm-time{font-size:clamp(84px,17vw,150px);font-weight:200;letter-spacing:-.04em;line-height:1;margin-top:4px;background:linear-gradient(180deg,var(--text),rgba(var(--line-rgb),.75));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
 .hm-hello{font-size:19px;margin-top:14px;font-weight:600}
 .hm-weather{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:7px 14px;border-radius:999px;background:rgba(var(--panel-rgb),.72);backdrop-filter:blur(14px);border:1px solid var(--border);font-size:14px;color:var(--text-soft,var(--text))}
+.hm-trial2{display:flex;flex-direction:column;gap:10px;background:linear-gradient(135deg,rgba(var(--line-rgb),.12),rgba(var(--line2-rgb),.1)),var(--panel);border:1px solid var(--border);border-radius:22px;padding:16px}
+.hm-t2-top{display:block;color:var(--text);text-decoration:none}
+.hm-t2-top>b{font-size:17px;letter-spacing:-.01em}.hm-t2-top>p{font-size:13.5px;color:var(--text-soft,var(--text));margin-top:3px}
+.hm-t2-bar{display:block;height:5px;border-radius:99px;background:rgba(var(--tint-rgb),.12);margin:14px 0 12px;overflow:hidden}
+.hm-t2-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--line),var(--line2))}
+.hm-t2-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hm-t2-stats>span{display:grid;gap:2px;text-align:center;padding:10px 4px;border-radius:12px;background:rgba(var(--tint-rgb),.05);border:1px solid var(--border)}
+.hm-t2-stats b{font-size:18px}.hm-t2-stats small{font-size:11px;color:var(--muted)}
+.hm-t2-link{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13.5px;font-weight:600}
 .hm-trial{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,rgba(var(--line-rgb),.16),rgba(var(--line2-rgb),.14)),var(--panel);border:1px solid rgba(var(--line-rgb),.35);border-radius:22px;padding:14px 16px;margin-bottom:12px}
+.hm-keep{list-style:none;display:grid;gap:5px;margin-top:9px}
+.hm-keep li{font-size:13px;color:var(--text-soft);padding-left:15px;position:relative}
+.hm-keep li::before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:50%;background:var(--line)}
 .hm-trial b{font-size:15px}.hm-trial p{font-size:13px;color:var(--text-soft,var(--text));margin-top:2px}
 .hm-trial-b{background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none;text-align:center}
 .hm-widgets{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}

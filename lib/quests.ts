@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { generateQuestBatch, type Track } from "./ai/quest-generator";
 import type { SchemaResult } from "./ai/schema-generator";
-import { TRIAL_MAX_QUESTS_PER_TRACK, TRIAL_TOKEN_LIMIT } from "./trial";
+import { TRIAL_TOKEN_LIMIT } from "./trial";
 import { tokenLimitFor } from "./entitlements";
 import { reserveAiTokens } from "./usage";
 import { countTokens } from "./ai-usage";
@@ -51,10 +51,9 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
     where: { id: ideaId },
     select: { user: true },
   });
-  if (owner?.user?.subscriptionStatus === "TRIAL") {
-    const generatedOnTrack = await db.quest.count({ where: { ideaId, track } });
-    if (generatedOnTrack >= TRIAL_MAX_QUESTS_PER_TRACK) return;
-  }
+  // Essai (23/12) : aucune action générée par l'IA. Les 3 actions de l'essai
+  // sont tirées du plan, sans IA (ensureTrialActions plus bas).
+  if (owner?.user?.subscriptionStatus === "TRIAL") return;
 
   // Deuxième filet de sécurité, indépendant du reste : quoi qu'il arrive
   // (préchargement de lien non corrigé, onglet dupliqué, futur bug qu'on
@@ -182,4 +181,31 @@ export async function ensureNextBatchForQuestTrack(questId: string) {
   if (goals.length === 0 && quest.idea.finalGoal) goals.push(quest.idea.finalGoal);
   if (goals.length === 0) return;
   await ensureTrackBatch(quest.ideaId, schema, quest.track as Track, goals);
+}
+
+// Essai gratuit (23/12) : 3 actions tirées des premières étapes du plan, SANS
+// appel à l'IA, créées une seule fois. Renvoie aussi les 2 étapes suivantes,
+// montrées floutées (« Demain, avec Starter »).
+export async function ensureTrialActions(
+  ideaId: string,
+  schema: SchemaResult
+): Promise<{ title: string; track: Track }[]> {
+  const todos = (schema.nodes ?? []).filter((n) => n.type === "todo" && typeof n.label === "string" && n.label.trim());
+  const trackOf = (i: number): Track => (i % 2 === 0 ? "technique" : "marketing");
+  const existing = await db.quest.count({ where: { ideaId } });
+  if (existing === 0) {
+    for (const [i, n] of todos.slice(0, 3).entries()) {
+      await db.quest.create({
+        data: {
+          ideaId,
+          track: trackOf(i),
+          stageLabel: "Essai",
+          title: n.label.trim().slice(0, 200),
+          detail: [n.comment, n.detail].filter((x) => typeof x === "string" && x.trim()).join("\n\n").slice(0, 3000),
+          order: i,
+        },
+      });
+    }
+  }
+  return todos.slice(3, 5).map((n, i) => ({ title: n.label.trim().slice(0, 200), track: trackOf(i + 3) }));
 }

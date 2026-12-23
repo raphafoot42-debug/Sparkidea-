@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { trialMapView } from "@/lib/trial-map";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -91,5 +92,5 @@ export async function POST(req: NextRequest) {
   });
   await touchActivity(idea.id);
 
-  return NextResponse.json({ schema: schemaForClient(schema, tierLevelFor(user)), added });
+  return NextResponse.json({ schema: user.subscriptionStatus === "TRIAL" ? trialMapView(schemaForClient(schema, tierLevelFor(user))) : schemaForClient(schema, tierLevelFor(user)), added });
 }

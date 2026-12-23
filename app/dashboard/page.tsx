@@ -17,7 +17,7 @@ import { QuestChatClient } from "@/components/QuestChatClient";
 import { canExportPdf } from "@/lib/plan-limits";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth } from "@/lib/usage";
-import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { MarketScan, WithMarket } from "@/lib/market-types";
@@ -27,6 +27,8 @@ import type { NewsFeed } from "@/lib/news-types";
 import { isWatchDue, marketRightsFor } from "@/lib/market-watch";
 import { ReadOnlyPlan } from "@/components/ReadOnlyPlan";
 import { NEWS_RIGHTS, schemaForClient, tierLevelFor } from "@/lib/plan-rights";
+import { trialMapView } from "@/lib/trial-map";
+import { TrialUpsell } from "@/components/TrialUpsell";
 
 export default async function DashboardPage({
   searchParams,
@@ -46,7 +48,6 @@ export default async function DashboardPage({
         <meta httpEquiv="refresh" content={`3;url=/dashboard?payment=success&n=${waitTries + 1}`} />
         <AnimatedGrid intensity="discrete" />
         <div className="panel" style={{ position: "relative", zIndex: 2, maxWidth: 440, padding: "28px 24px", textAlign: "center" }}>
-          <div style={{ fontSize: 28, marginBottom: 8 }}>✅</div>
           <h1 style={{ fontSize: 19, fontWeight: 700, marginBottom: 8 }}>Paiement reçu, merci !</h1>
           <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>
             On active ton forfait, ça prend quelques secondes. Cette page se met à jour toute seule.
@@ -106,9 +107,10 @@ export default async function DashboardPage({
   // Pendant l'essai, le vrai plafond est celui de l'essai (compteur partagé
   // User.trialMessagesUsed), pas celui d'un forfait payant.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const aiMessageLimit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
+  // Essai : 8 messages en tout (lib/trial-messages.ts), pas des tokens.
+  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
   const aiUsedThisMonth = isTrial
-    ? user.trialMessagesUsed
+    ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id))
     : await countAiTokensThisMonth(user.id);
 
   if (allIdeas.length === 0) {
@@ -118,14 +120,13 @@ export default async function DashboardPage({
         <DrawerNav />
         <div style={{ position: "relative", zIndex: 2, padding: "80px 40px" }}>
           {user.subscriptionStatus === "TRIAL" && (
-            <TrialBanner trialStartedAt={user.trialStartedAt} trialMessagesUsed={user.trialMessagesUsed} />
+            <TrialBanner trialStartedAt={user.trialStartedAt} messagesLeft={Math.max(0, aiMessageLimit - aiUsedThisMonth)} />
           )}
           {/* Premier passage sans projet (par exemple, abonnement pris
               directement depuis les forfaits) : on le guide vers les mêmes
               questions que la page d'accueil, pour que son plan soit
               construit sur SON projet. */}
           <div className="panel" style={{ maxWidth: 560, margin: "40px auto 0", padding: "30px 26px", textAlign: "center" }}>
-            <div style={{ fontSize: 30, marginBottom: 8 }}>✨</div>
             <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>
               Bienvenue{user.firstName ? `, ${user.firstName}` : ""} !
             </h1>
@@ -169,7 +170,9 @@ export default async function DashboardPage({
 
   // Plan approfondi chiffré retiré si le forfait n'y donne pas droit : ce plan
   // part dans le navigateur (carte, PDF).
-  const schema = schemaForClient(JSON.parse(activeIdea.schemaData) as SchemaResult, tierLevelFor(user));
+  const clientSchema = schemaForClient(JSON.parse(activeIdea.schemaData) as SchemaResult, tierLevelFor(user));
+  // Essai : 3 étapes ouvertes, le reste de la carte verrouillé (lib/trial-map.ts).
+  const schema = user.subscriptionStatus === "TRIAL" ? trialMapView(clientSchema) : clientSchema;
 
   // Carte du projet : les actions rattachées à chaque étape (x/y faites).
   const stepQuests = await db.quest.findMany({
@@ -261,7 +264,7 @@ export default async function DashboardPage({
       >
         {user.subscriptionStatus === "TRIAL" && (
           <div style={{ width: "100%", maxWidth: 640 }}>
-            <TrialBanner trialStartedAt={user.trialStartedAt} trialMessagesUsed={user.trialMessagesUsed} />
+            <TrialBanner trialStartedAt={user.trialStartedAt} messagesLeft={Math.max(0, aiMessageLimit - aiUsedThisMonth)} />
           </div>
         )}
         {(marketWatch || newsWatch) && (
@@ -320,8 +323,16 @@ export default async function DashboardPage({
           canPdf={canExportPdf(user)}
           language={user.language}
           actionsByStep={actionsByStep}
+          trial={user.subscriptionStatus === "TRIAL"}
         />
       </div>
+
+      {/* Essai : ce que chaque forfait ajoute à la carte, puis les forfaits. */}
+      {isTrial && (
+        <div style={{ position: "relative", zIndex: 2, padding: "0 20px 60px" }}>
+          <TrialUpsell page="carte" />
+        </div>
+      )}
 
       {/* Assistant IA personnel du projet — flottant, toujours disponible
           ici, pas caché derrière un clic sur une action précise (avant,
@@ -331,7 +342,7 @@ export default async function DashboardPage({
       <QuestChatClient
         ideaId={activeIdea.id}
         projectTitle={schema.projectTitle ?? activeIdea.title}
-        quota={{ used: aiUsedThisMonth, limit: aiMessageLimit }}
+        quota={{ used: aiUsedThisMonth, limit: aiMessageLimit, trial: isTrial }}
         firstName={user.firstName ?? undefined}
         tier={tierLevelFor(user)}
         language={user.language}

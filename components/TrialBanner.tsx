@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { trialMsRemaining, trialTokensRemaining } from "@/lib/trial";
-import { formatTokensShort } from "@/lib/plan-limits";
+import { trialMsRemaining } from "@/lib/trial";
+import { useSiteLang } from "./LangProvider";
 
 type Props = {
   trialStartedAt: Date | null;
-  trialMessagesUsed: number;
+  // Messages de l'essai qui restent (8 en tout, lib/trial-messages.ts).
+  messagesLeft: number;
 };
 
 // Affiché uniquement pour un utilisateur en essai gratuit (subscriptionStatus
@@ -15,7 +16,8 @@ type Props = {
 // éviter un import inutile de lib/trial côté pages qui ne l'utilisent pas.
 // Client Component : le temps restant descend en direct (mis à jour chaque
 // minute), pas juste calculé une fois au chargement de la page.
-export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
+export function TrialBanner({ trialStartedAt, messagesLeft }: Props) {
+  const en = useSiteLang() === "en";
   const [msLeft, setMsLeft] = useState(() => trialMsRemaining({ trialStartedAt }));
 
   useEffect(() => {
@@ -31,8 +33,7 @@ export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
   // Plus de 24h restantes : "6 j 4 h" suffit ; en dernier jour, on repasse au
   // détail heures/minutes qui descend en direct.
   const timeLabel =
-    daysLeft >= 1 ? `${daysLeft} j ${hoursLeft} h` : `${hoursLeft}h${String(minutesLeft).padStart(2, "0")}`;
-  const tokensLeft = trialTokensRemaining(trialMessagesUsed);
+    daysLeft >= 1 ? `${daysLeft} ${en ? "d" : "j"} ${hoursLeft} h` : `${hoursLeft} h ${String(minutesLeft).padStart(2, "0")}`;
   const urgent = msLeft < 2 * 60 * 60 * 1000; // moins de 2h restantes
 
   return (
@@ -47,17 +48,16 @@ export function TrialBanner({ trialStartedAt, trialMessagesUsed }: Props) {
         padding: "12px 18px",
         marginBottom: 20,
         fontSize: 13,
-        border: `1px solid ${urgent ? "rgba(var(--danger-rgb), 0.45)" : "rgba(240,153,123,0.35)"}`,
+        border: `1px solid ${urgent ? "rgba(var(--danger-rgb), 0.45)" : "var(--border)"}`,
       }}
     >
       <span style={{ color: "var(--muted)" }}>
-        Essai gratuit — <strong style={{ color: urgent ? "var(--danger)" : "var(--text)" }}>
-          {timeLabel}
-        </strong>{" "}
-        restantes, <strong style={{ color: "var(--text)" }}>{formatTokensShort(tokensLeft)}</strong> tokens avec Spark restants
+        {en ? "Free trial" : "Essai gratuit"} · <strong style={{ color: urgent ? "var(--danger)" : "var(--text)" }}>{timeLabel}</strong>{" "}
+        {en ? "left" : "restants"} · <strong style={{ color: "var(--text)" }}>{messagesLeft}</strong>{" "}
+        {en ? (messagesLeft > 1 ? "messages left with Spark" : "message left with Spark") : messagesLeft > 1 ? "messages restants avec Spark" : "message restant avec Spark"}
       </span>
       <Link href="/pricing" className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
-        Passer à un forfait →
+        {en ? "Choose my plan" : "Choisir mon forfait"}
       </Link>
     </div>
   );

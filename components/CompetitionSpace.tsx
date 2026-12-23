@@ -1,5 +1,6 @@
 "use client";
 
+import { TrialUpsell } from "./TrialUpsell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type {
@@ -40,7 +41,7 @@ const SHORT_EVENT: Record<string, string> = {
   radiation: "Radiée",
 };
 type Chip = "menace" | "proches" | "nouvelles" | "annonce";
-const PLAN_NAMES = ["Starter", "Pro", "Élite", "Dès 150 €", "VIP dès 250 €"];
+const PLAN_NAMES = ["Starter", "Pro", "Élite", "Veille", "VIP"];
 
 function fr(n: number): string {
   return n.toLocaleString("fr-FR");
@@ -153,6 +154,7 @@ export function CompetitionSpace({
   photosEnabled,
   initialDifferentiators,
   isTrial,
+  trialNear = null,
 }: {
   ideaId: string;
   projectTitle: string;
@@ -162,6 +164,8 @@ export function CompetitionSpace({
   photosEnabled: boolean;
   initialDifferentiators: Differentiator[];
   isTrial: boolean;
+  // Essai : nombre réel de concurrents à moins de 1 km (seuls 3 sont envoyés).
+  trialNear?: number | null;
 }) {
   const [market, setMarket] = useState<MarketScan | null>(initialMarket);
   const [nextAt, setNextAt] = useState<string | null>(initialNextRefreshAt);
@@ -332,7 +336,7 @@ export function CompetitionSpace({
         </div>
         <div className="cs-fig">
           <span>À moins de 1 km</span>
-          <b>{ref ? fr(counts.near) : "—"}</b>
+          <b>{ref ? fr(isTrial && trialNear !== null ? trialNear : counts.near) : "—"}</b>
           <small>{market.home ? "de ton local" : `du centre de ${market.city}`}</small>
         </div>
         <div className="cs-fig">
@@ -418,6 +422,24 @@ export function CompetitionSpace({
                     </tr>
                   );
                 })}
+                {isTrial &&
+                  !needle &&
+                  Array.from({ length: Math.max(0, Math.min(5, cityTotal - ranked.length)) }).map((_, i) => (
+                    <tr key={`lk${i}`} className="cs-lockrow" aria-hidden onClick={() => (window.location.href = "/pricing")}>
+                      <td>
+                        <div className="cs-ent">
+                          <span className="cs-av">··</span>
+                          <span>
+                            <b>Entreprise déjà trouvée</b>
+                            <small>Adresse dans ta ville</small>
+                          </span>
+                        </div>
+                      </td>
+                      <td>Moyenne</td>
+                      {photosEnabled && <td>—</td>}
+                      <td className="r">0,0 km</td>
+                    </tr>
+                  ))}
                 {list.length === 0 && (
                   <tr className="empty">
                     <td colSpan={photosEnabled ? 4 : 3}>Aucune entreprise ne correspond.</td>
@@ -426,6 +448,16 @@ export function CompetitionSpace({
               </tbody>
             </table>
           </div>
+          {isTrial ? (
+            <div className="cs-foot">
+              <span>
+                {fr(ranked.length)} affichées sur {fr(cityTotal)} · les {fr(Math.max(0, cityTotal - ranked.length))} autres sont déjà trouvées
+              </span>
+              <a href="/pricing" className="btn-secondary cs-sm" style={{ textDecoration: "none" }}>
+                Voir les {fr(cityTotal)} · Starter
+              </a>
+            </div>
+          ) : (
           <div className="cs-foot">
             <span>
               {Math.min(shown, list.length)} affichées sur {fr(list.length)}
@@ -437,6 +469,7 @@ export function CompetitionSpace({
               </button>
             )}
           </div>
+          )}
         </section>
 
         <section className="cs-card cs-mapcard">
@@ -445,9 +478,17 @@ export function CompetitionSpace({
             <p>{market.home ? "Ton local et les entreprises autour." : `Centre de ${market.city} et les entreprises autour.`}</p>
           </div>
           {mapPoints.length > 0 ? (
-            <div className="cs-mini" onClick={() => setMapOpen(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setMapOpen(true)}>
+            <div
+              className="cs-mini"
+              onClick={() => (isTrial ? (window.location.href = "/pricing") : setMapOpen(true))}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && (isTrial ? (window.location.href = "/pricing") : setMapOpen(true))}
+            >
               {!mapOpen && <CompetitorMap points={mapPoints} reference={ref} referenceLabel={refLabel} interactive={false} height={300} />}
-              <span className="cs-mini-btn"><Icon d={I.expand} size={14} /> Ouvrir la carte</span>
+              <span className="cs-mini-btn">
+                <Icon d={I.expand} size={14} /> {isTrial ? "Ouvrir la carte de la ville · Starter" : "Ouvrir la carte"}
+              </span>
             </div>
           ) : (
             <div className="cs-nomap">Positions GPS pas encore disponibles pour cette recherche.</div>
@@ -459,9 +500,9 @@ export function CompetitionSpace({
         </section>
       </div>
 
-      <UniqueIdeas ideaId={ideaId} market={market} initialDifferentiators={initialDifferentiators} />
+      {!isTrial && <UniqueIdeas ideaId={ideaId} market={market} initialDifferentiators={initialDifferentiators} />}
 
-      <PlansStrip level={isTrial ? -1 : level} />
+      {isTrial ? <TrialUpsell page="concurrence" /> : <PlansStrip level={level} />}
 
       <p className="cs-src">
         Données issues de l&apos;annuaire officiel des entreprises, de l&apos;INSEE et du BODACC
@@ -1262,6 +1303,7 @@ const CSS = `
 .cs-sm{font-size:12.5px!important;padding:6px 12px!important}
 .cs-mini{position:relative;margin:0 16px;cursor:pointer;border-radius:12px}
 .cs-mini .cm-wrap{pointer-events:none}
+.cs-lockrow td{filter:blur(5px);user-select:none}.cs-lockrow{cursor:pointer}
 .cs-mini-btn{position:absolute;right:10px;top:10px;z-index:500;display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:6px 10px;border-radius:9px;background:rgba(var(--panel-rgb),.92);border:1px solid var(--border)}
 .cs-nomap{margin:0 16px;padding:40px 16px;text-align:center;font-size:13px;color:var(--muted);border:1px dashed var(--border);border-radius:12px}
 .cs-legend{display:flex;gap:16px;padding:10px 16px 4px;font-size:12px;color:var(--muted)}

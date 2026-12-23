@@ -387,3 +387,28 @@ Format exact (JSON seul) :
     ...(advanced ? { advanced } : {}),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Essai gratuit (23/12) : l'aperçu du business plan ne montre que les NOMS des
+// postes (budget de départ et charges du mois), montants verrouillés. Plus de
+// plan complet payé pour n'en montrer que les titres : un petit appel Haiku
+// suffit (environ 0,2 centime).
+// ---------------------------------------------------------------------------
+export async function generateBpPreview(schema: SchemaResult, rawInput: string, language?: string | null): Promise<{ budgetPostes: string[]; chargesPostes: string[] }> {
+  const message = await anthropic.messages.create({
+    model: "claude-haiku-5-5",
+    max_tokens: 1500,
+    system:
+      "Tu prépares l'aperçu d'un business plan pour un créateur d'entreprise en France. Donne seulement les NOMS des postes, sans montants. " +
+      'Réponds uniquement avec ce JSON : {"budgetPostes": ["6 à 9 postes du budget de départ, précis pour CE projet"], "chargesPostes": ["4 à 7 charges mensuelles, précises pour CE projet"]}' +
+      replyLanguageLine(language),
+    messages: [{ role: "user", content: `Projet : ${schema.projectTitle}\n${rawInput.slice(0, 1500)}` }],
+  });
+  const parsed = z
+    .object({ budgetPostes: z.array(z.string()).min(1), chargesPostes: z.array(z.string()).min(1) })
+    .parse(lastJson(textOf(message.content)));
+  return {
+    budgetPostes: parsed.budgetPostes.slice(0, 9).map((p) => p.slice(0, 80)),
+    chargesPostes: parsed.chargesPostes.slice(0, 7).map((p) => p.slice(0, 80)),
+  };
+}

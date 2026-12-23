@@ -13,6 +13,7 @@ type Props = {
   canPdf?: boolean;
   language?: string | null;
   actionsByStep?: Record<string, { title: string; done: boolean }[]>;
+  trial?: boolean;
 };
 
 // La Carte du projet, branchée à l'IA, isolée sur ce projet précis (ideaId).

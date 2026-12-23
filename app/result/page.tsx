@@ -9,6 +9,7 @@ import { recommendPlan } from "@/lib/recommend-plan";
 import { MarketPanel } from "@/components/MarketPanel";
 import type { WithMarket } from "@/lib/market-types";
 import { RefinePanel, type QaTurn, type RefineUpdate } from "@/components/RefinePanel";
+import { FreeShowcase } from "@/components/FreeShowcase";
 
 export default function ResultPage() {
   const router = useRouter();
@@ -160,6 +161,7 @@ export default function ResultPage() {
           bottom: narrow ? 12 : 16,
           zIndex: 16,
           display: "flex",
+          flexWrap: "wrap",
           gap: 8,
           justifyContent: "center",
           pointerEvents: "none",
@@ -171,13 +173,19 @@ export default function ResultPage() {
           className="btn-secondary"
           style={{ borderRadius: 999, fontSize: 12.5, whiteSpace: "nowrap", pointerEvents: "auto" }}
         >
-          ☰ Lire mon plan
+          Lire mon plan
         </button>
         <MarketPanel
           market={(schema as SchemaResult & WithMarket).market}
           onUnlock={handleVoirPlus}
           compact
           buttonStyle={{ whiteSpace: "nowrap", pointerEvents: "auto" }}
+        />
+        <FreeShowcase
+          schema={schema}
+          market={(schema as SchemaResult & WithMarket).market}
+          onUnlock={handleVoirPlus}
+          buttonStyle={{ whiteSpace: "nowrap", pointerEvents: "auto", borderColor: "rgba(var(--line-rgb), 0.55)" }}
         />
       </div>
 
@@ -349,7 +357,7 @@ function PlanListView({
               )}
               {n.locked && (
                 <div style={{ fontSize: 12.5, color: "var(--line)", marginTop: 10 }}>
-                  🔒{" "}
+                  {" "}
                   {n.lockedSteps && n.lockedSteps > 0
                     ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} déjà prête${n.lockedSteps > 1 ? "s" : ""}${n.lockedLinks ? ` · ${n.lockedLinks} lien${n.lockedLinks > 1 ? "s" : ""} officiel${n.lockedLinks > 1 ? "s" : ""}` : ""}`
                     : "La suite est déjà prête"}

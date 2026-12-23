@@ -26,7 +26,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Non connecté." }, { status: 401 });
   }
-  if (!hasDashboardAccess(user)) return NextResponse.json({ question: null });
+  // Essai : la carte ne pose pas de question générée par l'IA.
+  if (!hasDashboardAccess(user) || user.subscriptionStatus === "TRIAL") return NextResponse.json({ question: null });
   const parsed = BodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
 

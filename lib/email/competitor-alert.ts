@@ -61,7 +61,7 @@ export function buildCompetitorAlertEmail(params: {
       </p>
       ${
         n > 0
-          ? `<h3 style="font-size:15px;margin:18px 0 4px;">⚠️ ${escapeHtml(competitorsTitle)}</h3>
+          ? `<h3 style="font-size:15px;margin:18px 0 4px;">${escapeHtml(competitorsTitle)}</h3>
       <p style="font-size:13px;color:#666;margin:0 0 8px;">Déclaré${n > 1 ? "s" : ""} dans l'annuaire officiel sur ton activité${sinceFr ? `, depuis le ${sinceFr}` : ""}.</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;font-size:14px;">${rows}</table>
       ${n > 10 ? `<p style="font-size:13px;color:#666;">… et ${n - 10} autre${n - 10 > 1 ? "s" : ""} dans ton espace Concurrence.</p>` : ""}
@@ -70,7 +70,7 @@ export function buildCompetitorAlertEmail(params: {
       }
       ${
         m > 0
-          ? `<h3 style="font-size:15px;margin:22px 0 4px;">📜 ${escapeHtml(newsTitle)}</h3>
+          ? `<h3 style="font-size:15px;margin:22px 0 4px;">${escapeHtml(newsTitle)}</h3>
       <p style="font-size:13px;color:#666;margin:0 0 8px;">Règles, aides, obligations ou échéances publiées par l'administration.</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;font-size:14px;">${news
         .slice(0, 8)

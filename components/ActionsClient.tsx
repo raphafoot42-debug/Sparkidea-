@@ -1,5 +1,6 @@
 "use client";
 
+import { TrialUpsell } from "./TrialUpsell";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -33,6 +34,10 @@ type Props = {
   gift: { label: string } | null;
   foundDue: boolean;
   actions: ActionItem[];
+  // Essai gratuit (23/12) : 3 actions tirées du plan, sans IA ; les
+  // suivantes apparaissent floutées, avec un forfait.
+  trial?: boolean;
+  nextLocked?: { title: string; track: "marketing" | "technique" }[];
 };
 
 const EMPTY: ActionData = { v: 2, why: "", minutes: 0, steps: [], links: [], ok: "", spark: "", effort: "medium", label: "", result: null };
@@ -80,7 +85,7 @@ const Ext = () => (
   </svg>
 );
 
-export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, actions: initial }: Props) {
+export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, actions: initial, trial = false, nextLocked = [] }: Props) {
   const router = useRouter();
   const [actions, setActions] = useState(initial);
   const [filter, setFilter] = useState<"all" | "marketing" | "technique">("all");
@@ -235,7 +240,13 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
       <style>{CSS}</style>
       <div className="ac-eyebrow">{projectTitle}</div>
       <h1 className="ac-h1">Tes actions</h1>
-      <p className="ac-lead">{canSpark ? "Spark te propose des actions. Il peut en faire certaines pour toi." : "De nouvelles actions, chaque jour."}</p>
+      <p className="ac-lead">
+        {trial
+          ? "3 actions tirées de ton plan, pour démarrer."
+          : canSpark
+            ? "Spark te propose des actions. Il peut en faire certaines pour toi."
+            : "De nouvelles actions, chaque jour."}
+      </p>
 
       <div className="ac-stats">
         <div className="ac-stat"><span>Faites</span><b>{done.length}</b></div>
@@ -253,10 +264,33 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
           ))}
         </div>
       </div>
-      {shownToday.length > 0 ? (
-        <div className="ac-grid">{shownToday.map((a) => tile(a, false))}</div>
+      {shownToday.length > 0 || (trial && nextLocked.length > 0) ? (
+        <div className="ac-grid">
+          {shownToday.map((a) => tile(a, false))}
+          {trial &&
+            nextLocked
+              .filter((n) => filter === "all" || n.track === filter)
+              .map((n, i) => (
+                <a key={i} href="/pricing" className="ac-tile ac-locked">
+                  <span className="ac-pill">
+                    <span className="ac-dot" />
+                    {TRACK[n.track]}
+                  </span>
+                  <span className="ac-tt ac-blur" aria-hidden>
+                    {n.title}
+                  </span>
+                  <span className="ac-meta">
+                    <span>Demain, avec Starter</span>
+                  </span>
+                </a>
+              ))}
+        </div>
       ) : (
-        <p className="ac-empty">Tout est fait pour aujourd&apos;hui. De nouvelles actions arrivent.</p>
+        <p className="ac-empty">
+          {trial
+            ? "Tu as fait les actions de ton essai. Avec un forfait, de nouvelles actions chaque jour."
+            : "Tout est fait pour aujourd'hui. De nouvelles actions arrivent."}
+        </p>
       )}
 
       {canSpark && found.length > 0 && (
@@ -291,6 +325,8 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
           </div>
         </>
       )}
+
+      {trial && <TrialUpsell page="actions" />}
 
       {open && (
         <div className="ac-veil" onClick={(e) => e.target === e.currentTarget && setOpenId(null)}>
@@ -517,6 +553,8 @@ const CSS = `
 .ac-seg button{border:none;background:transparent;font-size:13px;font-weight:500;padding:5px 12px;border-radius:7px}
 .ac-seg button.on{background:rgba(var(--tint-rgb),.14)}
 .ac-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.ac-locked{text-decoration:none;color:var(--text)}
+.ac-blur{filter:blur(5px);user-select:none}
 .ac-tile{text-align:left;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:14px 15px 13px;min-height:122px;display:flex;flex-direction:column;align-items:flex-start;transition:transform .15s,border-color .15s}
 .ac-tile:hover{border-color:rgba(var(--tint-rgb),.18)}
 .ac-tile:active{transform:scale(.97)}

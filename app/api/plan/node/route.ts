@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { clearStalePending } from "@/lib/action-data";
 import { db } from "@/lib/db";
-import { hasDashboardAccess, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { hasDashboardAccess, TRIAL_TOKEN_LIMIT, trialLockedText } from "@/lib/trial";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { reserveAiTokens } from "@/lib/usage";
 import { countTokens } from "@/lib/ai-usage";
@@ -41,6 +41,9 @@ export async function POST(req: NextRequest) {
   }
   if (!hasDashboardAccess(user)) {
     return NextResponse.json({ error: "Ton abonnement est terminé : cette fonction est en pause." }, { status: 403 });
+  }
+  if (user.subscriptionStatus === "TRIAL") {
+    return NextResponse.json({ error: trialLockedText(user.language), trialLocked: true, upgrade: true }, { status: 403 });
   }
 
   const parsed = BodySchema.safeParse(await req.json().catch(() => null));

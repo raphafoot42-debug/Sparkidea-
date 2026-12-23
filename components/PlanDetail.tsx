@@ -123,7 +123,7 @@ export function LockedLinksNote({ count }: { count?: number }) {
       }}
     >
       <div style={{ fontSize: 11, color: "var(--line)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>
-        🔒 Liens officiels
+        Liens officiels
       </div>
       <div style={{ fontSize: 14, lineHeight: 1.6, color: "var(--muted)" }}>
         {count > 1 ? `${count} pages officielles choisies pour cette étape t'attendent` : "Une page officielle choisie pour cette étape t'attend"} dans ton plan complet.

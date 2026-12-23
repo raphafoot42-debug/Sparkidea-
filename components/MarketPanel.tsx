@@ -46,8 +46,8 @@ export function MarketPanel({
         style={{ borderRadius: 999, fontSize: 12.5, ...buttonStyle }}
       >
         {compact
-          ? `🔎 ${plural(firstTotal, "entreprise déjà là", "entreprises déjà là")}`
-          : `🔎 Concurrence réelle · ${plural(firstTotal, "entreprise", "entreprises")} à ${market.city}`}
+          ? `${plural(firstTotal, "entreprise déjà là", "entreprises déjà là")}`
+          : `Concurrence réelle · ${plural(firstTotal, "entreprise", "entreprises")} à ${market.city}`}
       </button>
 
       {open && (
@@ -113,8 +113,8 @@ export function MarketPanel({
                         lineHeight: 1.55,
                       }}
                     >
-                      🔒 {gi === 0 && group.items.length > 0 ? "Exemple pris au hasard, pas forcément le plus proche. " : ""}
-                      La liste détaillée, avec les noms et les adresses, est déjà prête pour toi.
+                      {gi === 0 && group.items.length > 0 ? `${plural(group.items.length, "exemple", "exemples")} sur ${group.total}. ` : ""}
+                      La liste complète, avec les noms, les adresses et la carte, est déjà prête pour toi.
                     </div>
                   )}
 

@@ -58,14 +58,14 @@ function unseal(sealed: string): SealedDetails | null {
 // Version gratuite de la concurrence : les totaux réels de chaque groupe,
 // mais UN seul exemple (le dernier de la première liste, donc pas forcément
 // le plus proche ni le plus pertinent). Le reste part dans l'enveloppe.
-// Concurrence gratuite : seulement les NOMBRES (combien d'entreprises sont
-// déjà là). Aucun nom ni adresse : c'est réservé aux inscrits (décidé avec
-// Raphaël le 05/12, avant on montrait un exemple réel).
+// Concurrence gratuite (23/12, Raphaël) : les NOMBRES réels de chaque groupe
+// et 3 vraies entreprises du premier groupe, pour qu'il voie que c'est réel.
+// Le reste (noms, adresses, carte) est réservé aux inscrits.
 function freeMarket(market: MarketScan): MarketScan {
   return {
     ...market,
     locked: true,
-    groups: market.groups.map((g) => ({ ...g, items: [] })),
+    groups: market.groups.map((g, i) => ({ ...g, items: i === 0 ? g.items.slice(0, 3) : [] })),
   };
 }
 

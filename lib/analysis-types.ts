@@ -113,3 +113,40 @@ export function analysisForLevel(a: AnalysisV2, level: AnalysisLevel): AnalysisV
     progress: a.progress,
   };
 }
+
+// Essai gratuit (23/12) : l'analyse montrée pendant l'essai, tirée du plan
+// déjà fait (notes des critères, risques, première étape), SANS appel à l'IA.
+type PlanNode = { type?: string; label?: string; comment?: string };
+type PlanCriteria = Record<string, { score?: number; note?: string }>;
+function shortTitle(note: string): string {
+  const first = note.split(/[:.;]/)[0].trim();
+  return first.length > 90 ? first.slice(0, 88).trimEnd() + "…" : first;
+}
+export function trialAnalysisFromSchema(schema: { nodes?: PlanNode[]; criteria?: PlanCriteria }): AnalysisV2 {
+  const nodes = (schema.nodes ?? []).filter((n) => typeof n.label === "string" && n.label.trim());
+  const crit = Object.values(schema.criteria ?? {})
+    .filter((c) => typeof c?.note === "string" && c.note.trim() && typeof c.score === "number")
+    .sort((a, b) => (b.score as number) - (a.score as number));
+  const fromCrit = (c: { note?: string }): Point => ({ title: shortTitle(c.note as string), why: [c.note as string], todo: "", method: [] });
+  const risks = nodes.filter((n) => n.type === "risk").slice(0, 2);
+  const first = nodes.find((n) => n.type === "todo");
+  return {
+    v: 2,
+    level: 0,
+    schemaHash: "trial",
+    generatedAt: new Date().toISOString(),
+    forces: crit.slice(0, 2).map(fromCrit),
+    freins: risks.length
+      ? risks.map((n) => ({ title: (n.label as string).trim(), why: typeof n.comment === "string" && n.comment ? [n.comment] : [], todo: "", method: [] }))
+      : crit.slice(-2).reverse().map(fromCrit),
+    priority: first
+      ? { title: (first.label as string).trim(), detail: typeof first.comment === "string" ? first.comment : "", track: "technique" }
+      : { title: "", detail: "", track: "technique" },
+    goal: null,
+    tests: [],
+    sections: [],
+    report: [],
+    sources: [],
+    links: [],
+  };
+}

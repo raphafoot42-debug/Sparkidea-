@@ -14,7 +14,10 @@ export const TRIAL_DURATION_MS = TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
 // 80 000 tokens (19/12, avant : 12 messages) : à peu près le même coût d'IA,
 // moins de 50 centimes par essai. Compteur : User.trialMessagesUsed, qui
 // compte désormais des tokens (nom de colonne gardé pour ne rien casser).
-export const TRIAL_TOKEN_LIMIT = 80_000;
+// 23/12 : l'essai compte maintenant 8 MESSAGES (lib/trial-messages.ts). Ce
+// plafond en tokens reste en filet de sécurité, assez haut pour ne jamais
+// couper avant le 8e message : au pire environ 0,40 € par essai.
+export const TRIAL_TOKEN_LIMIT = 120_000;
 // Plafond d'actions générées PAR PISTE (marketing / technique) pendant l'essai.
 // Chaque nouveau lot d'actions est un appel IA payant (~4 centimes) qui ne
 // passe pas par le compteur de messages : sans plafond, un utilisateur très
@@ -22,6 +25,9 @@ export const TRIAL_TOKEN_LIMIT = 80_000;
 // Un lot contient 1 à 5 actions : 6 par piste = environ 2 lots par piste
 // (10 avant le 14/12, réduit avec l'essai de 4 jours).
 export const TRIAL_MAX_QUESTS_PER_TRACK = 6;
+// Messages avec Spark pendant tout l'essai (23/12), partagés entre Spark et
+// la carte du projet. Compteur : lib/trial-messages.ts.
+export const TRIAL_MESSAGE_LIMIT = 8;
 
 type TrialUser = {
   subscriptionStatus: string;
@@ -49,4 +55,12 @@ export function trialMsRemaining(user: Pick<TrialUser, "trialStartedAt">): numbe
 
 export function trialTokensRemaining(trialTokensUsed: number): number {
   return Math.max(0, TRIAL_TOKEN_LIMIT - trialTokensUsed);
+}
+
+// Pendant l'essai, seuls les 8 messages de Spark appellent l'IA (voir
+// lib/trial-messages.ts). Tout le reste répond ce message, sans rien coûter.
+export function trialLockedText(language?: string | null): string {
+  return language === "en"
+    ? "Included with a plan. During your free trial, Spark answers your 8 messages."
+    : "Inclus avec un forfait. Pendant ton essai, Spark répond à tes 8 messages.";
 }

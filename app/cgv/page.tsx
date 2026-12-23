@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LEGAL_INFO, contactLine } from "@/lib/legal-info";
 import { MAX_IDEAS, PLAN_CATALOG, PLAN_PRICES, AI_TOKEN_LIMITS, formatEuro, tokensPerMonthLabel, type PlanKey } from "@/lib/plan-limits";
-import { TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import {
   CUSTOM_ANNUAL_PAID_MONTHS,
   CUSTOM_MAX_EUROS,
@@ -51,7 +51,7 @@ export default function CgvPage() {
         {
           title: "3. Essai gratuit",
           paragraphs: [
-            `Un essai gratuit de ${TRIAL_DURATION_DAYS} jours est proposé à l'inscription, sans carte bancaire : 1 projet et ${TRIAL_TOKEN_LIMIT.toLocaleString("fr-FR")} tokens avec Spark. À la fin de l'essai, l'accès au tableau de bord nécessite un abonnement. Aucun paiement n'est prélevé automatiquement à la fin de l'essai.`,
+            `Un essai gratuit de ${TRIAL_DURATION_DAYS} jours est proposé à l'inscription, sans carte bancaire : 1 projet, un aperçu de chaque espace et ${TRIAL_MESSAGE_LIMIT} messages avec Spark. À la fin de l'essai, l'accès au tableau de bord nécessite un abonnement. Aucun paiement n'est prélevé automatiquement à la fin de l'essai.`,
             "Un seul essai est accordé par appareil, avec une limite par réseau, afin d'éviter les abus.",
           ],
         },

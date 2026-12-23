@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { hasDashboardAccess } from "@/lib/trial";
+import { hasDashboardAccess, trialLockedText } from "@/lib/trial";
 import { clearStalePending } from "@/lib/action-data";
 import { db } from "@/lib/db";
 import { advanceProjectLevel, computeGlobalProgress } from "@/lib/progress";
@@ -23,6 +23,9 @@ export async function GET(req: NextRequest) {
   // appelées directement sans passer par le site.
   if (!hasDashboardAccess(user)) {
     return NextResponse.json({ error: "Ton abonnement est terminé : cette fonction est en pause." }, { status: 403 });
+  }
+  if (user.subscriptionStatus === "TRIAL") {
+    return NextResponse.json({ error: trialLockedText(user.language), trialLocked: true, upgrade: true }, { status: 403 });
   }
 
   const ideaId = req.nextUrl.searchParams.get("ideaId");
@@ -74,6 +77,9 @@ export async function POST(req: NextRequest) {
   // appelées directement sans passer par le site.
   if (!hasDashboardAccess(user)) {
     return NextResponse.json({ error: "Ton abonnement est terminé : cette fonction est en pause." }, { status: 403 });
+  }
+  if (user.subscriptionStatus === "TRIAL") {
+    return NextResponse.json({ error: trialLockedText(user.language), trialLocked: true, upgrade: true }, { status: 403 });
   }
 
   const parsed = PostSchema.safeParse(await req.json().catch(() => null));

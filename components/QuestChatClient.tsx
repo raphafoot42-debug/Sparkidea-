@@ -214,7 +214,7 @@ export function QuestChatClient({
 }: {
   ideaId: string;
   projectTitle: string;
-  quota: { used: number; limit: number };
+  quota: { used: number; limit: number; trial?: boolean };
   firstName?: string;
   tier?: TierLevel;
   language?: string;
@@ -635,7 +635,7 @@ export function QuestChatClient({
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, position: "relative" }}>
           <span style={{ fontSize: 10, color: "var(--muted)" }}>
-            {formatTokensShort(quota.used)} / {formatTokensShort(quota.limit)} tokens
+            {quota.trial ? `${Math.max(0, quota.limit - quota.used)} messages restants sur ${quota.limit}` : `${formatTokensShort(quota.used)} / ${formatTokensShort(quota.limit)} tokens`}
           </span>
           <>
             <button

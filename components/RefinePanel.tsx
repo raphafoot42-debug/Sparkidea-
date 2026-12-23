@@ -5,8 +5,10 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // Panneau « Affine ton plan » : le visiteur voit déjà son plan ; l'IA lui pose
 // les questions essentielles qui restent (4 au total avec celle de l'accueil),
-// puis 2 choix où elle propose le meilleur. Chaque réponse redessine le plan
-// (/api/refine) et on MONTRE que l'IA travaille pendant ce temps.
+// puis 2 choix où elle propose le meilleur. Depuis le 23/12, les réponses
+// sont notées et le plan est redessiné UNE fois avec toutes (à la fin, ou
+// quand le visiteur touche « Mettre à jour mon plan ») : le gratuit coûte
+// beaucoup moins cher. On MONTRE que l'IA travaille pendant la mise à jour.
 
 export type QaTurn = { question: string; answer: string; kind?: "open" | "choice" };
 type NextQuestion = { kind: "open"; question: string } | { kind: "choice"; question: string; options: string[] };
@@ -22,6 +24,8 @@ export type RefineUpdate = {
 
 const TOTAL = 6; // 4 questions essentielles + 2 choix
 const SKIPPED = "(question passée)";
+// Le plan a déjà été redessiné une fois dans cette session (23/12).
+const UPDATED = "spark_refine_updated";
 
 const WORKING_STEPS = [
   "Je relis tes réponses…",
@@ -56,8 +60,18 @@ export function RefinePanel({
   const [stepIndex, setStepIndex] = useState(0);
   const [justUpdated, setJustUpdated] = useState(false);
   const started = useRef(false);
+  const startCount = useRef(qaHistory.length);
+  const [updatedOnce, setUpdatedOnce] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(UPDATED)) setUpdatedOnce(true);
+    } catch {
+      // navigation privée
+    }
+  }, []);
 
   const answered = qaHistory.length;
+  const newAnswers = qaHistory.filter((t, i) => i >= startCount.current && t.answer !== SKIPPED).length;
 
   async function call(history: QaTurn[], extra: Record<string, unknown> = {}) {
     const res = await fetch("/api/refine", {
@@ -111,16 +125,50 @@ export function RefinePanel({
     return () => clearInterval(timer);
   }, [phase]);
 
+  // Le plan redessiné une seule fois, avec toutes les réponses.
+  async function updatePlan(history: QaTurn[]) {
+    if (updatedOnce) {
+      setNext(null);
+      setPhase("done");
+      return;
+    }
+    setNotice(null);
+    setPhase("updating");
+    try {
+      const { ok, data } = await call(history, { update: true });
+      if (!ok) {
+        setPhase(next ? "asking" : "done");
+        setNotice(data.error ?? "Spark n'a pas pu mettre à jour ton plan, réessaie.");
+        return;
+      }
+      setProgress(100);
+      setUpdatedOnce(true);
+      try {
+        sessionStorage.setItem(UPDATED, "1");
+      } catch {
+        // rien
+      }
+      onUpdate({ schema: data.schema, sealed: data.sealed ?? null, verdict: data.verdict, qaHistory: data.qaHistory, rawInput: data.rawInput, done: true });
+      setJustUpdated(true);
+      setTimeout(() => setJustUpdated(false), 4000);
+      setNext(null);
+      setPhase("done");
+    } catch {
+      setPhase(next ? "asking" : "done");
+      setNotice("Connexion perdue, réessaie.");
+    }
+  }
+
   async function send(value: string) {
     if (!next || !value.trim()) return;
     const turn: QaTurn = { question: next.question, answer: value.trim().slice(0, 1000), kind: next.kind };
     setNotice(null);
-    setPhase("updating");
+    setPhase("loading");
     try {
       const { ok, data } = await call(qaHistory, { answer: turn });
       if (!ok) {
         setPhase("asking");
-        setNotice(data.error ?? "Spark n'a pas pu mettre à jour ton plan, réessaie.");
+        setNotice(data.error ?? "Spark n'a pas pu noter ta réponse, réessaie.");
         return;
       }
       if (data.clarityError) {
@@ -128,12 +176,11 @@ export function RefinePanel({
         setNotice(data.clarityError);
         return;
       }
-      setProgress(100);
       setAnswer("");
-      onUpdate({ schema: data.schema, sealed: data.sealed ?? null, verdict: data.verdict, qaHistory: data.qaHistory, rawInput: data.rawInput, done: !data.next });
-      setJustUpdated(true);
-      setTimeout(() => setJustUpdated(false), 4000);
-      showNext(data);
+      onUpdate({ qaHistory: data.qaHistory, rawInput: data.rawInput, done: false });
+      // Plus de question : on met le plan à jour avec toutes les réponses.
+      if (!data.next) await updatePlan(data.qaHistory);
+      else showNext(data);
     } catch {
       setPhase("asking");
       setNotice("Connexion perdue, réessaie.");
@@ -150,9 +197,10 @@ export function RefinePanel({
     try {
       const { ok, data } = await call(history);
       if (!ok) throw new Error();
-      onUpdate({ qaHistory: history, rawInput: data.rawInput ?? idea, done: !data.next });
+      onUpdate({ qaHistory: history, rawInput: data.rawInput ?? idea, done: !data.next && newAnswers === 0 });
       setAnswer("");
-      showNext(data);
+      if (!data.next && newAnswers > 0) await updatePlan(history);
+      else showNext(data);
     } catch {
       setPhase("asking");
       setNotice("Connexion perdue, réessaie.");
@@ -175,7 +223,7 @@ export function RefinePanel({
         aria-expanded={!collapsed}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>{phase === "done" ? "✓ Ton plan est sur mesure" : "Affine ton plan"}</span>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{phase === "done" ? "Ton plan est sur mesure" : "Affine ton plan"}</span>
           <span style={{ fontSize: 12, color: "var(--muted)" }}>{collapsed ? "Afficher ▴" : "Réduire ▾"}</span>
         </div>
         <div style={{ display: "flex", gap: 4, marginTop: 10 }}>
@@ -195,12 +243,12 @@ export function RefinePanel({
 
       {!collapsed && (
         <div style={{ marginTop: 14 }}>
-          {justUpdated && <div style={{ fontSize: 12.5, color: "var(--success)", marginBottom: 10 }}>✓ Ton plan a été mis à jour.</div>}
+          {justUpdated && <div style={{ fontSize: 12.5, color: "var(--success)", marginBottom: 10 }}>Ton plan a été mis à jour avec tes réponses.</div>}
 
           {phase === "loading" && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, color: "var(--text-soft)" }}>
               <span className="spark-spinner" />
-              Spark prépare la question suivante…
+              Spark prépare la question suivante...
             </div>
           )}
 
@@ -305,6 +353,14 @@ export function RefinePanel({
                 </form>
               )}
               {notice && <div style={{ fontSize: 12.5, color: "var(--danger-text)", marginTop: 10 }}>{notice}</div>}
+              {newAnswers > 0 && !updatedOnce && (
+                <button type="button" onClick={() => updatePlan(qaHistory)} className="btn-secondary" style={{ width: "100%", marginTop: 10, fontSize: 13 }}>
+                  Mettre à jour mon plan maintenant
+                </button>
+              )}
+              <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>
+                {updatedOnce ? "Ton plan est déjà à jour. Tes réponses suivantes serviront dans ton espace." : "Ton plan se met à jour une fois, avec toutes tes réponses."}
+              </div>
             </div>
           )}
 

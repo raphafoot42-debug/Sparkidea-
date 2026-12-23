@@ -1,3 +1,4 @@
+import { trialLockedText } from "@/lib/trial";
 import { NextRequest, NextResponse } from "next/server";
 import { loadOwnedMarket, patchSchema } from "@/lib/market-access";
 import { generateUniqueIdeas } from "@/lib/ai/market-intel";
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { ideaId?: unknown; action?: unknown; id?: unknown; shown?: unknown } | null;
   const access = await loadOwnedMarket(body?.ideaId);
   if (access instanceof NextResponse) return access;
-  const { idea, market, schema } = access;
+  const { idea, market, schema, user } = access;
   const action = typeof body?.action === "string" ? body.action : "load";
   const id = typeof body?.id === "string" ? body.id : "";
   const diffs = (Array.isArray(schema.differentiators) ? schema.differentiators : []) as Differentiator[];
@@ -59,6 +60,10 @@ export async function POST(req: NextRequest) {
   const wantNew = action === "regen";
   if (market.ideas && market.ideas.length > 0 && !wantNew) {
     return NextResponse.json({ ideas: market.ideas, keptIdeas: market.keptIdeas ?? [], differentiators: diffs });
+  }
+  // Essai : pas de nouvelle série d'idées (appel IA), réservé aux forfaits.
+  if (user.subscriptionStatus === "TRIAL") {
+    return NextResponse.json({ error: trialLockedText(user.language), trialLocked: true, ideas: market.ideas ?? [], keptIdeas: market.keptIdeas ?? [], differentiators: diffs }, { status: 403 });
   }
   const limited = await rateLimit(`market-ideas:${idea.id}`, wantNew ? 3 : 4, 24 * 3600);
   if (!limited.ok) {

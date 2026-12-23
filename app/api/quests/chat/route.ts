@@ -6,11 +6,11 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { answerProjectChatMessage } from "@/lib/ai/quest-generator";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
-import { formatTokens } from "@/lib/plan-limits";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth, reserveAiTokens } from "@/lib/usage";
 import { countTokens } from "@/lib/ai-usage";
 import { hasDashboardAccess, TRIAL_TOKEN_LIMIT, trialTokensRemaining } from "@/lib/trial";
+import { reserveTrialMessage, trialMessagesDoneText } from "@/lib/trial-messages";
 import { marketRightsFor } from "@/lib/market-watch";
 import { marketDetailForChat, marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import { differentiatorsBrief, type WithMarket } from "@/lib/market-types";
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
     if (trialTokensRemaining(user.trialMessagesUsed) <= 0) {
       return NextResponse.json(
         {
-          error: `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`,
+          error: trialMessagesDoneText(user.language),
           limitReached: true,
         },
         { status: 429 }
@@ -240,13 +240,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: isTrial
-          ? `Tu as utilisé les ${formatTokens(TRIAL_TOKEN_LIMIT)} tokens de l'essai gratuit. Passe à un forfait pour continuer.`
+          ? trialMessagesDoneText(user.language)
           : `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain.`,
         limitReached: true,
       },
       { status: 429 }
     );
   }
+  // Essai : 8 messages en tout, partagés entre Spark et la carte du projet
+  // (lib/trial-messages.ts). Réservé avant l'appel, rendu si l'IA échoue.
+  const trialSlot = isTrial ? await reserveTrialMessage(user.id) : null;
+  if (isTrial && !trialSlot) {
+    await reservation.release();
+    return NextResponse.json({ error: trialMessagesDoneText(user.language), limitReached: true, trialDone: true }, { status: 429 });
+  }
+
 
   // Message enregistré seulement une fois le quota réservé : un message
   // refusé ne reste plus dans la conversation. S'il est accepté mais que l'IA
@@ -305,6 +313,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();
+    await trialSlot?.release();
     console.error("[api/quests/chat] Erreur IA :", err);
     return NextResponse.json({ error: "Spark n'a pas pu répondre, réessaie.", conversationId: conversation.id }, { status: 500 });
   }

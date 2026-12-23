@@ -7,7 +7,7 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { PricingPlans } from "@/components/PricingPlans";
-import { TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { LangSwitch, useSiteLang } from "@/components/LangProvider";
 import { homeDict, type HomeDict } from "@/lib/i18n-home";
 
@@ -903,7 +903,7 @@ export default function HomePage() {
           {t.faqTitle}
         </h2>
         <div style={{ maxWidth: 720, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
-          {t.faq(TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT).map((item) => (
+          {t.faq(TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT).map((item) => (
             <details key={item.q} className="panel" style={{ padding: "14px 18px", borderRadius: 12 }}>
               <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 500 }}>{item.q}</summary>
               <p style={{ marginTop: 10, fontSize: 13, color: "var(--muted)", lineHeight: 1.65 }}>{item.a}</p>

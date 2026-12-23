@@ -9,7 +9,8 @@ import { getLockedIds, getOpenedIds, locksReady } from "@/lib/project-lock";
 import { type HistoryProject } from "@/components/ProjectsHistory";
 import { HomeClient, type HomeNews } from "@/components/HomeClient";
 import { weatherForVisitor } from "@/lib/weather";
-import { trialMsRemaining } from "@/lib/trial";
+import { trialMsRemaining, TRIAL_DURATION_MS } from "@/lib/trial";
+import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import type { NewsFeed } from "@/lib/news-types";
 import { getOwnerNames } from "@/lib/project-owner";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
@@ -106,6 +107,32 @@ export default async function IdeasPage({
   const weather = await weatherForVisitor(lang);
   const trial = user.subscriptionStatus === "TRIAL";
 
+  // Bilan de l'essai (23/12) : ce qu'il a déjà fait, sans IA.
+  let trialStats: { steps: number; competitors: number; city: string; actions: number; messagesLeft: number; endsAt: string } | null = null;
+  if (trial && user.trialStartedAt) {
+    let competitors = 0;
+    let steps = 0;
+    let city = "";
+    for (const idea of ideas) {
+      if (!visibleIds.includes(idea.id)) continue;
+      try {
+        const parsed = JSON.parse(idea.schemaData) as {
+          nodes?: { type?: string; done?: boolean }[];
+          market?: { city?: string; groups?: { total?: number }[] };
+        };
+        steps += (parsed.nodes ?? []).filter((n) => n.type === "todo" && n.done).length;
+        competitors += parsed.market?.groups?.[0]?.total ?? 0;
+        city = city || parsed.market?.city || "";
+      } catch {
+        // rien
+      }
+    }
+    const actions = visibleIds.length ? await db.quest.count({ where: { ideaId: { in: visibleIds }, status: "DONE" } }) : 0;
+    const messagesLeft = Math.max(0, TRIAL_MESSAGE_LIMIT - (await trialMessagesUsedCount(user.id)));
+    const endsAt = new Date(user.trialStartedAt.getTime() + TRIAL_DURATION_MS).toISOString();
+    trialStats = { steps, competitors, city, actions, messagesLeft, endsAt };
+  }
+
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
       <AnimatedGrid intensity="discrete" />
@@ -114,6 +141,7 @@ export default async function IdeasPage({
         firstName={user.firstName ?? ""}
         weather={weather}
         trialDaysLeft={trial ? Math.max(0, Math.ceil(trialMsRemaining(user) / 86400000)) : null}
+        trialStats={trialStats}
         projects={projects}
         maxIdeas={maxIdeas}
         locksReady={ready}

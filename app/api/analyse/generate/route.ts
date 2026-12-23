@@ -11,7 +11,7 @@ import { clearLimit, rateLimit } from "@/lib/rate-limit";
 import { generateAnalysis, schemaHashOf } from "@/lib/ai/analysis-generator";
 import { analysisLevelFor, analysisNeedsRefresh, progressBrief, readAnalysis } from "@/lib/analysis-store";
 import { lastActivityAt } from "@/lib/action-data";
-import { analysisForLevel } from "@/lib/analysis-types";
+import { trialAnalysisFromSchema, analysisForLevel } from "@/lib/analysis-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // Prépare (ou met à jour) l'analyse d'un projet. Appelée toute seule par la
@@ -54,6 +54,11 @@ export async function POST(req: NextRequest) {
   const level = analysisLevelFor(user);
   const hash = schemaHashOf(schema, idea.rawInput);
   const current = readAnalysis(idea.analysisData);
+  // Essai gratuit (23/12, revu) : aucune analyse préparée par l'IA pendant
+  // l'essai. La page montre ce que le plan contient déjà (trialAnalysisFromSchema).
+  if (user.subscriptionStatus === "TRIAL") {
+    return NextResponse.json({ analysis: trialAnalysisFromSchema(schema), trialLocked: true });
+  }
   if (!analysisNeedsRefresh(current, hash, level, await lastActivityAt(idea.id))) {
     return NextResponse.json({ analysis: analysisForLevel(current!, level) });
   }

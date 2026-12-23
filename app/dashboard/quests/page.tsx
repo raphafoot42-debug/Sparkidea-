@@ -10,13 +10,13 @@ import { GoalOnboarding } from "@/components/GoalOnboarding";
 import { GoalStrip } from "@/components/GoalStrip";
 import { QuestChatClient } from "@/components/QuestChatClient";
 import { tierLevelFor } from "@/lib/plan-rights";
-import { ensureQuestBatch } from "@/lib/quests";
+import { ensureQuestBatch, ensureTrialActions } from "@/lib/quests";
 import { analysisLevelFor } from "@/lib/analysis-store";
 import { foundIsDue, giftUsed, readActionData } from "@/lib/action-data";
 import { giftFor, sparkCanDo } from "@/lib/action-types";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth } from "@/lib/usage";
-import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 export default async function QuestsPage({
@@ -48,7 +48,9 @@ export default async function QuestsPage({
 
   // Tant que l'utilisateur n'a pas fixé son but final lui-même, on ne génère
   // aucune action et on affiche l'écran de saisie à la place.
-  if (!idea.finalGoal) {
+  const isTrialUser = user.subscriptionStatus === "TRIAL";
+  // Essai : pas d'écran d'objectif (il appelle l'IA), les actions sont tirées du plan.
+  if (!idea.finalGoal && !isTrialUser) {
     return (
       <div style={{ position: "relative", minHeight: "100vh" }}>
         <AnimatedGrid intensity="discrete" />
@@ -69,8 +71,10 @@ export default async function QuestsPage({
     );
   }
 
+  let nextLocked: { title: string; track: "marketing" | "technique" }[] = [];
   try {
-    await ensureQuestBatch(idea.id, schema);
+    if (isTrialUser) nextLocked = await ensureTrialActions(idea.id, schema);
+    else await ensureQuestBatch(idea.id, schema);
   } catch (err) {
     console.error("[dashboard/quests] Erreur génération des actions :", err);
   }
@@ -92,9 +96,10 @@ export default async function QuestsPage({
   // Pendant l'essai, le vrai plafond est celui de l'essai (compteur partagé
   // User.trialMessagesUsed), pas celui d'un forfait payant.
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const aiMessageLimit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
+  // Essai : 8 messages en tout (lib/trial-messages.ts), pas des tokens.
+  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
   const aiUsedThisMonth = isTrial
-    ? user.trialMessagesUsed
+    ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id))
     : await countAiTokensThisMonth(user.id);
 
   return (
@@ -120,23 +125,14 @@ export default async function QuestsPage({
             }]).map((goal) => ({ id: goal.id, text: goal.text }))}
           />
         )}
-        {isTrial && !quests.some((q) => q.status === "PENDING") && (
-          <div
-            className="panel"
-            style={{ maxWidth: 560, padding: "14px 18px", marginBottom: 16, fontSize: 13, lineHeight: 1.6, textAlign: "center" }}
-          >
-            Tu as terminé toutes les actions de l&apos;essai gratuit. Passe à un forfait pour débloquer la suite.{" "}
-            <a href="/pricing" style={{ color: "var(--line)" }}>
-              Voir les forfaits
-            </a>
-          </div>
-        )}
         <ActionsClient
           ideaId={idea.id}
           projectTitle={schema.projectTitle}
           level={Math.max(0, level)}
           gift={gift}
           foundDue={due}
+          trial={isTrial}
+          nextLocked={nextLocked}
           actions={quests.map((q) => ({
             id: q.id,
             title: q.title,
@@ -154,7 +150,7 @@ export default async function QuestsPage({
       <QuestChatClient
         ideaId={idea.id}
         projectTitle={schema.projectTitle}
-        quota={{ used: aiUsedThisMonth, limit: aiMessageLimit }}
+        quota={{ used: aiUsedThisMonth, limit: aiMessageLimit, trial: isTrial }}
         firstName={user.firstName ?? undefined}
         tier={tierLevelFor(user)}
         language={user.language}

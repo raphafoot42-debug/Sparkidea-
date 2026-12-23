@@ -3,7 +3,7 @@ import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { hasDashboardAccess } from "@/lib/trial";
+import { hasDashboardAccess, trialLockedText } from "@/lib/trial";
 import { refreshProjectNews } from "@/lib/news";
 import { NEWS_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
 import type { NewsFeed } from "@/lib/news-types";
@@ -25,6 +25,9 @@ export async function POST(req: NextRequest) {
   }
   if (!hasDashboardAccess(user)) {
     return NextResponse.json({ error: "Un forfait actif est nécessaire." }, { status: 403 });
+  }
+  if (user.subscriptionStatus === "TRIAL") {
+    return NextResponse.json({ error: trialLockedText(user.language), trialLocked: true, upgrade: true }, { status: 403 });
   }
 
   const parsed = BodySchema.safeParse(await req.json().catch(() => null));

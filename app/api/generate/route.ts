@@ -19,6 +19,7 @@ import {
 } from "@/lib/device-lock";
 import { redactFreeSchema } from "@/lib/redact";
 import { findLocalCompetitors, marketBriefForAI } from "@/lib/competitors";
+import { FREE_BUDGET_MESSAGE, FREE_COST, spendFree } from "@/lib/free-budget";
 
 // Le plan complet peut prendre plus d’une minute.
 export const maxDuration = 300;
@@ -99,6 +100,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Plafond de 2 € par visiteur sans compte (lib/free-budget.ts). Les
+  // comptes (essai ou abonnés) ont leurs propres limites.
+  const viewer = await getCurrentUser().catch(() => null);
+  const pay = async (cents: number) => (viewer ? true : spendFree(req, cents, deviceId));
+
   try {
     let qaHistory: QaTurn[] = parsed.data.qaHistory ?? [];
 
@@ -107,6 +113,7 @@ export async function POST(req: NextRequest) {
     // une explication — elle n'entre jamais dans qaHistory ni ne compte dans
     // le plafond de questions.
     if (parsed.data.pendingAnswer) {
+      if (!(await pay(FREE_COST.clarity))) return tooMany(FREE_BUDGET_MESSAGE, 3600);
       const clarity = await checkAnswerClarity(
         parsed.data.pendingAnswer.question,
         parsed.data.pendingAnswer.answer,
@@ -129,6 +136,7 @@ export async function POST(req: NextRequest) {
     // posent ensuite SUR le plan (voir /api/refine), qui s'améliore à chaque
     // réponse : le visiteur n'attend plus devant une pile de questions.
     const forcedDone = qaHistory.length >= 1;
+    if (!forcedDone && !(await pay(FREE_COST.question))) return tooMany(FREE_BUDGET_MESSAGE, 3600);
     const decision = forcedDone
       ? { done: true as const }
       : await askClarifyingQuestion(parsed.data.idea, qaHistory, parsed.data.lang);
@@ -166,7 +174,6 @@ export async function POST(req: NextRequest) {
     // Un abonné qui décrit son premier projet après avoir payé passe par ce
     // même parcours : il a sa propre limite (par compte), jamais celle des
     // visiteurs gratuits partagée par connexion.
-    const viewer = await getCurrentUser().catch(() => null);
     const subscriber = !!viewer && (viewer.subscriptionStatus === "ACTIVE" || viewer.isAdmin);
     const planLimit = subscriber
       ? await rateLimit(`generate-plan-user:${viewer!.id}`, 10, 24 * 3600)
@@ -180,6 +187,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!(await pay(FREE_COST.plan))) return tooMany(FREE_BUDGET_MESSAGE, 3600);
     const market = await findLocalCompetitors(enrichedInput);
 
     const schema = await generateSchema(enrichedInput + marketBriefForAI(market), parsed.data.lang);

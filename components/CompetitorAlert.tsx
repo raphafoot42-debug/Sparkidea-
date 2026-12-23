@@ -111,7 +111,6 @@ export function ProjectUpdates({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <span style={{ fontSize: 18 }}>✨</span>
           <strong style={{ fontSize: 15 }}>Du nouveau pour ton projet</strong>
           <span
             style={{
@@ -131,7 +130,7 @@ export function ProjectUpdates({
         {newcomers.length > 0 && market && (
           <section style={{ marginBottom: freshNews.length > 0 ? 14 : 10 }}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
-              ⚠️ {newcomers.length} nouveau{newcomers.length > 1 ? "x" : ""} concurrent{newcomers.length > 1 ? "s" : ""} à{" "}
+              {newcomers.length} nouveau{newcomers.length > 1 ? "x" : ""} concurrent{newcomers.length > 1 ? "s" : ""} à{" "}
               {market.city}
             </div>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>
@@ -170,7 +169,7 @@ export function ProjectUpdates({
         {freshNews.length > 0 && (
           <section style={{ marginBottom: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
-              📜 {freshNews.length} nouveauté{freshNews.length > 1 ? "s" : ""} officielle{freshNews.length > 1 ? "s" : ""} pour
+              {freshNews.length} nouveauté{freshNews.length > 1 ? "s" : ""} officielle{freshNews.length > 1 ? "s" : ""} pour
               ton entreprise
             </div>
             <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>

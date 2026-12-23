@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { trialMapView } from "@/lib/trial-map";
 import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -62,5 +63,5 @@ export async function POST(req: NextRequest) {
   // d'échec IA).
   await clearStalePending(idea.id);
 
-  return NextResponse.json({ schema: schemaForClient(updatedSchema, tierLevelFor(user)) });
+  return NextResponse.json({ schema: user.subscriptionStatus === "TRIAL" ? trialMapView(schemaForClient(updatedSchema, tierLevelFor(user))) : schemaForClient(updatedSchema, tierLevelFor(user)) });
 }

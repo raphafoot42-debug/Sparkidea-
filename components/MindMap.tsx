@@ -40,6 +40,9 @@ type Props = {
   canPdf?: boolean;
   language?: string | null;
   actionsByStep?: Record<string, StepAction[]>;
+  // Essai gratuit (23/12) : 3 étapes ouvertes, les autres fiches verrouillées
+  // (lib/trial-map.ts) ; pas d'« autres versions » (appel IA).
+  trial?: boolean;
 };
 
 type NodePos = { id: string; x: number; y: number; w: number; h: number };
@@ -121,6 +124,10 @@ const TXT = {
     keep: "Garder la version actuelle",
     updating: "Mise à jour de ta carte…",
     lockedEx: "Un exemple concret, adapté à ton projet, t'attend dans ton plan complet.",
+    trialTag: "Étapes prêtes · Starter",
+    trialLockTitle: "Les étapes de cette fiche sont prêtes",
+    trialLockText: "Avec un forfait, tu ouvres toutes les fiches : leurs étapes dans l'ordre, leurs chiffres, un exemple et les liens officiels.",
+    trialLockCta: "Voir les forfaits",
     lockedTitle: "La suite de cette fiche est déjà prête pour ton projet",
     lockedText: "Débloque ton plan complet avec 4 jours d'essai gratuit, sans carte bancaire.",
     unlock: "Débloquer mon plan complet",
@@ -202,6 +209,10 @@ const TXT = {
     keep: "Keep the current version",
     updating: "Updating your map…",
     lockedEx: "A concrete example for your project is waiting in your full plan.",
+    trialTag: "Steps ready · Starter",
+    trialLockTitle: "The steps of this card are ready",
+    trialLockText: "With a plan, you open every card: its steps in order, its figures, an example and the official links.",
+    trialLockCta: "See plans",
     lockedTitle: "The rest of this card is ready for your project",
     lockedText: "Unlock your full plan with a 4-day free trial, no card needed.",
     unlock: "Unlock my full plan",
@@ -404,6 +415,7 @@ export function MindMap({
   canPdf = false,
   language,
   actionsByStep = {},
+  trial = false,
 }: Props) {
   const siteLang = useSiteLang();
   const lang: "fr" | "en" = (language ?? siteLang) === "fr" ? "fr" : "en";
@@ -1109,6 +1121,8 @@ export function MindMap({
                             <span style={{ display: "block", height: "100%", width: `${(actsDone / acts.length) * 100}%`, background: "var(--text)", borderRadius: 2 }} />
                           </span>
                         </>
+                      ) : trial && n.locked ? (
+                        <span style={{ fontWeight: 600, border: "1px solid var(--border)", borderRadius: 7, padding: "1px 7px", fontSize: 10.5 }}>{t.trialTag}</span>
                       ) : (
                         <span style={{ color: accent, fontWeight: 600 }}>{t.more}</span>
                       )}
@@ -1548,7 +1562,27 @@ export function MindMap({
                   )}
 
                   {/* Résultat gratuit : la suite est réservée (voir lib/redact.ts) */}
-                  {n.locked && (
+                  {trial && n.locked && (
+                    <div className="mm-blk">
+                      <div className="mm-h4">{t.how}</div>
+                      <ol className="mm-ol" aria-hidden style={{ filter: "blur(5px)", userSelect: "none" }}>
+                        {(lang === "en"
+                          ? ["A first concrete step, tailored to your project", "A second step, with the figures to know", "A third step, with the useful official link"]
+                          : ["Première étape concrète, adaptée à ton projet", "Deuxième étape, avec les chiffres à connaître", "Troisième étape, avec le lien officiel utile"]
+                        ).map((x) => (
+                          <li key={x}>{x}</li>
+                        ))}
+                      </ol>
+                      <div style={{ marginTop: 14, padding: "14px 16px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface-subtle)" }}>
+                        <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>{t.trialLockTitle}</div>
+                        <p className="mm-p" style={{ marginBottom: 12 }}>{t.trialLockText}</p>
+                        <a href="/pricing" className="btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
+                          {t.trialLockCta}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                  {!trial && n.locked && (
                     <div className="mm-blk">
                       <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 6 }}>{t.lockedTitle}</div>
                       <p className="mm-p" style={{ marginBottom: 12 }}>{t.lockedText}</p>
@@ -1559,7 +1593,7 @@ export function MindMap({
                       )}
                     </div>
                   )}
-                  {!freeMode && ideaId && !(alt && alt.nodeId === n.id) && (
+                  {!freeMode && !trial && ideaId && !(alt && alt.nodeId === n.id) && (
                     <button type="button" className="mm-link" onClick={() => loadAlternatives(n.id)}>
                       {t.versions}
                     </button>
@@ -1568,7 +1602,7 @@ export function MindMap({
               </div>
               {!freeMode && ideaId && (
                 <div className="mm-foot">
-                  {isTodo && (
+                  {isTodo && !(trial && n.locked) && (
                     <button type="button" className="mm-b main" disabled={stepBusy} onClick={() => setStepDone(n.id, true)}>
                       {stepBusy ? "…" : t.finish}
                     </button>

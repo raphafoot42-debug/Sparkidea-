@@ -95,3 +95,20 @@ export function previewOfDeepPlan(deep: DeepPlan): DeepPlanPreview {
     chargesPostes: deep.costing.chargesMensuelles.map((l) => l.poste),
   };
 }
+
+// Essai gratuit (23/12) : les postes du business plan tirés des fiches du
+// plan, SANS appel à l'IA. Aucun montant : ils s'affichent avec un forfait.
+export function previewFromNodes(nodes: { type?: string; label?: string }[] | undefined, en = false): DeepPlanPreview {
+  const budget = (nodes ?? [])
+    .filter((n) => n.type === "todo" && typeof n.label === "string" && n.label.trim())
+    .map((n) => (n.label as string).trim())
+    .slice(0, 6);
+  return {
+    locked: true,
+    generatedAt: new Date().toISOString(),
+    budgetPostes: budget,
+    chargesPostes: en
+      ? ["Professional insurance", "Accounting", "Social contributions", "Subscriptions and software", "Marketing"]
+      : ["Assurance professionnelle", "Comptabilité", "Cotisations sociales", "Abonnements et logiciels", "Marketing"],
+  };
+}

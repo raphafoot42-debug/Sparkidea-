@@ -114,7 +114,7 @@ function colorFor(ratio: number): string {
 }
 
 function resetText(u: Usage, en: boolean): string {
-  if (u.trial) return en ? "Free trial allowance" : "Crédit de l'essai gratuit";
+  if (u.trial) return en ? "Shared between Spark and the project map" : "Partagés entre Spark et la carte du projet";
   if (!u.resetsAt) return "";
   const d = new Date(u.resetsAt).toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long" });
   return en ? `Renews on ${d}` : `Renouvellement le ${d}`;
@@ -174,7 +174,7 @@ function Details({ usage, en, onClose }: { usage: Usage; en: boolean; onClose: (
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
           <b style={{ fontSize: 30, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums" }}>{formatShort(usage.left)}</b>
           <span style={{ color: "var(--muted)", fontSize: 14 }}>
-            {en ? "tokens left of" : "tokens restants sur"} {formatShort(usage.limit)}
+            {usage.trial ? (en ? "messages left of" : "messages restants sur") : en ? "tokens left of" : "tokens restants sur"} {formatShort(usage.limit)}
           </span>
         </div>
         <div style={{ height: 8, borderRadius: 99, background: "var(--surface-subtle, rgba(127,127,127,.15))", marginTop: 12, overflow: "hidden" }}>
@@ -184,6 +184,14 @@ function Details({ usage, en, onClose }: { usage: Usage; en: boolean; onClose: (
           <span>{resetText(usage, en)}</span>
           <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatShort(usage.used)} {en ? "used" : "utilisés"}</span>
         </div>
+        {usage.trial ? (
+          <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.55, marginTop: 16 }}>
+            {en
+              ? "During your free trial, Spark answers 8 messages in all, whichever model you choose. The map, your actions, the analysis and your competition use none."
+              : "Pendant ton essai, Spark répond à 8 messages en tout, quel que soit le modèle choisi. La carte, tes actions, l'analyse et ta concurrence n'en utilisent aucun."}
+          </p>
+        ) : (
+        <>
 
         <div style={{ fontSize: 12, letterSpacing: ".05em", textTransform: "uppercase", color: "var(--muted)", fontWeight: 600, margin: "20px 0 6px" }}>
           {en ? "Average usage" : "Consommation moyenne"}
@@ -199,6 +207,8 @@ function Details({ usage, en, onClose }: { usage: Usage; en: boolean; onClose: (
             ? "The map, analysis, business plan and news are included and use no tokens."
             : "La carte, l'analyse, le business plan et les actualités sont inclus et ne consomment pas de tokens."}
         </p>
+        </>
+        )}
       </div>
     </div>
   );
@@ -216,7 +226,7 @@ export function TokenMeter({ variant = "card" }: { variant?: "pill" | "card" | "
   const shown = useAnimated(usage?.left ?? null);
   if (!usage) return null;
   const ratio = usage.limit > 0 ? usage.left / usage.limit : 0;
-  const label = en ? "tokens left" : "tokens restants";
+  const label = usage.trial ? (en ? "messages left" : "messages restants") : en ? "tokens left" : "tokens restants";
 
   if (variant === "inline") {
     return (
@@ -268,8 +278,8 @@ export function TokenMeter({ variant = "card" }: { variant?: "pill" | "card" | "
           style={{ position: "relative", width: "100%", textAlign: "left", marginTop: 14, padding: "11px 12px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--surface-subtle)", color: "var(--text)", cursor: "pointer" }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: 12, color: "var(--muted)" }}>
-            <span>Tokens</span>
-            <span>{Math.round(ratio * 100)} %</span>
+            <span>{usage.trial ? (en ? "Free trial" : "Essai gratuit") : "Tokens"}</span>
+            <span>{usage.trial ? `${usage.left} / ${usage.limit}` : `${Math.round(ratio * 100)} %`}</span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
             {formatShort(shown ?? usage.left)} <span style={{ fontWeight: 400, fontSize: 12.5, color: "var(--muted)" }}>{label}</span>

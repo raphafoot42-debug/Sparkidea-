@@ -13,7 +13,29 @@ import {
   type BillingInterval,
   type PlanKey,
 } from "@/lib/plan-limits";
-import { TRIAL_DURATION_DAYS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { persoPlansFor } from "@/lib/perso-plans";
+
+// Une ligne qui finit par « : » (« Tout le forfait Pro, plus : ») est un
+// intitulé, pas un avantage : affichée sans coche.
+function Feature({ text }: { text: string }) {
+  const heading = text.trim().endsWith(":");
+  return (
+    <li
+      style={{
+        fontSize: 13,
+        color: heading ? "var(--text)" : "var(--text-soft)",
+        fontWeight: heading ? 600 : 400,
+        paddingLeft: heading ? 0 : 18,
+        position: "relative",
+        lineHeight: 1.45,
+      }}
+    >
+      {!heading && <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>✓</span>}
+      {text}
+    </li>
+  );
+}
 
 type Props = {
   // "buy" : boutons de paiement (page /pricing).
@@ -77,15 +99,15 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 30, textAlign: "center", maxWidth: 520, lineHeight: 1.6 }}>
         {en ? (
           <>
-            {TRIAL_DURATION_DAYS}-day free trial, no credit card: your full plan, your quests, your real competition and
-            Spark (1 project, {TRIAL_TOKEN_LIMIT.toLocaleString("en-GB")} tokens with Spark). The bank-ready PDF and the detailed financial plan
+            {TRIAL_DURATION_DAYS}-day free trial, no credit card: your project map, your first actions, a preview of your real competition
+            and Spark (1 project, {TRIAL_MESSAGE_LIMIT} messages with Spark). The full plan, the bank-ready PDF and the detailed financial plan
             are for subscribers.
           </>
         ) : (
           <>
-            {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ton plan complet, tes actions, ta concurrence
-            réelle et Spark (1 projet, {TRIAL_TOKEN_LIMIT.toLocaleString("fr-FR")} tokens avec Spark). Le PDF pour la banque et le business plan
-            chiffré sont réservés aux abonnés.
+            {TRIAL_DURATION_DAYS} jours d&apos;essai gratuit, sans carte bancaire : ta carte du projet, tes premières actions, un aperçu de
+            ta concurrence réelle et Spark (1 projet, {TRIAL_MESSAGE_LIMIT} messages avec Spark). Le plan complet, le PDF pour la banque et le
+            business plan chiffré sont réservés aux abonnés.
           </>
         )}
       </div>
@@ -146,7 +168,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                   marginBottom: 16,
                 }}
               >
-                👥 {plan.forWho}
+                {plan.forWho}
               </div>
 
               <div style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
@@ -176,10 +198,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                 }}
               >
                 {plan.features.map((f) => (
-                  <li key={f} style={{ fontSize: 13, color: "var(--text-soft)", paddingLeft: 18, position: "relative", lineHeight: 1.45 }}>
-                    <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>✓</span>
-                    {f}
-                  </li>
+                  <Feature key={f} text={f} />
                 ))}
               </ul>
 
@@ -198,6 +217,89 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
         })}
       </div>
 
+      {/* Formules perso (23/12) : Veille et VIP, paliers de l'abonnement sur
+          mesure, payés sur /sur-mesure préréglé au bon montant. */}
+      <div style={{ marginTop: 40, textAlign: "center", maxWidth: 560 }}>
+        <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--muted)" }}>
+          {en ? "Personal plans" : "Formules perso"}
+        </div>
+        <div style={{ fontSize: 13.5, color: "var(--text-soft)", marginTop: 6, lineHeight: 1.6 }}>
+          {en
+            ? "For those who want to go further: everything in Élite, with your market watched for you."
+            : "Pour aller plus loin : tout Élite, avec ton marché surveillé pour toi."}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", width: "100%", marginTop: 22 }}>
+        {persoPlansFor(en ? "en" : "fr").map((plan) => {
+          const yearly = billing === "yearly";
+          return (
+            <div
+              key={plan.key}
+              className="panel"
+              style={{ width: 280, padding: "28px 24px", position: "relative", display: "flex", flexDirection: "column" }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  top: -11,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  background: "var(--panel)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text-soft)",
+                  fontSize: 10,
+                  fontWeight: 600,
+                  padding: "3px 10px",
+                  borderRadius: 20,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {en ? "Personal plan" : "Formule perso"}
+              </div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16, minHeight: 32, lineHeight: 1.4 }}>{plan.tagline}</div>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                  color: "var(--text-soft)",
+                  background: "rgba(var(--line-rgb), 0.07)",
+                  border: "1px solid rgba(var(--line-rgb), 0.18)",
+                  borderRadius: 10,
+                  padding: "9px 11px",
+                  marginBottom: 16,
+                }}
+              >
+                {plan.forWho}
+              </div>
+              <div style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
+                {formatEuro(yearly ? plan.yearlyEuros : plan.euros)}{" "}
+                <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 400 }}>
+                  / {yearly ? (en ? "year" : "an") : en ? "month" : "mois"}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 18 }}>
+                {yearly
+                  ? en
+                    ? `i.e. ${formatEuro(plan.yearlyEuros / 12)} / month`
+                    : `soit ${formatEuro(plan.yearlyEuros / 12)} / mois`
+                  : en
+                    ? "No commitment, cancel anytime"
+                    : "Sans engagement, résiliable à tout moment"}
+              </div>
+              <ul style={{ listStyle: "none", margin: "20px 0 22px", display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
+                {plan.features.map((f) => (
+                  <Feature key={f} text={f} />
+                ))}
+              </ul>
+              <Link href={`/sur-mesure?euros=${plan.euros}`} className="btn-secondary" style={{ display: "block", width: "100%", textAlign: "center" }}>
+                {en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
+              </Link>
+            </div>
+          );
+        })}
+      </div>
+
       <div
         style={{
           marginTop: 26,
@@ -209,9 +311,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
           color: "var(--muted)",
         }}
       >
-        <span>{en ? "🔒 Secure payment by Stripe" : "🔒 Paiement sécurisé par Stripe"}</span>
-        <span>{en ? "↩️ Cancel in 1 click from your account" : "↩️ Résiliable en 1 clic depuis ton compte"}</span>
-        <span>{en ? "🔗 Share your project with anyone via a link" : "🔗 Partage ton projet par un lien avec qui tu veux"}</span>
+        <span>{en ? "Secure payment by Stripe" : "Paiement sécurisé par Stripe"}</span>
+        <span>{en ? "Cancel in 1 click from your account" : "Résiliable en 1 clic depuis ton compte"}</span>
+        <span>{en ? "Share your project with anyone via a link" : "Partage ton projet par un lien avec qui tu veux"}</span>
       </div>
 
       <Link

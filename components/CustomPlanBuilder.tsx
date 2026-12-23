@@ -54,6 +54,9 @@ export function CustomPlanBuilder() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setCanceled(params.get("payment") === "canceled");
+    // Lien « Choisir Veille / VIP » des forfaits (23/12) : ?euros=150.
+    const preset = Number(params.get("euros"));
+    if (Number.isInteger(preset) && preset >= CUSTOM_MIN_EUROS) setAmount(clampCustomAmount(preset));
     try {
       const raw = localStorage.getItem(PENDING_CUSTOM_KEY);
       if (raw) {
@@ -273,7 +276,7 @@ export function CustomPlanBuilder() {
               lineHeight: 1.55,
             }}
           >
-            💡 Avec <strong>{hint.deltaEuros} € de plus</strong> ({hint.targetEuros} €), tu passes au palier{" "}
+            Avec <strong>{hint.deltaEuros} € de plus</strong> ({hint.targetEuros} €), tu passes au palier{" "}
             <strong>{hint.levelName}</strong> : {hint.adds}.{" "}
             <button
               type="button"
@@ -433,7 +436,7 @@ export function CustomPlanBuilder() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
                   <span style={{ fontSize: 14.5, fontWeight: 700 }}>{tier.name}</span>
                   <span style={{ fontSize: 12, color: reached ? "var(--line)" : "var(--muted)", whiteSpace: "nowrap" }}>
-                    {reached ? "✓ " : "🔒 "}dès {tier.minEuros} €
+                    {reached ? "✓ " : ""}dès {tier.minEuros} €
                   </span>
                 </div>
                 <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10 }}>{tier.tagline}</div>

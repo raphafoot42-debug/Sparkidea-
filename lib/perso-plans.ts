@@ -1,0 +1,93 @@
+import { customMaxIdeas, customTokensPerMonth, CUSTOM_ANNUAL_PAID_MONTHS } from "./custom-plan";
+import { tokensPerMonthLabel, tokensPerMonthLabelEn } from "./plan-limits";
+
+// ---------------------------------------------------------------------------
+// Formules perso (23/12, Raphaël) : Veille et VIP, affichées à côté des 3
+// forfaits fixes sur la page d'accueil et /pricing. Ce sont des paliers de
+// l'abonnement sur mesure (lib/custom-plan.ts, CUSTOM_TIERS) : le paiement se
+// fait sur /sur-mesure, préréglé au bon montant (?euros=150 ou 250).
+// Uniquement des avantages réellement fournis par le site.
+// ---------------------------------------------------------------------------
+
+export type PersoPlan = {
+  key: "VEILLE" | "VIP";
+  euros: number;
+  name: string;
+  tagline: string;
+  forWho: string;
+  features: string[];
+  yearlyEuros: number;
+};
+
+function plans(lang: "fr" | "en"): PersoPlan[] {
+  const en = lang === "en";
+  const tok = (e: number) => (en ? tokensPerMonthLabelEn(customTokensPerMonth(e)) : tokensPerMonthLabel(customTokensPerMonth(e)));
+  return [
+    {
+      key: "VEILLE",
+      euros: 150,
+      yearlyEuros: 150 * CUSTOM_ANNUAL_PAID_MONTHS,
+      name: "Veille",
+      tagline: en ? "Keep an eye on your market" : "Garder un œil sur ton marché",
+      forWho: en
+        ? "For founders already launched who want to know first what changes around them."
+        : "Pour ceux qui sont lancés et veulent savoir les premiers ce qui bouge autour d'eux.",
+      features: en
+        ? [
+            "Everything in Élite, plus:",
+            "Automatic weekly watch of your competition, from the official business register",
+            "Email alerts, even if you don't log in: new competitor nearby, new rule, new grant or obligation that concerns you",
+            "Business plan with local and regional grants, and planned versus actual compared",
+            "8 grants to check for your project",
+            "Priority email support: answer within 48 business hours",
+            `Up to ${customMaxIdeas(150)} projects`,
+            tok(150),
+          ]
+        : [
+            "Tout le forfait Élite, plus :",
+            "Veille de ta concurrence chaque semaine, automatique, depuis l'annuaire officiel des entreprises",
+            "Alertes par e-mail, même sans te connecter : nouveau concurrent près de chez toi, nouvelle règle, nouvelle aide ou obligation qui te concerne",
+            "Business plan avec les aides locales et régionales, et ton prévu comparé à ton réel",
+            "8 aides à vérifier pour ton projet",
+            "Support prioritaire par e-mail : réponse sous 48 h ouvrées",
+            `Jusqu'à ${customMaxIdeas(150)} projets`,
+            tok(150),
+          ],
+    },
+    {
+      key: "VIP",
+      euros: 250,
+      yearlyEuros: 250 * CUSTOM_ANNUAL_PAID_MONTHS,
+      name: "VIP",
+      tagline: en ? "Know everything, and know it first" : "Tout savoir, et le savoir en premier",
+      forWho: en
+        ? "For those who want Spark to know every competitor by name and tell them how to win."
+        : "Pour ceux qui veulent que Spark connaisse chaque concurrent par son nom et leur dise comment gagner.",
+      features: en
+        ? [
+            "Everything in Veille, plus:",
+            "Wider area: your competition across your whole département, not just your town",
+            "Spark knows every competitor found, by name and address, and helps you position yourself",
+            "“How to beat them”: Spark's strategy for each competitor, adapted to your project",
+            "Official news as soon as it is published: you have it before everyone else",
+            "Spark knows this news and uses it to answer you, with its maximum memory",
+            `Up to ${customMaxIdeas(250)} projects`,
+            tok(250),
+          ]
+        : [
+            "Tout le forfait Veille, plus :",
+            "Zone élargie : ta concurrence dans tout ton département, pas seulement dans ta ville",
+            "Spark connaît chaque concurrent trouvé, par son nom et son adresse, et t'aide à te positionner face à eux",
+            "« Comment le battre » : pour chaque concurrent, la stratégie de Spark adaptée à ton projet",
+            "Les actus officielles dès leur publication : tu les as avant tout le monde",
+            "Spark connaît ces actus et s'en sert pour te répondre, avec sa mémoire maximale",
+            `Jusqu'à ${customMaxIdeas(250)} projets`,
+            tok(250),
+          ],
+    },
+  ];
+}
+
+export function persoPlansFor(lang: "fr" | "en"): PersoPlan[] {
+  return plans(lang);
+}

@@ -9,7 +9,7 @@ import { tierLevelFor } from "@/lib/plan-rights";
 import { analysisLevelFor } from "@/lib/analysis-store";
 import { bpForClient, bpInputHash, bpNextAt } from "@/lib/business-plan";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
-import { previewOfDeepPlan, type DeepPlan, type DeepPlanPreview } from "@/lib/deep-plan-types";
+import { previewFromNodes, previewOfDeepPlan, type DeepPlan, type DeepPlanPreview } from "@/lib/deep-plan-types";
 import type { MarketScan } from "@/lib/market-types";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -78,9 +78,10 @@ export async function POST(req: NextRequest) {
   const hash = bpInputHash(schema, idea.rawInput, checkins);
 
   // Essai gratuit : une seule préparation, seuls les intitulés sont gardés.
+  // Essai (23/12) : les postes tirés des fiches du plan, sans IA.
   if (trial) {
-    if (schema.deepPreview) return NextResponse.json({ preview: schema.deepPreview });
     if (schema.deep) return NextResponse.json({ preview: previewOfDeepPlan(schema.deep) });
+    return NextResponse.json({ preview: previewFromNodes(schema.nodes, user.language === "en") });
   } else {
     const { at, changed } = bpNextAt(schema.deep, bpLevel, hash);
     if (schema.deep && (!changed || at)) {
@@ -113,11 +114,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "La préparation a échoué, réessaie dans un instant." }, { status: 500 });
   }
 
-  if (trial) {
-    const preview = previewOfDeepPlan(deep);
-    await saveInSchema(idea.id, { deepPreview: preview });
-    return NextResponse.json({ preview });
-  }
   await saveInSchema(idea.id, { deep });
   return NextResponse.json({ deep: bpForClient(deep, bpLevel), nextAt: null });
 }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { rankCompetitors } from "@/lib/market-threat";
 import { requireProjectOpen } from "@/lib/project-lock";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
@@ -93,6 +94,11 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
 
   const rights = marketRightsFor(user);
   const next = nextRefreshAt(market, rights);
+  // Essai (23/12) : les 3 concurrents les plus menaçants en clair, les autres
+  // restent comptés mais ne sont pas envoyés au navigateur (dès Starter).
+  const trial = user.subscriptionStatus === "TRIAL";
+  const clientMarket = market ? stripPrivateMarket(hideLockedEvents(market, rights.level < 1)) : null;
+  const trialNearCount = clientMarket ? rankCompetitors(clientMarket).filter((b) => b.dist !== null && b.dist < 1).length : 0;
 
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
@@ -117,14 +123,20 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
           key={idea.id}
           ideaId={idea.id}
           projectTitle={projectTitle}
-          initialMarket={market ? stripPrivateMarket(hideLockedEvents(market, rights.level < 1)) : null}
+          initialMarket={market ? (trial ? trialMarket(clientMarket!) : clientMarket) : null}
+          trialNear={trial ? trialNearCount : null}
           rights={rights}
           initialNextRefreshAt={next ? next.toISOString() : null}
           photosEnabled={placesEnabled()}
           initialDifferentiators={differentiators}
-          isTrial={user.subscriptionStatus === "TRIAL"}
+          isTrial={trial}
         />
       </div>
     </div>
   );
+}
+
+function trialMarket(m: MarketScan): MarketScan {
+  const keep = new Set(rankCompetitors(m).slice(0, 3).map((b) => b.siret));
+  return { ...m, groups: m.groups.map((g) => ({ ...g, items: g.items.filter((it) => keep.has(it.siret)) })) };
 }

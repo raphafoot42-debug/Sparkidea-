@@ -13,7 +13,7 @@ import { bpForClient, bpInputHash, bpNextAt } from "@/lib/business-plan";
 import { canExportPdf } from "@/lib/plan-limits";
 import { giftFor, sparkCanDo } from "@/lib/action-types";
 import { giftUsed } from "@/lib/action-data";
-import { previewOfDeepPlan, type DeepPlan, type DeepPlanPreview } from "@/lib/deep-plan-types";
+import { previewFromNodes, previewOfDeepPlan, type DeepPlan, type DeepPlanPreview } from "@/lib/deep-plan-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // « Business plan » (ex-Plan approfondi) : un onglet du tableau de bord, par
@@ -55,9 +55,10 @@ export default async function DeepPlanPage({ searchParams }: { searchParams: { i
   const hash = schema ? bpInputHash(schema, raw?.rawInput ?? "", checkins) : "";
   const { at, changed } = bpNextAt(deep, bpLevel, hash);
   // Essai : seulement l'aperçu (aucun montant envoyé au navigateur).
-  const preview = trial ? schema?.deepPreview ?? (deep ? previewOfDeepPlan(deep) : null) : null;
+  // Essai : les postes tirés des fiches du plan, sans IA ni montant.
+  const preview = trial ? (deep ? previewOfDeepPlan(deep) : previewFromNodes(schema?.nodes, user.language === "en")) : null;
   const visibleDeep = !trial && deep ? bpForClient(deep, bpLevel) : null;
-  const needsUpdate = trial ? !preview : !deep || (changed && !at);
+  const needsUpdate = trial ? false : !deep || (changed && !at);
 
   // « Spark s'en occupe » : Élite et plus, ou le cadeau du mois (Pro, fêtes).
   let sparkMode: "do" | "gift" | "none" = "none";

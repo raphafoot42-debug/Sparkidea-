@@ -11,7 +11,7 @@ import { AnalyseClient } from "@/components/AnalyseClient";
 import { generateProgressSummary, schemaHashOf } from "@/lib/ai/analysis-generator";
 import { analysisLevelFor, analysisNeedsRefresh, patchAnalysis, readAnalysis } from "@/lib/analysis-store";
 import { lastActivityAt, sparkReports } from "@/lib/action-data";
-import { analysisForLevel } from "@/lib/analysis-types";
+import { analysisForLevel, trialAnalysisFromSchema } from "@/lib/analysis-types";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // Page Analyse (format 2, 19/12). Elle s'affiche tout de suite avec l'analyse
@@ -47,15 +47,18 @@ export default async function AnalysePage({ searchParams }: { searchParams: { id
 
   const schema = JSON.parse(activeIdea.schemaData) as SchemaResult;
   const level = analysisLevelFor(user);
+  const trial = user.subscriptionStatus === "TRIAL";
   const stored = readAnalysis(activeIdea.analysisData);
   const [activity, reports] = await Promise.all([lastActivityAt(activeIdea.id), sparkReports(activeIdea.id)]);
-  const stale = analysisNeedsRefresh(stored, schemaHashOf(schema, activeIdea.rawInput), level, activity);
+  // Essai (23/12) : pas d'analyse générée par l'IA. On montre la vraie page
+  // avec ce que le plan contient déjà : forces, freins et priorité.
+  const stale = trial ? false : analysisNeedsRefresh(stored, schemaHashOf(schema, activeIdea.rawInput), level, activity);
 
   // L'avis de Spark : réécrit seulement quand les actions ou les chiffres
   // changent (empreinte ci-dessous), sinon relu tel quel.
-  let analysis = stored;
+  let analysis = trial ? trialAnalysisFromSchema(schema) : stored;
   const latest = checkIns[checkIns.length - 1];
-  if (stored && !stale && (done.length > 0 || checkIns.length > 0)) {
+  if (!trial && stored && !stale && (done.length > 0 || checkIns.length > 0)) {
     const stats = {
       totalDone: done.length,
       marketingDone: done.filter((q) => q.track === "marketing").length,
@@ -97,7 +100,8 @@ export default async function AnalysePage({ searchParams }: { searchParams: { id
         title={schema.projectTitle || activeIdea.title}
         score={schema.overallScore}
         level={level}
-        initialAnalysis={analysis ? analysisForLevel(analysis, level) : null}
+        initialAnalysis={analysis ? (trial ? analysis : analysisForLevel(analysis, level)) : null}
+        trial={trial}
         stale={stale}
         reports={reports}
         pendingTitles={pending.map((q) => q.title)}

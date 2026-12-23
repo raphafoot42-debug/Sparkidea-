@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { requireProjectOpen } from "@/lib/project-lock";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { hasDashboardAccess, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
+import { hasDashboardAccess } from "@/lib/trial";
+import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth } from "@/lib/usage";
 import { TIER_NAMES, tierLevelFor } from "@/lib/plan-rights";
@@ -45,8 +46,9 @@ export default async function SparkPage({ searchParams }: { searchParams: { idea
     .slice(0, 12);
 
   const isTrial = user.subscriptionStatus === "TRIAL";
-  const limit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
-  const used = isTrial ? user.trialMessagesUsed : await countAiTokensThisMonth(user.id);
+  // Essai : 8 messages en tout, partagés avec la carte du projet.
+  const limit = isTrial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
+  const used = isTrial ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id)) : await countAiTokensThisMonth(user.id);
   const level = tierLevelFor(user);
 
   return (
@@ -62,6 +64,7 @@ export default async function SparkPage({ searchParams }: { searchParams: { idea
       rights={SPARK_WORKSPACE_RIGHTS[level]}
       steps={steps}
       language={user.language}
+      trial={isTrial}
     />
   );
 }
