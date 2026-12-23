@@ -49,6 +49,15 @@ export function DrawerNav({ home = false }: { home?: boolean } = {}) {
       .then((d) => setProjects(Array.isArray(d?.projects) ? d.projects : []))
       .catch(() => setProjects([]));
   }, [open, projects]);
+  // Essai en cours ? Pour afficher « Bilan et forfaits » dans le menu (24/12).
+  const [trial, setTrial] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    fetch("/api/usage", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setTrial(d?.trial === true))
+      .catch(() => {});
+  }, [open]);
   useEffect(() => {
     const idea = new URLSearchParams(window.location.search).get("idea");
     setIdeaQuery(idea ? `?idea=${encodeURIComponent(idea)}` : "");
@@ -195,9 +204,18 @@ export function DrawerNav({ home = false }: { home?: boolean } = {}) {
             {item.label}
           </Link>
         ))}
-        {/* Spark, l'IA : en bas du menu, en grand, avec le logo, sur toutes
-            les pages et pour tous les forfaits, pour que le client sache
-            toujours où lui parler (23/12, Raphaël). */}
+        {trial && (
+          <Link
+            href="/dashboard/bilan"
+            onClick={() => setOpen(false)}
+            style={{ padding: "12px 10px", borderRadius: 8, fontSize: 14, color: "var(--muted)", marginBottom: 2 }}
+          >
+            {lang === "en" ? "Summary and plans" : "Bilan et forfaits"}
+          </Link>
+        )}
+        {/* Spark, l'IA : juste sous la liste, en grand, avec le logo, sur
+            toutes les pages et pour tous les forfaits, pour que le client
+            sache toujours où lui parler (24/12, Raphaël). */}
         <Link
           href={home ? "/dashboard/ai" : `/dashboard/ai${ideaQuery}`}
           onClick={() => setOpen(false)}
@@ -205,7 +223,7 @@ export function DrawerNav({ home = false }: { home?: boolean } = {}) {
             display: "flex",
             alignItems: "center",
             gap: 12,
-            marginTop: "auto",
+            marginTop: 14,
             padding: "12px",
             borderRadius: 16,
             border: "1px solid var(--border)",
@@ -223,7 +241,8 @@ export function DrawerNav({ home = false }: { home?: boolean } = {}) {
           </span>
           <span aria-hidden style={{ marginLeft: "auto", color: "var(--muted)", fontSize: 18 }}>›</span>
         </Link>
-        <div style={{ marginTop: 10 }}>
+        {/* En bas : le compteur, puis Paramètres tout en bas. */}
+        <div style={{ marginTop: "auto", paddingTop: 16 }}>
           <TokenMeter variant="card" />
         </div>
         <Link

@@ -998,6 +998,11 @@ export function SparkWorkspace({
             ))}
             {/* Spark en bas, en grand, avec le logo, comme dans le menu des
                 autres pages (23/12). Ici on y est déjà : retour aux discussions. */}
+            {trial && (
+              <Link href="/dashboard/bilan" prefetch={false} className="sw-nav-i">
+                Bilan et forfaits
+              </Link>
+            )}
             <button className="sw-spark-card" onClick={() => setNavMode(false)}>
               <BrandLogo size={44} />
               <span className="txt">
