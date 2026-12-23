@@ -96,7 +96,8 @@ export async function foundIsDue(ideaId: string, level: number): Promise<boolean
 
 // Quand la carte du projet change : on remplace seulement les actions à faire
 // devenues inutiles. On garde les actions faites, les trouvailles de Spark et
-// les actions où Spark a déjà travaillé (son résultat reste visible).
+// les actions où Spark a déjà travaillé (son résultat reste visible), et
+// celles choisies dans le Business plan (23/12).
 export async function clearStalePending(ideaId: string): Promise<void> {
   try {
     await db.$executeRaw`
@@ -104,9 +105,10 @@ export async function clearStalePending(ideaId: string): Promise<void> {
       WHERE "ideaId" = ${ideaId}
         AND "status" = 'PENDING'
         AND "stageLabel" <> ${FOUND_STAGE}
+        AND "stageLabel" <> 'Business plan'
         AND ("actionData" IS NULL OR "actionData" NOT LIKE '%"result":{%')`;
   } catch {
     // Colonne actionData absente : ancien comportement, sans toucher aux trouvailles.
-    await db.quest.deleteMany({ where: { ideaId, status: "PENDING", stageLabel: { not: FOUND_STAGE } } });
+    await db.quest.deleteMany({ where: { ideaId, status: "PENDING", stageLabel: { notIn: [FOUND_STAGE, "Business plan"] } } });
   }
 }

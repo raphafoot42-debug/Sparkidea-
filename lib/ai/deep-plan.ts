@@ -2,7 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { trackedAnthropic } from "@/lib/ai-usage";
 import { z } from "zod";
 import type { SchemaResult } from "./schema-generator";
-import type { DeepAdvanced, DeepCosting, DeepPlan } from "@/lib/deep-plan-types";
+import type { Aid, BpBasics, BpLink, DeepAdvanced, DeepCosting, DeepPlan, MoneyLine } from "@/lib/deep-plan-types";
+import { bpRights } from "@/lib/business-plan";
+import { lastJson, textOf } from "./analysis-generator";
+import { replyLanguageLine } from "./spark-persona";
+import { linkCatalogWithUrlsForAI } from "@/lib/official-links";
 import type { MarketScan } from "@/lib/market-types";
 
 // ---------------------------------------------------------------------------
@@ -174,5 +178,212 @@ Format exact :
     model: input.model,
     costing: costing.data as DeepCosting,
     ...(advancedData ? { advanced: advancedData } : {}),
+  };
+}
+
+// --- Business plan (23/12) -------------------------------------------------
+// Une seule génération écrit tout : chiffrage, achats (où et comment), aides,
+// statut, démarches et, à partir de Pro, le prévisionnel. Ensuite, tout ce
+// que le client fait sur la page (curseurs, scénarios, cases) est gratuit.
+
+function s(x: unknown, max: number): string {
+  return typeof x === "string" ? x.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+function list(x: unknown, max: number, each: number): string[] {
+  return Array.isArray(x) ? x.map((v) => s(v, each)).filter(Boolean).slice(0, max) : [];
+}
+function links(x: unknown): BpLink[] {
+  if (!Array.isArray(x)) return [];
+  return x
+    .map((l) => {
+      const o = (l ?? {}) as Record<string, unknown>;
+      const url = s(o.url, 300);
+      return { name: s(o.name, 60), desc: s(o.desc, 120), url };
+    })
+    .filter((l) => l.name && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(l.url))
+    .slice(0, 3);
+}
+function enrichLine(base: MoneyLine, raw: unknown, bestPrice: boolean): MoneyLine {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const line: MoneyLine = { ...base };
+  const ou = s(o.ou, 120);
+  if (ou) line.ou = ou;
+  const how = list(o.how, 4, 200);
+  if (how.length) line.how = how;
+  const l = links(o.links);
+  if (l.length) line.links = l;
+  const spark = s(o.spark, 140);
+  if (spark) line.spark = spark;
+  if (bestPrice) {
+    const best = s(o.best, 80);
+    if (best) line.best = best;
+    const why = s(o.bestWhy, 240);
+    if (why) line.bestWhy = why;
+  }
+  return line;
+}
+function aids(x: unknown, max: number, local: boolean): Aid[] {
+  if (!Array.isArray(x)) return [];
+  return x
+    .map((a) => {
+      const o = (a ?? {}) as Record<string, unknown>;
+      const p = s(o.portee, 12);
+      const portee: Aid["portee"] = p === "regional" || p === "local" ? p : "national";
+      return {
+        nom: s(o.nom, 80),
+        resume: s(o.resume, 160),
+        montant: s(o.montant, 60),
+        qui: s(o.qui, 80),
+        pourQui: s(o.pourQui, 200),
+        how: list(o.how, 4, 200),
+        exemple: s(o.exemple, 260),
+        links: links(o.links),
+        spark: s(o.spark, 140) || undefined,
+        portee,
+      };
+    })
+    .filter((a) => a.nom && a.resume && (local || a.portee === "national"))
+    .slice(0, max);
+}
+
+async function createMaybeSearch(params: { model: string; max_tokens: number; system: string; user: string; searches: number }) {
+  const base = { model: params.model, max_tokens: params.max_tokens, system: params.system, messages: [{ role: "user" as const, content: params.user }] };
+  if (params.searches <= 0) return anthropic.messages.create(base);
+  let lastErr: unknown = null;
+  for (const type of ["web_search_20260318", "web_search_20250305"]) {
+    try {
+      return await anthropic.messages.create({
+        ...base,
+        tools: [{ type, name: "web_search", max_uses: params.searches, user_location: { type: "approximate", country: "FR" } }] as never,
+      });
+    } catch (err) {
+      lastErr = err;
+      if ((err as { status?: number }).status !== 400) break;
+    }
+  }
+  throw lastErr;
+}
+
+export async function generateBusinessPlan(input: {
+  schema: SchemaResult;
+  rawInput: string;
+  market?: MarketScan | null;
+  bpLevel: number;
+  tierLevel: number;
+  language?: string | null;
+  inputHash: string;
+}): Promise<DeepPlan> {
+  const r = bpRights(input.bpLevel);
+  const system = `Tu es expert-comptable et conseiller en création d'entreprise en France. Tu prépares le BUSINESS PLAN d'un créateur : concret, chiffré, avec pour chaque dépense OÙ acheter et COMMENT, et les aides auxquelles il a droit avec OÙ aller.
+
+${COMMON_RULES}
+6. "budgetDepart" : chaque ligne est un achat ou une dépense pour se lancer. Pour chacune : "ou" (où acheter, une ligne), "how" (2 à 4 étapes courtes), "links" (1 à 3 sites où acheter ou se renseigner : uniquement des sites connus et réels, adresse de la page d'accueil si tu n'es pas sûr de la page exacte), "spark" (ce que Spark, une IA, peut faire à sa place en une phrase : comparer des fournisseurs, écrire un message, préparer un dossier ; chaîne vide si rien d'utile, jamais « créer un compte »).${
+    r.bestPrice
+      ? `
+   Ajoute "best" (le meilleur prix que tu as trouvé, court, ex. « ≈ 1,10 € la boîte par 100 ») et "bestWhy" (où, et pourquoi c'est le meilleur prix). Utilise la recherche web pour les achats les plus chers ; si tu n'as pas trouvé, laisse "best" vide plutôt que d'inventer.`
+      : ""
+  }
+7. "aides" : ${r.maxAids} aides au maximum, réellement accessibles à CE porteur (ACRE, prêt d'honneur, ARCE si chômage, Bpifrance…). Pour chacune : "nom", "resume" (une ligne), "montant" (ce qu'il peut obtenir, prudent), "qui" (organisme), "pourQui", "how" (2 à 4 étapes), "exemple" (chiffré sur son cas), "links" (site officiel), "spark" (ce que Spark peut préparer, ou vide), "portee" ("national"${r.localAids ? ', "regional" ou "local" : cherche sur le web les aides de SA région et de SA ville, et les appels à projets ouverts' : ""}).
+8. "statut" : le statut conseillé pour CE porteur et pourquoi (une orientation, à valider avec un expert-comptable)${r.compare ? ', et "comparaison" de 2 à 4 statuts' : ', "comparaison" vide []'}.
+9. "demarches" : dans l'ordre réel, 3 à 8 étapes, avec délai, coût et où les faire (site officiel).
+10. "pitch" : le projet en bref, 2 ou 3 phrases, prêt à montrer à une banque.${
+    r.forecast
+      ? `
+11. "previsionnel" : 12 mois, mois 1 = premier mois d'activité, chiffre d'affaires PRUDENT avec montée en charge, charges cohérentes. "apport" = l'apport cité par le porteur, sinon null.`
+      : ""
+  }
+Liens officiels que tu peux citer :
+${linkCatalogWithUrlsForAI()}
+${replyLanguageLine(input.language)}
+
+Format exact (JSON seul) :
+{
+  "pitch": "…",
+  "budgetDepart": [{"poste": "…", "min": 0, "max": 0, "note": "…", "ou": "…", "how": ["…"], "links": [{"name": "…", "desc": "…", "url": "https://…"}], "spark": "…"${r.bestPrice ? ', "best": "…", "bestWhy": "…"' : ""}}],
+  "chargesMensuelles": [{"poste": "…", "min": 0, "max": 0, "note": "…"}],
+  "seuilRentabilite": "…",
+  "hypotheses": ["…"],
+  "aides": [{"nom": "…", "resume": "…", "montant": "…", "qui": "…", "pourQui": "…", "how": ["…"], "exemple": "…", "links": [{"name": "…", "desc": "…", "url": "https://…"}], "spark": "…", "portee": "national"}],
+  "statut": {"conseille": "…", "pourquoi": "…", "comparaison": [{"statut": "…", "pour": "…", "contre": "…"}]},
+  "demarches": [{"etape": "…", "delai": "…", "cout": "…", "ou": "…"}]${
+    r.forecast ? `,
+  "apport": 0,
+  "previsionnel": [{"mois": 1, "ca": 0, "charges": 0}],
+  "hypothesesPrevisionnel": ["…"]` : ""
+  }
+}`;
+
+  const message = await createMaybeSearch({
+    model: r.model,
+    max_tokens: r.maxTokens,
+    system,
+    user: contextFor(input.schema, input.rawInput, input.market),
+    searches: r.searches,
+  });
+  if (message.stop_reason === "max_tokens") console.error("[business-plan] Réponse coupée (max_tokens atteint).");
+  const parsed = lastJson(textOf(message.content as unknown[]));
+  if (!parsed) {
+    console.error("[business-plan] JSON invalide :", textOf(message.content as unknown[]).slice(0, 1500));
+    throw new Error("Réponse IA illisible.");
+  }
+
+  const costing = CostingSchema.safeParse(parsed);
+  if (!costing.success) {
+    console.error("[business-plan] Chiffrage invalide :", JSON.stringify(costing.error.flatten()));
+    throw new Error("Chiffrage incomplet.");
+  }
+  const rawBudget = Array.isArray(parsed.budgetDepart) ? parsed.budgetDepart : [];
+  const budgetDepart = costing.data.budgetDepart.map((l, i) => enrichLine(l as MoneyLine, rawBudget[i], r.bestPrice));
+
+  const st = (parsed.statut ?? {}) as Record<string, unknown>;
+  const comparaison = Array.isArray(st.comparaison)
+    ? st.comparaison
+        .map((c) => {
+          const o = (c ?? {}) as Record<string, unknown>;
+          return { statut: s(o.statut, 80), pour: s(o.pour, 320), contre: s(o.contre, 320) };
+        })
+        .filter((c) => c.statut)
+        .slice(0, 4)
+    : [];
+  const demarches = Array.isArray(parsed.demarches)
+    ? parsed.demarches
+        .map((d) => {
+          const o = (d ?? {}) as Record<string, unknown>;
+          return { etape: s(o.etape, 160), delai: s(o.delai, 80), cout: s(o.cout, 100), ou: s(o.ou, 160) };
+        })
+        .filter((d) => d.etape)
+        .slice(0, 10)
+    : [];
+  const basics: BpBasics = {
+    pitch: s(parsed.pitch, 600),
+    statut: { conseille: s(st.conseille, 80), pourquoi: s(st.pourquoi, 700), comparaison: r.compare ? comparaison : [] },
+    demarches,
+    aides: aids(parsed.aides, r.maxAids, r.localAids),
+  };
+
+  let advanced: DeepAdvanced | undefined;
+  if (r.forecast) {
+    const adv = AdvancedSchema.pick({ apport: true, previsionnel: true, hypothesesPrevisionnel: true }).safeParse(parsed);
+    if (adv.success) {
+      advanced = {
+        ...adv.data,
+        previsionnel: [...adv.data.previsionnel].sort((a, b) => a.mois - b.mois),
+        statut: basics.statut,
+        demarches: basics.demarches,
+      };
+    } else {
+      console.error("[business-plan] Prévisionnel invalide :", JSON.stringify(adv.error.flatten()));
+    }
+  }
+
+  return {
+    level: input.tierLevel,
+    bpLevel: input.bpLevel,
+    inputHash: input.inputHash,
+    generatedAt: new Date().toISOString(),
+    model: r.model,
+    costing: { ...(costing.data as DeepCosting), budgetDepart },
+    basics,
+    ...(advanced ? { advanced } : {}),
   };
 }

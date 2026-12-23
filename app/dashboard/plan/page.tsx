@@ -6,11 +6,18 @@ import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
 import { DrawerNav } from "@/components/DrawerNav";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
-import { DeepPlanSpace } from "@/components/DeepPlanSpace";
-import { DEEP_RIGHTS, TIER_NAMES, nextDeepPlanAt, tierLevelFor } from "@/lib/plan-rights";
-import { previewOfDeepPlan, type DeepPlan } from "@/lib/deep-plan-types";
+import { BusinessPlanSpace } from "@/components/BusinessPlanSpace";
+import { tierLevelFor, schemaForClient } from "@/lib/plan-rights";
+import { analysisLevelFor } from "@/lib/analysis-store";
+import { bpForClient, bpInputHash, bpNextAt } from "@/lib/business-plan";
+import { canExportPdf } from "@/lib/plan-limits";
+import { giftFor, sparkCanDo } from "@/lib/action-types";
+import { giftUsed } from "@/lib/action-data";
+import { previewOfDeepPlan, type DeepPlan, type DeepPlanPreview } from "@/lib/deep-plan-types";
+import type { SchemaResult } from "@/lib/ai/schema-generator";
 
-// « Plan approfondi » : un onglet du tableau de bord, par projet.
+// « Business plan » (ex-Plan approfondi) : un onglet du tableau de bord, par
+// projet. Règles dans lib/business-plan.ts.
 export default async function DeepPlanPage({ searchParams }: { searchParams: { idea?: string } }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -27,22 +34,40 @@ export default async function DeepPlanPage({ searchParams }: { searchParams: { i
 
   // Projet protégé par un code d'accès : demandé avant d'entrer.
   await requireProjectOpen(idea.id, `/dashboard/plan?idea=${idea.id}`);
-  let deep: DeepPlan | null = null;
+  let schema: (SchemaResult & { deep?: DeepPlan; deepPreview?: DeepPlanPreview }) | null = null;
   let projectTitle = idea.title;
   try {
-    const schema = JSON.parse(idea.schemaData) as { deep?: DeepPlan; projectTitle?: string };
-    deep = schema.deep ?? null;
-    if (schema.projectTitle) projectTitle = schema.projectTitle;
+    schema = JSON.parse(idea.schemaData);
+    if (schema?.projectTitle) projectTitle = schema.projectTitle;
   } catch {
-    deep = null;
+    schema = null;
   }
+  const deep = schema?.deep ?? null;
 
-  const level = tierLevelFor(user);
-  const rights = DEEP_RIGHTS[level];
-  // Starter et essai : seulement l'aperçu verrouillé (aucun montant envoyé).
-  const visibleDeep = rights.available ? deep : null;
-  const preview = !rights.available && deep ? previewOfDeepPlan(deep) : null;
-  const next = rights.available ? nextDeepPlanAt(deep, level) : null;
+  const trial = user.subscriptionStatus === "TRIAL";
+  const bpLevel = trial ? 0 : analysisLevelFor(user);
+  const checkins = await db.checkIn.findMany({
+    where: { ideaId: idea.id },
+    orderBy: { createdAt: "asc" },
+    select: { clients: true, revenue: true, createdAt: true },
+  });
+  const raw = await db.idea.findUnique({ where: { id: idea.id }, select: { rawInput: true } });
+  const hash = schema ? bpInputHash(schema, raw?.rawInput ?? "", checkins) : "";
+  const { at, changed } = bpNextAt(deep, bpLevel, hash);
+  // Essai : seulement l'aperçu (aucun montant envoyé au navigateur).
+  const preview = trial ? schema?.deepPreview ?? (deep ? previewOfDeepPlan(deep) : null) : null;
+  const visibleDeep = !trial && deep ? bpForClient(deep, bpLevel) : null;
+  const needsUpdate = trial ? !preview : !deep || (changed && !at);
+
+  // « Spark s'en occupe » : Élite et plus, ou le cadeau du mois (Pro, fêtes).
+  let sparkMode: "do" | "gift" | "none" = "none";
+  if (!trial) {
+    if (sparkCanDo(bpLevel)) sparkMode = "do";
+    else {
+      const g = giftFor(bpLevel);
+      if (g && !(await giftUsed(user.id, g.key))) sparkMode = "gift";
+    }
+  }
 
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
@@ -63,16 +88,20 @@ export default async function DeepPlanPage({ searchParams }: { searchParams: { i
             ))}
           </div>
         )}
-        <DeepPlanSpace
+        <BusinessPlanSpace
           key={idea.id}
           ideaId={idea.id}
           projectTitle={projectTitle}
           initialDeep={visibleDeep}
           initialPreview={preview}
-          level={level}
-          tierName={TIER_NAMES[level]}
-          rights={rights}
-          initialNextAt={next ? next.toISOString() : null}
+          bpLevel={bpLevel}
+          trial={trial}
+          canPdf={canExportPdf(user)}
+          schema={schema && !trial ? schemaForClient({ ...schema, deep: visibleDeep ?? undefined }, tierLevelFor(user)) : null}
+          checkins={checkins.map((c) => ({ at: c.createdAt.toISOString(), revenue: c.revenue, clients: c.clients }))}
+          initialNextAt={at ? at.toISOString() : null}
+          needsUpdate={needsUpdate}
+          sparkMode={sparkMode}
         />
       </div>
     </div>

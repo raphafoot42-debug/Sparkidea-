@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FeedbackWidget } from "./FeedbackWidget";
+import { TokenMeter } from "./TokenMeter";
 
 // Attention : "Dashboard" et "Actions" pointent vers des pages qui, au
 // chargement, vérifient s'il faut générer un nouveau lot d'actions via
@@ -21,7 +22,7 @@ const NAV_ITEMS = [
   { label: "Actions", href: "/dashboard/quests" },
   { label: "Analyse", href: "/dashboard/analyse" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
-  { label: "Plan approfondi", href: "/dashboard/plan" },
+  { label: "Business plan", href: "/dashboard/plan" },
   { label: "Actus & règles", href: "/dashboard/actus" },
   { label: "Historique", href: "/dashboard/ideas" },
 ];
@@ -70,6 +71,8 @@ export function DrawerNav() {
         >
           ☰
         </button>
+        {/* Tokens restants, toujours visibles (23/12). */}
+        <TokenMeter variant="pill" />
       </div>
 
       {open && (
@@ -163,11 +166,14 @@ export function DrawerNav() {
             <span style={{ display: "block", fontWeight: 400, fontSize: 11.5, color: "var(--muted)", marginTop: 1 }}>Ton IA, pose-lui tout</span>
           </span>
         </Link>
+        <div style={{ marginTop: "auto" }}>
+          <TokenMeter variant="card" />
+        </div>
         <Link
           href={`/dashboard/settings${ideaQuery}`}
           onClick={() => setOpen(false)}
           style={{
-            marginTop: "auto",
+            marginTop: 10,
             padding: "12px 10px",
             borderRadius: 8,
             fontSize: 14,

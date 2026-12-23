@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatTokensShort } from "@/lib/plan-limits";
+import { TokenMeter } from "./TokenMeter";
 import { SparkMarkdown, plainText } from "./SparkMarkdown";
 import { SPARK_MODES, allowedSparkModes, defaultSparkMode, type SparkMode, type TierLevel } from "@/lib/plan-rights";
 import type { SparkWorkspaceRights, WorkspaceConversation, WorkspaceFolder } from "@/lib/spark-workspace";
@@ -39,7 +40,7 @@ const NAV_ITEMS = [
   { label: "Actions", href: "/dashboard/quests" },
   { label: "Spark", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
-  { label: "Plan approfondi", href: "/dashboard/plan" },
+  { label: "Business plan", href: "/dashboard/plan" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
   { label: "Actus & règles", href: "/dashboard/actus" },
   { label: "Historique", href: "/dashboard/ideas" },
@@ -964,6 +965,7 @@ export function SparkWorkspace({
                 </Link>
               )
             )}
+            <TokenMeter variant="card" />
             <Link href="/dashboard/settings" prefetch={false} className="sw-nav-i muted">
               Paramètres
             </Link>

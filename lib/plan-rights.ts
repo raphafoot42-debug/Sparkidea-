@@ -132,7 +132,7 @@ export function aiRightsForMode(level: TierLevel, requested: string | null | und
 export type DeepRights = { available: boolean; preview: boolean; advanced: boolean; model: string; regenerateEveryDays: number };
 
 export const DEEP_RIGHTS: Record<TierLevel, DeepRights> = {
-  0: { available: false, preview: true, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 0 },
+  0: { available: true, preview: false, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 30 }, // Starter : Business plan inclus depuis le 23/12
   1: { available: true, preview: false, advanced: false, model: "claude-sonnet-4-6", regenerateEveryDays: 30 },
   2: { available: true, preview: false, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 7 },
   3: { available: true, preview: false, advanced: true, model: "claude-opus-5-5", regenerateEveryDays: 1 },

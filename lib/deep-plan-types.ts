@@ -1,7 +1,37 @@
-// Types du « Plan approfondi » (lib/ai/deep-plan.ts), partagés serveur /
-// affichage. Tous les montants sont des ESTIMATIONS en euros, en fourchettes.
+// Types du « Business plan » (ex-Plan approfondi, lib/ai/deep-plan.ts),
+// partagés serveur / affichage. Tous les montants sont des ESTIMATIONS en
+// euros, en fourchettes.
 
-export type MoneyLine = { poste: string; min: number; max: number; note?: string };
+export type BpLink = { name: string; desc: string; url: string };
+
+export type MoneyLine = {
+  poste: string;
+  min: number;
+  max: number;
+  note?: string;
+  // Achats du budget de départ (23/12) : où acheter et comment.
+  ou?: string; // en une ligne : « Raja + Vistaprint »
+  how?: string[];
+  links?: BpLink[];
+  best?: string; // Élite et plus : meilleur prix trouvé (« ≈ 1,10 € la boîte par 100 »)
+  bestWhy?: string; // pourquoi c'est le meilleur prix
+  spark?: string; // ce que Spark peut faire à la place du client, sinon vide
+};
+
+// Aides et financements (23/12). portee : national (tous), regional / local
+// (Veille et VIP, trouvées par recherche web).
+export type Aid = {
+  nom: string;
+  resume: string;
+  montant: string;
+  qui: string; // organisme
+  pourQui: string;
+  how: string[];
+  exemple: string;
+  links: BpLink[];
+  spark?: string;
+  portee: "national" | "regional" | "local";
+};
 
 export type DeepCosting = {
   budgetDepart: MoneyLine[];
@@ -24,12 +54,24 @@ export type DeepAdvanced = {
   demarches: { etape: string; delai: string; cout: string; ou: string }[];
 };
 
+// Statut et démarches : pour tous depuis le 23/12 (la comparaison des
+// statuts à partir de Pro).
+export type BpBasics = {
+  pitch: string; // le projet en bref, 2 ou 3 phrases
+  statut: { conseille: string; pourquoi: string; comparaison: { statut: string; pour: string; contre: string }[] };
+  demarches: { etape: string; delai: string; cout: string; ou: string }[];
+  aides: Aid[];
+};
+
 export type DeepPlan = {
   level: number; // niveau du forfait au moment de la génération (lib/plan-rights.ts)
+  bpLevel?: number; // niveau Business plan 0 Starter … 4 VIP (lib/business-plan.ts)
+  inputHash?: string; // empreinte de ce qui a servi : sans changement, pas de mise à jour
   generatedAt: string;
   model: string;
   costing: DeepCosting;
-  advanced?: DeepAdvanced; // Élite et VIP
+  basics?: BpBasics;
+  advanced?: DeepAdvanced; // prévisionnel : Pro et plus
 };
 
 export type WithDeepPlan = { deep?: DeepPlan };
