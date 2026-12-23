@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSiteLang } from "@/components/LangProvider";
+import { BrandMark } from "./BrandLogo";
 
 // Pied de page des pages publiques : liens légaux obligatoires + contact.
 // Masqué dans l'espace connecté (dashboard, carte mentale plein écran),
@@ -45,8 +46,9 @@ export function Footer() {
           justifyContent: "space-between",
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 600 }}>
-          ◆ Spark Idea <span style={{ color: "var(--muted)", fontWeight: 400 }}>· © {new Date().getFullYear()}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 600 }}>
+          <BrandMark size={18} />
+          Spark Idea <span style={{ color: "var(--muted)", fontWeight: 400 }}>· © {new Date().getFullYear()}</span>
         </div>
         <nav style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }} aria-label={en ? "Legal information" : "Informations légales"}>
           {LINKS.map((link) => (

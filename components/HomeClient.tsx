@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ProjectsHistory, type HistoryProject } from "./ProjectsHistory";
 import { TokenMeter } from "./TokenMeter";
 import { useSiteLang } from "./LangProvider";
+import { BrandLogo } from "./BrandLogo";
 import { weatherLabel, type Weather } from "@/lib/weather-labels";
 
 // ---------------------------------------------------------------------------
@@ -331,6 +332,7 @@ export function HomeClient({
     <div className="hm-wrap">
       <Styles />
       <section className="hm-lock">
+        <BrandLogo size={44} style={{ margin: "0 auto 14px" }} />
         <div className="hm-date">{now ? now.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase()) : "\u00a0"}</div>
         <div className="hm-time">{now ? now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "\u00a0"}</div>
         <div className="hm-hello">{hello}</div>

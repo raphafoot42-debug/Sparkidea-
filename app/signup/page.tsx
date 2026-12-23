@@ -8,6 +8,7 @@ import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
 import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { PasswordRules } from "@/components/PasswordRules";
 import { isStrongPassword } from "@/lib/password-policy";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -121,7 +122,10 @@ export default function SignupPage() {
         className="panel"
         style={{ position: "relative", zIndex: 2, width: 340, maxWidth: "90vw", padding: "30px 26px" }}
       >
-        <div style={{ textAlign: "center", fontWeight: 600, fontSize: 14 }}>◆ Spark Idea</div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 14 }}>
+          <BrandLogo size={64} />
+          Spark Idea
+        </div>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
           Crée ton compte
         </h1>

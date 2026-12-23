@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { useRouter } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -77,7 +78,10 @@ export default function LoginPage() {
         className="panel"
         style={{ position: "relative", zIndex: 2, width: 340, maxWidth: "90vw", padding: "30px 26px" }}
       >
-        <div style={{ textAlign: "center", fontWeight: 600, fontSize: 14 }}>◆ Spark Idea</div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 14 }}>
+          <BrandLogo size={64} />
+          Spark Idea
+        </div>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
           Connexion
         </h1>

@@ -219,3 +219,8 @@ textarea {
     display: inline-block !important;
   }
 }
+
+/* Logo : version sombre ou claire selon le thème (components/BrandLogo.tsx). */
+.brand-light { display: none !important; }
+[data-theme="light"] .brand-light { display: block !important; }
+[data-theme="light"] .brand-dark { display: none !important; }

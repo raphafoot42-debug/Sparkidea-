@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FeedbackWidget } from "./FeedbackWidget";
 import { TokenMeter } from "./TokenMeter";
+import { BrandLogo, BrandMark } from "./BrandLogo";
+import { useSiteLang } from "./LangProvider";
 
 // Attention : "Dashboard" et "Actions" pointent vers des pages qui, au
 // chargement, vérifient s'il faut générer un nouveau lot d'actions via
@@ -32,6 +34,7 @@ const NAV_ITEMS = [
 // home : sur l'Accueil (23/12), aucun projet n'est ouvert, donc pas de pages
 // de projet dans le menu : Accueil, la liste des projets et le compte.
 export function DrawerNav({ home = false }: { home?: boolean } = {}) {
+  const lang = useSiteLang();
   const [open, setOpen] = useState(false);
   // Projet affiché (?idea=…) : gardé d'une page à l'autre, sinon chaque page
   // retombait sur le projet le plus récent.
@@ -117,8 +120,9 @@ export function DrawerNav({ home = false }: { home?: boolean } = {}) {
           transition: "transform 0.3s ease",
         }}
       >
-        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 24, paddingLeft: 6 }}>
-          ◆ Spark Idea
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 14, marginBottom: 24, paddingLeft: 6 }}>
+          <BrandMark size={22} />
+          Spark Idea
         </div>
         {/* Accueil tout en haut : c'est là qu'on change de projet (23/12). */}
         <Link
@@ -191,46 +195,35 @@ export function DrawerNav({ home = false }: { home?: boolean } = {}) {
             {item.label}
           </Link>
         ))}
-        {/* Spark, l'IA : à part, sous le menu, avec son logo, pour que le
-            client prenne l'habitude d'y aller (19/12, décidé avec Raphaël). */}
-        {!home && <Link
-          href={`/dashboard/ai${ideaQuery}`}
+        {/* Spark, l'IA : en bas du menu, en grand, avec le logo, sur toutes
+            les pages et pour tous les forfaits, pour que le client sache
+            toujours où lui parler (23/12, Raphaël). */}
+        <Link
+          href={home ? "/dashboard/ai" : `/dashboard/ai${ideaQuery}`}
           onClick={() => setOpen(false)}
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 10,
-            marginTop: 22,
-            padding: "11px 10px",
-            borderRadius: 12,
+            gap: 12,
+            marginTop: "auto",
+            padding: "12px",
+            borderRadius: 16,
             border: "1px solid var(--border)",
-            background: "var(--surface-subtle)",
+            background: "linear-gradient(135deg, rgba(var(--line-rgb), .10), rgba(var(--line2-rgb), .10)), var(--surface-subtle)",
             color: "var(--text)",
-            fontSize: 14,
-            fontWeight: 600,
             textDecoration: "none",
           }}
         >
-          <span
-            aria-hidden
-            style={{
-              flex: "none",
-              width: 26,
-              height: 26,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg, #22d3ee, #a855f7)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16">
-              <path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="#fff" />
-            </svg>
+          <BrandLogo size={44} />
+          <span style={{ display: "grid", gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: 15.5, fontWeight: 650 }}>Spark</span>
+            <span style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.35 }}>
+              {lang === "en" ? "Your AI, it knows your project" : "Ton IA, elle connaît ton projet"}
+            </span>
           </span>
-          <span>Spark</span>
-        </Link>}
-        <div style={{ marginTop: "auto" }}>
+          <span aria-hidden style={{ marginLeft: "auto", color: "var(--muted)", fontSize: 18 }}>›</span>
+        </Link>
+        <div style={{ marginTop: 10 }}>
           <TokenMeter variant="card" />
         </div>
         <Link

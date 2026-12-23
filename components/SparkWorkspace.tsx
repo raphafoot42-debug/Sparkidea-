@@ -7,6 +7,7 @@ import { TokenMeter } from "./TokenMeter";
 import { SparkMarkdown, plainText } from "./SparkMarkdown";
 import { SPARK_MODES, allowedSparkModes, defaultSparkMode, type SparkMode, type TierLevel } from "@/lib/plan-rights";
 import type { SparkWorkspaceRights, WorkspaceConversation, WorkspaceFolder } from "@/lib/spark-workspace";
+import { BrandLogo, BrandMark } from "./BrandLogo";
 
 // Spark en pleine page, façon Claude (maquette validée le 17/12 avec Raphaël).
 // À gauche : recherche, dossiers, conversations épinglées et récentes, « Toutes
@@ -990,17 +991,21 @@ export function SparkWorkspace({
                 <div className="sw-sec">Ce projet</div>
               </>
             )}
-            {NAV_ITEMS.map((n) =>
-              n.href === "/dashboard/ai" ? (
-                <button key={n.href} className="sw-nav-i on" onClick={() => setNavMode(false)}>
-                  {n.label}
-                </button>
-              ) : (
-                <Link key={n.href} href={`${n.href}${ideaQ}`} prefetch={false} className="sw-nav-i">
-                  {n.label}
-                </Link>
-              )
-            )}
+            {NAV_ITEMS.filter((n) => n.href !== "/dashboard/ai").map((n) => (
+              <Link key={n.href} href={`${n.href}${ideaQ}`} prefetch={false} className="sw-nav-i">
+                {n.label}
+              </Link>
+            ))}
+            {/* Spark en bas, en grand, avec le logo, comme dans le menu des
+                autres pages (23/12). Ici on y est déjà : retour aux discussions. */}
+            <button className="sw-spark-card" onClick={() => setNavMode(false)}>
+              <BrandLogo size={44} />
+              <span className="txt">
+                <b>Spark</b>
+                <small>Ton IA, elle connaît ton projet</small>
+              </span>
+              <span aria-hidden className="chev">›</span>
+            </button>
             <TokenMeter variant="card" />
             <Link href={`/dashboard/settings${ideaQ}`} prefetch={false} className="sw-nav-i muted">
               Paramètres
@@ -1013,7 +1018,10 @@ export function SparkWorkspace({
             <button className="sw-ib" onClick={() => setNavMode(true)} title="Menu du site">
               <Icon d={I.back} />
             </button>
-            <span className="sw-brand">Spark</span>
+            <span className="sw-brand" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <BrandMark size={22} />
+              Spark
+            </span>
             <span className="sw-flex" />
             <button className="sw-ib" onClick={toggleSide} title={isMobile ? "Fermer" : "Masquer la barre latérale (⌘B)"}>
               <Icon d={isMobile ? I.close : I.side} />
@@ -1257,9 +1265,7 @@ export function SparkWorkspace({
                   <div className="sw-empty-s pad">Chargement de la conversation…</div>
                 ) : messages.length === 0 ? (
                   <div className="sw-hello">
-                    <div className="sw-hello-logo">
-                      <Icon d={I.spark} size={22} />
-                    </div>
+                    <BrandLogo size={72} style={{ margin: "0 auto 16px" }} />
                     <h1>{firstName ? `Bonjour ${firstName}, on avance ?` : "On avance sur ton projet ?"}</h1>
                     <p>Spark connaît ton projet « {projectTitle} », ton plan, tes actions et les chiffres de ton marché.</p>
                     <div className="sw-sugg">
@@ -1302,7 +1308,7 @@ export function SparkWorkspace({
                     ) : (
                       <div key={i} className="sw-msg ai">
                         <div className="sw-ai-logo">
-                          <Icon d={I.spark} size={13} />
+                          <BrandMark size={22} />
                         </div>
                         <div className="sw-ai-body">
                           <SparkMarkdown text={m.text} />
@@ -1345,7 +1351,7 @@ export function SparkWorkspace({
                 {busy && (
                   <div className="sw-msg ai">
                     <div className="sw-ai-logo">
-                      <Icon d={I.spark} size={13} />
+                      <BrandMark size={22} />
                     </div>
                     <div className="sw-typing">
                       <i />
@@ -1991,6 +1997,8 @@ kbd{font:inherit;font-size:10.5px;color:var(--muted);border:1px solid var(--bord
 .sw-acc-q{font-size:11px}
 .sw-acc-bar{height:3px;border-radius:3px;background:rgba(var(--tint-rgb),.1);overflow:hidden}.sw-acc-bar i{display:block;height:100%;background:var(--line)}
 .sw-nav{display:flex;flex-direction:column;padding:6px 8px;gap:2px}
+.sw-spark-card{display:flex;align-items:center;gap:12px;margin:18px 0 8px;padding:12px;border-radius:16px;border:1px solid var(--border);background:linear-gradient(135deg,rgba(var(--line-rgb),.10),rgba(var(--line2-rgb),.10)),var(--surface-subtle);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.sw-spark-card .txt{display:grid;gap:2px;min-width:0}.sw-spark-card b{font-size:15.5px;font-weight:650}.sw-spark-card small{font-size:12px;color:var(--muted)}.sw-spark-card .chev{margin-left:auto;color:var(--muted);font-size:18px}
 .sw-nav-i{display:block;text-align:left;padding:9px 10px;border-radius:8px;color:var(--text-soft);text-decoration:none;background:none;border:none;font:inherit;cursor:pointer}
 .sw-nav-i:hover{background:rgba(var(--tint-rgb),.05);color:var(--text)}
 .sw-nav-i.on{background:rgba(var(--line-rgb),.1);color:var(--line)}
@@ -2013,7 +2021,7 @@ kbd{font:inherit;font-size:10.5px;color:var(--muted);border:1px solid var(--bord
 .sw-bubble{max-width:82%;padding:10px 14px;border-radius:14px;background:rgba(var(--tint-rgb),.07);line-height:1.55;white-space:pre-wrap;word-break:break-word}
 .sw-bubble img{display:block;max-width:220px;border-radius:8px;margin-bottom:6px}
 .sw-msg.ai{flex-direction:row;gap:11px;align-items:flex-start}
-.sw-ai-logo{width:24px;height:24px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--on-accent);background:linear-gradient(135deg,var(--line),var(--line2));margin-top:2px}
+.sw-ai-logo{width:24px;height:24px;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .sw-ai-body{flex:1;min-width:0;line-height:1.65}
 .sw-acts{display:flex;align-items:center;gap:2px;margin-top:6px;opacity:0;transition:opacity .35s ease 4s;flex-wrap:wrap}
 .sw-msg:hover .sw-acts,.sw-msg:last-child .sw-acts{opacity:1;transition-delay:0s}

@@ -10,6 +10,7 @@ import { PricingPlans } from "@/components/PricingPlans";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { LangSwitch, useSiteLang } from "@/components/LangProvider";
 import { homeDict, type HomeDict } from "@/lib/i18n-home";
+import { BrandLogo, BrandMark } from "@/components/BrandLogo";
 
 type QaTurn = { question: string; answer: string };
 
@@ -246,7 +247,10 @@ export default function HomePage() {
           borderBottom: "1px solid rgba(var(--tint-rgb), 0.06)",
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 600 }}>◆ Spark Idea</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 600 }}>
+          <BrandMark size={24} />
+          Spark Idea
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {/* Caché pendant les questions : changer de langue recharge la page. */}
           {!started && <LangSwitch />}
@@ -267,6 +271,7 @@ export default function HomePage() {
           padding: "10vh 24px 6vh",
         }}
       >
+        <BrandLogo size={96} style={{ marginBottom: 22, boxShadow: "0 10px 40px rgba(var(--line2-rgb), .25)", borderRadius: "50%" }} />
         <div
           style={{
             fontSize: 12,

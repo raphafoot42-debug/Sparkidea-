@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
+import { BrandMark } from "@/components/BrandLogo";
 
 // Page des boutons de l'e-mail d'alerte de connexion (lib/login-alerts.ts).
 //   ?ok=1 : « Oui, c'est moi » → rien à faire.
@@ -45,7 +46,10 @@ function Securiser() {
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
       <AnimatedGrid intensity="discrete" />
       <div className="panel" style={{ position: "relative", zIndex: 2, maxWidth: 400, width: "100%", padding: "32px 26px", textAlign: "center" }}>
-        <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 14 }}>◆ Spark Idea</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, marginBottom: 14  }}>
+          <BrandMark size={22} />
+          Spark Idea
+        </div>
         {token ? (
           <>
             <h1 style={{ fontSize: 19, fontWeight: 700, marginBottom: 8 }}>Sécuriser ton compte</h1>
