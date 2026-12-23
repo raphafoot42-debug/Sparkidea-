@@ -96,6 +96,29 @@ export const NodeSchema = z.object({
   // l'IA, ajouté par le serveur sur les fiches dont la suite est réservée.
   locked: z.boolean().optional(),
   lockedSteps: z.number().optional(),
+  // --- Carte du projet ---
+  // Étape terminée : elle quitte la carte (visible dans « Voir ce qui est fait »).
+  done: z.boolean().optional(),
+  doneAt: z.string().optional(),
+  // Étape ajoutée par Spark après une étape finie (pas dans l'empreinte de
+  // l'analyse : elle ne relance pas une analyse complète à elle seule).
+  auto: z.boolean().optional(),
+  // Fiche plus complète : 3 chiffres clés, ce que ça coûte, erreurs à éviter.
+  figures: z.preprocess(
+    (v) =>
+      Array.isArray(v)
+        ? v
+            .filter((f) => f && typeof f === "object" && typeof f.v === "string" && typeof f.l === "string")
+            .slice(0, 3)
+            .map((f) => ({ v: String(f.v).slice(0, 24), l: String(f.l).slice(0, 60) }))
+        : undefined,
+    z.array(z.object({ v: z.string(), l: z.string() })).optional()
+  ),
+  cost: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 220) : undefined), z.string().optional()),
+  mistakes: z.preprocess(
+    (v) => (Array.isArray(v) ? v.filter((m) => typeof m === "string").slice(0, 3).map((m) => m.slice(0, 200)) : undefined),
+    z.array(z.string()).optional()
+  ),
 });
 
 const SchemaResultSchema = z.object({
@@ -191,6 +214,7 @@ RÈGLES STRICTES :
 9. Chaque nœud porte aussi "example" : UNE phrase qui commence par « Par exemple, » et illustre concrètement ce point pour CE projet (une situation, un geste, un cas typique), sans nom d'entreprise réelle, sans adresse ni nom de rue, et sans chiffre inventé.
 10. Chaque nœud porte aussi "teaser" : 1 à 2 phrases (260 caractères maximum) affichées dans l'aperçu GRATUIT, à la deuxième personne, qui DONNENT ENVIE en montrant ce que le plan complet contient pour ce point — sans JAMAIS donner d'information directement utilisable : pas de lieu, pas d'adresse, pas de nom d'entreprise ni de concurrent, pas de prix exact, pas de méthode ni d'étape. Ne promets que ce que le "detail" de ce nœud contient vraiment. Exemple de ton : « On a identifié ce qui bloque le plus souvent à cette étape pour un projet comme le tien, et comment l'éviter : tout est détaillé dans ton plan complet. »
 11. Chaque nœud peut porter "links" : 0 à 3 identifiants pris UNIQUEMENT dans la liste ci-dessous, ceux des pages officielles qui aident VRAIMENT à faire ce point pour CE projet (ex. vente en ligne → "e-commerce", "mentions-site", "cgv" ; salarié qui crée à côté → "cumul-salarie"). Aucun lien plutôt qu'un lien hors sujet. N'écris jamais d'adresse web toi-même.
+12. Chaque nœud "todo" porte aussi : "figures" : 3 chiffres clés de l'étape, format [{"v": "≈ 150 €", "l": "de budget"}] (v : 12 caractères max, l : 5 mots max ; fourchettes ou « ≈ » si ce n'est pas sourcé) ; "cost" : ce que l'étape coûte en argent et en temps, une phrase ; "mistakes" : 2 erreurs fréquentes à éviter à cette étape, une phrase courte chacune.
 LIENS OFFICIELS DISPONIBLES (identifiant : sujet) :
 ${linkCatalogForAI()}
 

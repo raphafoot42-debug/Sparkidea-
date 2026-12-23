@@ -47,7 +47,7 @@ export function schemaHashOf(schema: SchemaResult, rawInput: string): string {
     t: schema.projectTitle,
     s: schema.overallScore,
     c: schema.criteria,
-    n: schema.nodes.map((n) => [n.type, n.label, n.comment]),
+    n: schema.nodes.filter((n) => !n.auto).map((n) => [n.type, n.label, n.comment]),
     r: rawInput,
   };
   return crypto.createHash("sha256").update(JSON.stringify(core)).digest("hex").slice(0, 32);

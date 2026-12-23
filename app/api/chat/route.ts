@@ -9,7 +9,7 @@ import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth, reserveAiTokens } from "@/lib/usage";
 import { countTokens } from "@/lib/ai-usage";
 import { hasDashboardAccess, TRIAL_TOKEN_LIMIT, trialTokensRemaining } from "@/lib/trial";
-import { AI_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
+import { aiRightsForMode, tierLevelFor } from "@/lib/plan-rights";
 import { marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import type { WithMarket } from "@/lib/market-types";
 
@@ -36,6 +36,8 @@ const BodySchema = z.object({
       mediaType: z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]),
     })
     .optional(),
+  // Modèle choisi dans la barre de la Carte (rapide / standard / puissant).
+  mode: z.string().max(20).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -144,7 +146,7 @@ export async function POST(req: NextRequest) {
       select: { clients: true, revenue: true, audience: true },
     });
     // Puissance et mémoire de l'IA selon le forfait (lib/plan-rights.ts).
-    const rights = AI_RIGHTS[tierLevelFor(user)];
+    const rights = aiRightsForMode(tierLevelFor(user), parsed.data.mode);
     const { result, tokens } = await countTokens(() => answerChatMessage(
       currentSchema,
       message,

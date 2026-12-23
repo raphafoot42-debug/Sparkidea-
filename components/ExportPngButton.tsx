@@ -5,8 +5,9 @@ import type { SchemaResult } from "@/lib/ai/schema-generator";
 // Dessine le schéma sur un <canvas> natif du navigateur puis déclenche le
 // téléchargement en PNG — aucune librairie externe (pas de html2canvas),
 // juste l'API Canvas 2D déjà disponible partout. 
-export function ExportPngButton({ schema }: { schema: SchemaResult }) {
-  function handleExport() {
+// Utilisé aussi par le menu « + » de la Carte du projet.
+export function exportSchemaPng(schema: SchemaResult) {
+  {
     const width = 800;
     const maxTextWidth = width - 80;
 
@@ -111,8 +112,11 @@ export function ExportPngButton({ schema }: { schema: SchemaResult }) {
     document.body.removeChild(link);
   }
 
+}
+
+export function ExportPngButton({ schema }: { schema: SchemaResult }) {
   return (
-    <button onClick={handleExport} className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
+    <button onClick={() => exportSchemaPng(schema)} className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
       Télécharger en PNG
     </button>
   );

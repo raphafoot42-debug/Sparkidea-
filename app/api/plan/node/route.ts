@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { clearStalePending } from "@/lib/action-data";
 import { db } from "@/lib/db";
 import { hasDashboardAccess, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import { tokenLimitFor } from "@/lib/entitlements";
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
   await db.historyEntry.create({
     data: { ideaId: idea.id, type: "schema_update", summary: `Point modifié : « ${node.label} » → « ${body.option.label} »` },
   });
-  await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
+  await clearStalePending(idea.id);
 
   return NextResponse.json({ schema: schemaForClient(updated, level) });
 }

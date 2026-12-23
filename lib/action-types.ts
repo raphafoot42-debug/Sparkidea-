@@ -25,6 +25,7 @@ export type ActionData = {
   spark: string; // ce que Spark ferait, une phrase courte
   effort: "small" | "medium" | "big";
   label: string; // pour « Spark a trouvé pour toi » : Partenaire, Client, Occasion
+  step?: string; // id de l'étape de la Carte du projet que l'action fait avancer
   result: ActionResult | null;
 };
 
@@ -145,6 +146,7 @@ export function cleanActionData(x: unknown): ActionData | null {
     spark: s(d.spark, 160),
     effort,
     label: s(d.label, 30),
+    step: s(d.step, 20) || undefined,
     result: cleanResult(d.result),
   };
 }

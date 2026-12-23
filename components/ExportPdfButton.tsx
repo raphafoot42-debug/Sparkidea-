@@ -39,8 +39,9 @@ function pdfSafe(text: string): string {
     .replace(/[^\n\t\x20-\xff€—–’‘“”…•œŒ]/g, "");
 }
 
-export function ExportPdfButton({ schema }: { schema: SchemaResult }) {
-  function handleExport() {
+// Utilisé aussi par le menu « + » de la Carte du projet.
+export function exportSchemaPdf(schema: SchemaResult) {
+  {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -221,8 +222,11 @@ export function ExportPdfButton({ schema }: { schema: SchemaResult }) {
     doc.save(`${schema.projectTitle.replace(/[^a-z0-9]/gi, "-")}.pdf`);
   }
 
+}
+
+export function ExportPdfButton({ schema }: { schema: SchemaResult }) {
   return (
-    <button onClick={handleExport} className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
+    <button onClick={() => exportSchemaPdf(schema)} className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
       Télécharger en PDF
     </button>
   );

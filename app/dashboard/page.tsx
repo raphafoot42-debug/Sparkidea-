@@ -12,8 +12,7 @@ import { ensureQuestBatch } from "@/lib/quests";
 import { computeGlobalProgress } from "@/lib/progress";
 import { PrestigeClient } from "@/components/PrestigeClient";
 import { TrialBanner } from "@/components/TrialBanner";
-import { ShareButton } from "@/components/ShareButton";
-import { ExportPdfButton } from "@/components/ExportPdfButton";
+import { readActionData } from "@/lib/action-data";
 import { QuestChatClient } from "@/components/QuestChatClient";
 import { canExportPdf } from "@/lib/plan-limits";
 import { tokenLimitFor } from "@/lib/entitlements";
@@ -171,6 +170,21 @@ export default async function DashboardPage({
   // Plan approfondi chiffré retiré si le forfait n'y donne pas droit : ce plan
   // part dans le navigateur (carte, PDF).
   const schema = schemaForClient(JSON.parse(activeIdea.schemaData) as SchemaResult, tierLevelFor(user));
+
+  // Carte du projet : les actions rattachées à chaque étape (x/y faites).
+  const stepQuests = await db.quest.findMany({
+    where: { ideaId: activeIdea.id, status: { in: ["PENDING", "DONE"] } },
+    select: { id: true, title: true, status: true },
+    orderBy: { createdAt: "asc" },
+    take: 300,
+  });
+  const stepData = await readActionData(stepQuests.map((q) => q.id));
+  const actionsByStep: Record<string, { title: string; done: boolean }[]> = {};
+  for (const q of stepQuests) {
+    const step = stepData.get(q.id)?.step;
+    if (!step) continue;
+    (actionsByStep[step] ??= []).push({ title: q.title, done: q.status === "DONE" });
+  }
   // Fiches lues par Spark et annonces officielles : jamais envoyées telles
   // quelles au navigateur (elles dépendent du forfait).
   {
@@ -293,20 +307,20 @@ export default async function DashboardPage({
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>Schéma complet du projet</span>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>{user.language === "en" ? "Project map" : "Carte du projet"}</span>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             <MarketPanel market={(schema as SchemaResult & WithMarket).market} buttonStyle={{ fontSize: 12, padding: "5px 12px" }} />
-            <ShareButton ideaId={activeIdea.id} />
-            {canExportPdf(user) ? (
-              <ExportPdfButton schema={schema} />
-            ) : (
-              <Link href="/pricing" className="btn-secondary" style={{ fontSize: 12, padding: "5px 12px" }}>
-                PDF (Pro)
-              </Link>
-            )}
           </div>
         </div>
-        <DashboardClient ideaId={activeIdea.id} initialSchema={schema} hasRevenue={hasRevenue} />
+        <DashboardClient
+          ideaId={activeIdea.id}
+          initialSchema={schema}
+          hasRevenue={hasRevenue}
+          tier={tierLevelFor(user)}
+          canPdf={canExportPdf(user)}
+          language={user.language}
+          actionsByStep={actionsByStep}
+        />
       </div>
 
       {/* Assistant IA personnel du projet — flottant, toujours disponible

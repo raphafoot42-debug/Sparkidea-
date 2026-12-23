@@ -3,6 +3,7 @@ import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
+import { clearStalePending } from "@/lib/action-data";
 import { db } from "@/lib/db";
 import { evaluateFinalGoal } from "@/lib/ai/quest-generator";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
+    await clearStalePending(idea.id);
     return NextResponse.json({ ok: true, goal, feedback });
   }
 
@@ -159,7 +160,7 @@ export async function POST(req: NextRequest) {
 
   // Les actions déjà terminées restent dans l'historique, mais les actions
   // encore à faire doivent être recalculées autour du nouvel objectif.
-  await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
+  await clearStalePending(idea.id);
 
   return NextResponse.json({ ok: true, goal: updated, feedback });
 }

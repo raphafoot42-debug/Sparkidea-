@@ -93,3 +93,20 @@ export async function foundIsDue(ideaId: string, level: number): Promise<boolean
   });
   return !last || Date.now() - last.createdAt.getTime() >= every * 24 * 3600 * 1000;
 }
+
+// Quand la carte du projet change : on remplace seulement les actions à faire
+// devenues inutiles. On garde les actions faites, les trouvailles de Spark et
+// les actions où Spark a déjà travaillé (son résultat reste visible).
+export async function clearStalePending(ideaId: string): Promise<void> {
+  try {
+    await db.$executeRaw`
+      DELETE FROM "Quest"
+      WHERE "ideaId" = ${ideaId}
+        AND "status" = 'PENDING'
+        AND "stageLabel" <> ${FOUND_STAGE}
+        AND ("actionData" IS NULL OR "actionData" NOT LIKE '%"result":{%')`;
+  } catch {
+    // Colonne actionData absente : ancien comportement, sans toucher aux trouvailles.
+    await db.quest.deleteMany({ where: { ideaId, status: "PENDING", stageLabel: { not: FOUND_STAGE } } });
+  }
+}

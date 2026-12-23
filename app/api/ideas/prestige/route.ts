@@ -3,6 +3,7 @@ import { isProjectOpen } from "@/lib/project-lock";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
+import { clearStalePending } from "@/lib/action-data";
 import { db } from "@/lib/db";
 import { advanceProjectLevel, computeGlobalProgress } from "@/lib/progress";
 import { suggestPrestigeGoals, evaluateFinalGoal } from "@/lib/ai/quest-generator";
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
   // (comme quand le plan change, voir api/plan/node) pour qu'un lot neuf soit
   // généré. Les actions faites restent.
   await advanceProjectLevel(idea.id);
-  await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
+  await clearStalePending(idea.id);
 
   const newGoal = await db.goal.create({
     data: {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { hasDashboardAccess } from "@/lib/trial";
 import { schemaForClient, tierLevelFor } from "@/lib/plan-rights";
+import { clearStalePending } from "@/lib/action-data";
 import { db } from "@/lib/db";
 import { NodeSchema, type SchemaResult } from "@/lib/ai/schema-generator";
 
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
   // en place (lib/quests.ts : pas plus d'une génération payante par piste
   // toutes les 20 secondes, et repli sur une action de secours en cas
   // d'échec IA).
-  await db.quest.deleteMany({ where: { ideaId: idea.id, status: "PENDING" } });
+  await clearStalePending(idea.id);
 
   return NextResponse.json({ schema: schemaForClient(updatedSchema, tierLevelFor(user)) });
 }
