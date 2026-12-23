@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -7,13 +6,19 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { maxIdeasFor } from "@/lib/entitlements";
 import { computeGlobalProgress, getProjectLevel } from "@/lib/progress";
 import { getLockedIds, getOpenedIds, locksReady } from "@/lib/project-lock";
-import { ProjectsHistory, type HistoryProject } from "@/components/ProjectsHistory";
+import { type HistoryProject } from "@/components/ProjectsHistory";
+import { HomeClient, type HomeNews } from "@/components/HomeClient";
+import { weatherForVisitor } from "@/lib/weather";
+import { trialMsRemaining } from "@/lib/trial";
+import type { NewsFeed } from "@/lib/news-types";
 import { getOwnerNames } from "@/lib/project-owner";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
-// « Historique » : tous les projets du client. C'est aussi la page d'arrivée
-// après la connexion quand il en a plusieurs, et la porte d'entrée des
-// projets protégés par un code d'accès (voir lib/project-lock.ts).
+// « Accueil » (ex-Historique, 23/12) : la page d'arrivée de TOUS les clients
+// après la connexion. En haut, l'heure, la météo et des widgets valables pour
+// tous les projets ; en dessous, tous les projets (même fonctionnement
+// qu'avant, code PIN compris). C'est aussi la porte d'entrée des projets
+// protégés par un code d'accès (voir lib/project-lock.ts). Aucun appel IA.
 export default async function IdeasPage({
   searchParams,
 }: {
@@ -58,34 +63,56 @@ export default async function IdeasPage({
     })
   );
 
+  // --- Widgets : tout se calcule ici, sans IA -----------------------------
+  const visible = projects.filter((p) => !p.hidden);
+  const visibleIds = visible.map((p) => p.id);
+  const titleOf = new Map(projects.map((p) => [p.id, p.title]));
+  const since = new Date(Date.now() - 89 * 86400000); // 3 mois pour la fiche Activité
+  since.setHours(0, 0, 0, 0);
+  const done = visibleIds.length
+    ? await db.quest.findMany({
+        where: { ideaId: { in: visibleIds }, status: "DONE", completedAt: { gte: since } },
+        orderBy: { completedAt: "desc" },
+        select: { ideaId: true, title: true, completedAt: true },
+        take: 1000,
+      })
+    : [];
+
+  const news: HomeNews[] = [];
+  for (const idea of ideas) {
+    if (!visibleIds.includes(idea.id)) continue;
+    try {
+      const feed = (JSON.parse(idea.schemaData) as { news?: NewsFeed }).news;
+      const fresh = new Set(feed && !feed.newSeen ? feed.newLinks ?? [] : []);
+      for (const item of feed?.items?.slice(0, 3) ?? []) {
+        news.push({ title: item.title, date: item.date, project: titleOf.get(idea.id) ?? "", ideaId: idea.id, fresh: fresh.has(item.link) });
+      }
+    } catch {
+      // projet illisible : pas d'actus
+    }
+  }
+  news.sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  const lang = user.language === "en" ? "en" : "fr";
+  const weather = await weatherForVisitor(lang);
+  const trial = user.subscriptionStatus === "TRIAL";
+
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
       <AnimatedGrid intensity="discrete" />
-      <DrawerNav />
-
-      <div style={{ position: "relative", zIndex: 2, padding: "80px 24px 40px", maxWidth: 820, margin: "0 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <h1 style={{ fontSize: 18, fontWeight: 600 }}>Historique</h1>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>
-              {ideas.length} / {maxIdeas} utilisées
-            </span>
-            {ideas.length < maxIdeas && (
-              <Link href="/dashboard/new" className="btn-primary" style={{ fontSize: 13, padding: "8px 14px" }}>
-                + Nouveau projet
-              </Link>
-            )}
-          </div>
-        </div>
-
-        <ProjectsHistory
-          projects={projects}
-          maxIdeas={maxIdeas}
-          locksReady={ready}
-          unlockId={searchParams.unlock}
-          nextPath={searchParams.next}
-        />
-      </div>
+      <DrawerNav home />
+      <HomeClient
+        firstName={user.firstName ?? ""}
+        weather={weather}
+        trialDaysLeft={trial ? Math.max(0, Math.ceil(trialMsRemaining(user) / 86400000)) : null}
+        projects={projects}
+        maxIdeas={maxIdeas}
+        locksReady={ready}
+        unlockId={searchParams.unlock}
+        nextPath={searchParams.next}
+        done={done.map((d) => ({ ideaId: d.ideaId, title: d.title, at: (d.completedAt as Date).toISOString() }))}
+        news={news.slice(0, 3)}
+      />
     </div>
   );
 }

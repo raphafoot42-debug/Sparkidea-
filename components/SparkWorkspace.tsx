@@ -36,14 +36,14 @@ const RECENT_COUNT = 10;
 const LS = { mode: "spark_mode", style: "spark_style", voice: "spark_read_aloud", sources: "spark_sources", side: "spark_side" };
 
 const NAV_ITEMS = [
-  { label: "Tableau de bord", href: "/dashboard" },
+  { label: "Accueil", href: "/dashboard/ideas" },
+  { label: "Carte du projet", href: "/dashboard" },
   { label: "Actions", href: "/dashboard/quests" },
   { label: "Spark", href: "/dashboard/ai" },
   { label: "Analyse", href: "/dashboard/analyse" },
   { label: "Business plan", href: "/dashboard/plan" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
   { label: "Actus & règles", href: "/dashboard/actus" },
-  { label: "Historique", href: "/dashboard/ideas" },
 ];
 
 // --- Icônes fines (style Apple), pas d'émojis ---

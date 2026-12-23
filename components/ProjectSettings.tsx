@@ -294,7 +294,7 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
             autoFocus
             maxLength={20}
           />
-          <Notice kind="info">Affiché sur la carte du projet dans l&apos;Historique.</Notice>
+          <Notice kind="info">Affiché sur la carte du projet, sur l&apos;Accueil.</Notice>
           {errorLine}
           {submit("Enregistrer")}
         </form>

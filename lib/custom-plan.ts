@@ -31,7 +31,7 @@ export const CUSTOM_DEFAULT_EUROS = 39;
 export const CUSTOM_ANNUAL_PAID_MONTHS = 9;
 export const CUSTOM_ANNUAL_FREE_MONTHS = 12 - CUSTOM_ANNUAL_PAID_MONTHS;
 export const CUSTOM_TOKENS_PER_EURO = 50_000;
-export const CUSTOM_MAX_IDEAS = 30;
+export const CUSTOM_MAX_IDEAS = 15; // 23/12 : 15 projets au plus, VIP compris
 
 const TIER_THRESHOLDS: { key: PlanKey; minEuros: number }[] = [
   { key: "STARTER", minEuros: 19 },

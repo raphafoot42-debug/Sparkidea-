@@ -84,10 +84,10 @@ export async function POST(req: NextRequest) {
   if (newDevice) await alertNewDevice(user);
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 
-  // Plusieurs projets : on arrive sur Historique pour choisir (et taper le
-  // code d'un projet protégé), jamais directement dans un projet.
+  // Tout le monde arrive sur l'Accueil (23/12) : il choisit son projet (et
+  // tape le code d'un projet protégé). Sans projet : les questions de départ.
   const projectCount = await db.idea.count({ where: { userId: user.id } });
-  const home = projectCount > 1 ? "/dashboard/ideas" : "/dashboard";
+  const home = projectCount > 0 ? "/dashboard/ideas" : "/dashboard";
 
   // Ancien mot de passe qui ne respecte pas les nouvelles règles : on lui
   // demande d'en choisir un plus solide, depuis Paramètres.

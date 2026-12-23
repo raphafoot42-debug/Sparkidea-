@@ -112,23 +112,23 @@ function colorFor(ratio: number): string {
 }
 
 function resetText(u: Usage, en: boolean): string {
-  if (u.trial) return en ? "Free trial tokens" : "Tokens de l'essai gratuit";
+  if (u.trial) return en ? "Free trial allowance" : "Crédit de l'essai gratuit";
   if (!u.resetsAt) return "";
   const d = new Date(u.resetsAt).toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long" });
-  return en ? `Back to full on ${d}` : `Repart au maximum le ${d}`;
+  return en ? `Renews on ${d}` : `Renouvellement le ${d}`;
 }
 
 const COSTS_FR: [string, string][] = [
-  ["Message rapide", "≈ 1 000 à 3 000"],
-  ["Message standard", "≈ 4 000 à 8 000"],
-  ["Message puissant", "≈ 8 000 à 15 000"],
-  ["Spark s'en occupe", "≈ 20 000 à 40 000"],
+  ["Message, mode Rapide", "1 k – 3 k"],
+  ["Message, mode Standard", "4 k – 8 k"],
+  ["Message, mode Puissant", "8 k – 15 k"],
+  ["Action réalisée par Spark", "20 k – 40 k"],
 ];
 const COSTS_EN: [string, string][] = [
-  ["Fast message", "≈ 1,000 to 3,000"],
-  ["Standard message", "≈ 4,000 to 8,000"],
-  ["Powerful message", "≈ 8,000 to 15,000"],
-  ["Spark does it", "≈ 20,000 to 40,000"],
+  ["Message, Fast mode", "1k – 3k"],
+  ["Message, Standard mode", "4k – 8k"],
+  ["Message, Powerful mode", "8k – 15k"],
+  ["Action done by Spark", "20k – 40k"],
 ];
 
 function Ring({ ratio, size = 22 }: { ratio: number; size?: number }) {
@@ -167,21 +167,24 @@ function Details({ usage, en, onClose }: { usage: Usage; en: boolean; onClose: (
         style={{ width: "min(420px,100%)", background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 24, padding: "22px 22px 18px", color: "var(--text)" }}
       >
         <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)" }}>
-          {en ? "Your Spark tokens" : "Tes tokens Spark"}
+          {en ? "Usage" : "Utilisation"}
         </div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
           <b style={{ fontSize: 30, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums" }}>{formatShort(usage.left)}</b>
           <span style={{ color: "var(--muted)", fontSize: 14 }}>
-            {en ? "left of" : "restants sur"} {formatShort(usage.limit)}
+            {en ? "tokens left of" : "tokens restants sur"} {formatShort(usage.limit)}
           </span>
         </div>
         <div style={{ height: 8, borderRadius: 99, background: "var(--surface-subtle, rgba(127,127,127,.15))", marginTop: 12, overflow: "hidden" }}>
           <div style={{ height: "100%", width: `${Math.max(2, ratio * 100)}%`, background: colorFor(ratio), borderRadius: 99, transition: "width .6s ease" }} />
         </div>
-        <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8 }}>{resetText(usage, en)}</div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "var(--muted)", marginTop: 8 }}>
+          <span>{resetText(usage, en)}</span>
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatShort(usage.used)} {en ? "used" : "utilisés"}</span>
+        </div>
 
         <div style={{ fontSize: 12, letterSpacing: ".05em", textTransform: "uppercase", color: "var(--muted)", fontWeight: 600, margin: "20px 0 6px" }}>
-          {en ? "What it costs" : "Ce que ça consomme"}
+          {en ? "Average usage" : "Consommation moyenne"}
         </div>
         {costs.map(([k, v]) => (
           <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderTop: "1px solid var(--border)", fontSize: 14 }}>
@@ -191,8 +194,8 @@ function Details({ usage, en, onClose }: { usage: Usage; en: boolean; onClose: (
         ))}
         <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.55, marginTop: 12 }}>
           {en
-            ? "Free: your map, analysis, business plan, news and checking off steps. Only what you ask Spark uses tokens."
-            : "Gratuit : ta carte, ton analyse, ton business plan, les actus et cocher tes étapes. Seul ce que tu demandes à Spark consomme des tokens."}
+            ? "The map, analysis, business plan and news are included and use no tokens."
+            : "La carte, l'analyse, le business plan et les actualités sont inclus et ne consomment pas de tokens."}
         </p>
       </div>
     </div>
@@ -204,7 +207,7 @@ function Details({ usage, en, onClose }: { usage: Usage; en: boolean; onClose: (
  * variant "card" : bloc complet dans le menu.
  * variant "inline" : texte court, par exemple sous un bouton qui consomme.
  */
-export function TokenMeter({ variant = "card" }: { variant?: "pill" | "card" | "inline" }) {
+export function TokenMeter({ variant = "card" }: { variant?: "pill" | "card" | "inline" | "tile" }) {
   const en = useSiteLang() === "en";
   const { usage, drop } = useUsage();
   const [open, setOpen] = useState(false);
@@ -233,7 +236,21 @@ export function TokenMeter({ variant = "card" }: { variant?: "pill" | "card" | "
   return (
     <>
       <style>{`@keyframes tokdrop{0%{opacity:0;transform:translateY(6px)}15%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}`}</style>
-      {variant === "pill" ? (
+      {variant === "tile" ? (
+        <button
+          onClick={() => setOpen(true)}
+          style={{ position: "relative", textAlign: "left", background: "none", border: "none", padding: 0, color: "var(--text)", cursor: "pointer", fontFamily: "inherit" }}
+        >
+          <b style={{ display: "block", fontSize: 26, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums" }}>{formatShort(shown ?? usage.left)}</b>
+          <span style={{ fontSize: 13, color: "var(--muted)" }}>
+            {en ? "of" : "sur"} {formatShort(usage.limit)}
+          </span>
+          <div style={{ height: 5, borderRadius: 99, background: "rgba(127,127,127,.18)", marginTop: 8, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${Math.max(2, ratio * 100)}%`, background: colorFor(ratio), borderRadius: 99, transition: "width .6s ease" }} />
+          </div>
+          {dropChip}
+        </button>
+      ) : variant === "pill" ? (
         <button
           onClick={() => setOpen(true)}
           aria-label={`${formatShort(usage.left)} ${label}`}

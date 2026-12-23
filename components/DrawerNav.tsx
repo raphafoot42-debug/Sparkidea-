@@ -18,26 +18,38 @@ import { TokenMeter } from "./TokenMeter";
 const PAGES_WITH_PAID_SIDE_EFFECT = new Set(["/dashboard", "/dashboard/quests"]);
 
 const NAV_ITEMS = [
-  { label: "Tableau de bord", href: "/dashboard" },
+  { label: "Carte du projet", href: "/dashboard" },
   { label: "Actions", href: "/dashboard/quests" },
   { label: "Analyse", href: "/dashboard/analyse" },
   { label: "Concurrence", href: "/dashboard/concurrence" },
   { label: "Business plan", href: "/dashboard/plan" },
   { label: "Actus & règles", href: "/dashboard/actus" },
-  { label: "Historique", href: "/dashboard/ideas" },
 ];
 
 // Un seul et même pattern de navigation sur mobile ET desktop, décidé pour
 // laisser toute la largeur de l'écran au contenu (pas de sidebar fixe qui
 // bouffe de la place en permanence).
-export function DrawerNav() {
+// home : sur l'Accueil (23/12), aucun projet n'est ouvert, donc pas de pages
+// de projet dans le menu : Accueil, la liste des projets et le compte.
+export function DrawerNav({ home = false }: { home?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   // Projet affiché (?idea=…) : gardé d'une page à l'autre, sinon chaque page
   // retombait sur le projet le plus récent.
   const [ideaQuery, setIdeaQuery] = useState("");
+  const [currentIdea, setCurrentIdea] = useState<string | null>(null);
+  // Projets du menu (23/12) : chargés à la première ouverture seulement.
+  const [projects, setProjects] = useState<{ id: string; title: string; hidden: boolean }[] | null>(null);
+  useEffect(() => {
+    if (!open || projects) return;
+    fetch("/api/projects/list", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setProjects(Array.isArray(d?.projects) ? d.projects : []))
+      .catch(() => setProjects([]));
+  }, [open, projects]);
   useEffect(() => {
     const idea = new URLSearchParams(window.location.search).get("idea");
     setIdeaQuery(idea ? `?idea=${encodeURIComponent(idea)}` : "");
+    setCurrentIdea(idea);
   }, []);
 
   return (
@@ -100,6 +112,7 @@ export function DrawerNav() {
           padding: "18px 14px",
           display: "flex",
           flexDirection: "column",
+          overflowY: "auto",
           transform: open ? "translateX(0)" : "translateX(-100%)",
           transition: "transform 0.3s ease",
         }}
@@ -107,10 +120,64 @@ export function DrawerNav() {
         <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 24, paddingLeft: 6 }}>
           ◆ Spark Idea
         </div>
-        {NAV_ITEMS.map((item) => (
+        {/* Accueil tout en haut : c'est là qu'on change de projet (23/12). */}
+        <Link
+          href="/dashboard/ideas"
+          onClick={() => setOpen(false)}
+          style={{
+            padding: "12px 10px",
+            borderRadius: 8,
+            fontSize: 14,
+            fontWeight: home ? 600 : 500,
+            color: home ? "var(--text)" : "var(--text-soft, var(--text))",
+            background: home ? "var(--surface-subtle)" : "transparent",
+            marginBottom: 2,
+          }}
+        >
+          Accueil
+        </Link>
+        {projects && projects.length > 0 && (
+          <div style={{ margin: home ? "10px 0 0" : "0 0 10px", paddingBottom: home ? 0 : 10, borderBottom: home ? "none" : "1px solid var(--border)" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", color: "var(--muted)", padding: "4px 10px 6px" }}>
+              Projets
+            </div>
+            {projects.map((p) => {
+              const href = p.hidden
+                ? `/dashboard/ideas?unlock=${encodeURIComponent(p.id)}&next=${encodeURIComponent(`/dashboard?idea=${p.id}`)}`
+                : `/dashboard?idea=${encodeURIComponent(p.id)}`;
+              const on = !home && currentIdea === p.id;
+              return (
+                <Link
+                  key={p.id}
+                  href={href}
+                  prefetch={false}
+                  onClick={() => setOpen(false)}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "9px 10px",
+                    borderRadius: 8,
+                    fontSize: 13.5,
+                    color: on ? "var(--text)" : "var(--muted)",
+                    fontWeight: on ? 600 : 400,
+                    background: on ? "var(--surface-subtle)" : "transparent",
+                  }}
+                >
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.title}</span>
+                  {p.hidden && (
+                    <span style={{ fontSize: 10.5, border: "1px solid var(--border)", borderRadius: 999, padding: "0 7px", flex: "none" }}>PIN</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        {!home && NAV_ITEMS.map((item) => (
           <Link
             key={item.href}
-            href={item.href === "/dashboard/ideas" ? item.href : `${item.href}${ideaQuery}`}
+            href={`${item.href}${ideaQuery}`}
             onClick={() => setOpen(false)}
             prefetch={!PAGES_WITH_PAID_SIDE_EFFECT.has(item.href)}
             style={{
@@ -126,7 +193,7 @@ export function DrawerNav() {
         ))}
         {/* Spark, l'IA : à part, sous le menu, avec son logo, pour que le
             client prenne l'habitude d'y aller (19/12, décidé avec Raphaël). */}
-        <Link
+        {!home && <Link
           href={`/dashboard/ai${ideaQuery}`}
           onClick={() => setOpen(false)}
           style={{
@@ -161,16 +228,13 @@ export function DrawerNav() {
               <path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z" fill="#fff" />
             </svg>
           </span>
-          <span>
-            Spark
-            <span style={{ display: "block", fontWeight: 400, fontSize: 11.5, color: "var(--muted)", marginTop: 1 }}>Ton IA, pose-lui tout</span>
-          </span>
-        </Link>
+          <span>Spark</span>
+        </Link>}
         <div style={{ marginTop: "auto" }}>
           <TokenMeter variant="card" />
         </div>
         <Link
-          href={`/dashboard/settings${ideaQuery}`}
+          href={home ? "/dashboard/settings" : `/dashboard/settings${ideaQuery}`}
           onClick={() => setOpen(false)}
           style={{
             marginTop: 10,

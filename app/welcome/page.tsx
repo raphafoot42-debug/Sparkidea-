@@ -90,8 +90,9 @@ export default function WelcomePage() {
         router.push("/pricing");
         return;
       }
+      // Arrivée sur l'Accueil (23/12) : la visite guidée l'y attend.
       if (data.ideaId) {
-        router.push(`/dashboard?idea=${data.ideaId}`);
+        router.push("/dashboard/ideas");
         return;
       }
     } catch {

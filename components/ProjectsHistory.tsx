@@ -81,7 +81,7 @@ export function ProjectsHistory({ projects, maxIdeas, locksReady, unlockId, next
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 12 }}>
         {projects.map((p) => {
           const [c1, c2] = levelColors(p.level);
-          const total = p.level * 100 + p.progress;
+          const total = Math.round(p.progress); // progression du palier en cours (avant : 246 %)
           return (
             <button
               key={p.id}
