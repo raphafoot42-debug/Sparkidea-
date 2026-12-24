@@ -1,87 +1,192 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { AccountFooter } from "@/components/AccountMenu";
+import { DevicesSettings } from "@/components/DevicesSettings";
 import { getSettingsDict } from "@/lib/i18n";
-import { PAUSED_FEATURES } from "@/components/ReadOnlyPlan";
-import { PasswordRules } from "@/components/PasswordRules";
-import { isStrongPassword } from "@/lib/password-policy";
+import { PROFILE_CSS } from "@/lib/profile-options";
+import { Avatar, Icon, NameText, ST_CSS, closeTopmost, errorOf, makeT, pct, postJson, type Lang, type SectionId, type SettingsData } from "./settings/shared";
+import { GeneralSection, type Me, type ProfileChanges } from "./settings/GeneralSection";
+import { AccountSection } from "./settings/AccountSection";
+import { PlanSection } from "./settings/PlanSection";
+import { UsageSection } from "./settings/UsageSection";
+import { ProjectsSection } from "./settings/ProjectsSection";
+import { HelpSection } from "./settings/HelpSection";
 
-type Props = {
-  blocked: boolean;
-  subscriptionStatus: string;
-  email: string;
-  theme: "dark" | "light";
-  language: "fr" | "en" | "ja" | "ru";
-  // Infos Stripe de l'abonnement payant (null pendant l'essai ou si Stripe
-  // n'a pas répondu).
-  billing?: { yearly: boolean; periodEndMs: number; cancelScheduled: boolean } | null;
-  // Arrivée après une connexion avec un mot de passe trop faible.
-  upgrade?: boolean;
-};
+// ---------------------------------------------------------------------------
+// PARAMÈTRES (26/12, d'après la démo validée par Raphaël, « comme Claude et
+// Apple ») : 7 rubriques. Sur ordinateur, le menu à gauche (avec la flèche
+// pour quitter les Paramètres et ton compte en bas) ; sur téléphone, la liste
+// des rubriques puis la rubrique choisie. Échap ferme ce qui est ouvert, puis
+// quitte les Paramètres ; ↑ et ↓ passent d'une rubrique à l'autre.
+// ---------------------------------------------------------------------------
 
-// Champ du code à 6 chiffres reçu par e-mail (actions sensibles).
-function EmailCodeField({ sentTo, value, onChange }: { sentTo: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.55, marginBottom: 8 }}>
-        Code envoyé à <strong style={{ color: "var(--text)" }}>{sentTo}</strong>.
-      </p>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        placeholder="000000"
-        className="field-input"
-        style={{ textAlign: "center", fontSize: 18, letterSpacing: 6 }}
-      />
-    </div>
-  );
+const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
+
+// La page d'avant est-elle une page du tableau de bord ouverte sans
+// recharger ? Sinon (arrivée directe, retour de Stripe, après la connexion),
+// « Retour » mène à une page sûre : le projet d'où l'on vient ou l'Accueil.
+function cameFromInsideApp(): boolean {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (!nav) return false;
+    const path = new URL(nav.name).pathname;
+    return path.startsWith("/dashboard") && path !== "/dashboard/settings";
+  } catch {
+    return false;
+  }
 }
 
-// Date lisible, identique côté serveur et navigateur (fuseau de Paris).
-function formatEndDate(ms: number, lang: string): string {
-  const locale = lang === "en" ? "en-GB" : lang === "ja" ? "ja-JP" : lang === "ru" ? "ru-RU" : "fr-FR";
-  return new Date(ms).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
-}
-
-const LANGUAGES: { value: "fr" | "en" | "ja" | "ru"; label: string }[] = [
-  { value: "fr", label: "Français" },
-  { value: "en", label: "English" },
-  { value: "ja", label: "日本語" },
-  { value: "ru", label: "Русский" },
-];
-
-export function SettingsClient({ blocked, subscriptionStatus, email, theme, language, billing = null, upgrade = false }: Props) {
+export function SettingsClient({ data }: { data: SettingsData }) {
   const router = useRouter();
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [cancelLoading, setCancelLoading] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  const [cancelCodeSentTo, setCancelCodeSentTo] = useState<string | null>(null);
-  const [cancelCode, setCancelCode] = useState("");
-  // Résiliation proposée seulement à un abonné payant (pas pendant l'essai).
-  const [cancelScheduled, setCancelScheduled] = useState(!!billing?.cancelScheduled);
-  const [scheduledEndMs, setScheduledEndMs] = useState<number | null>(billing?.periodEndMs ?? null);
-  const [resumeLoading, setResumeLoading] = useState(false);
-  const canCancel = subscriptionStatus === "ACTIVE" && !cancelScheduled;
+  const [prefLang, setPrefLang] = useState(data.prefLang);
+  const lang: Lang = prefLang === "fr" ? "fr" : prefLang === "en" ? "en" : data.lang;
+  const t = useMemo(() => makeT(lang), [lang]);
+  const dict = getSettingsDict(lang);
+  const [theme, setTheme] = useState(data.theme);
+  const [email, setEmail] = useState(data.email);
+  const [me, setMe] = useState<Me>({ firstName: data.firstName, ...data.profile });
+  const [bought, setBought] = useState(data.bought);
+  const d: SettingsData = useMemo(() => ({ ...data, lang, email, bought }), [data, lang, email, bought]);
 
-  // --- Thème + langue ---
-  const [currentTheme, setCurrentTheme] = useState(theme);
-  const [currentLanguage, setCurrentLanguage] = useState(language);
-  const [prefsLoading, setPrefsLoading] = useState(false);
-  const t = getSettingsDict(currentLanguage);
+  const displayName = me.firstName?.trim() || email.split("@")[0] || t("Mon compte", "My account");
 
-  async function savePrefs(next: { theme?: "dark" | "light"; language?: "fr" | "en" | "ja" | "ru" }) {
-    setPrefsLoading(true);
+  // --- Chiffres du menu -------------------------------------------------------
+  const lim = data.usage.base + data.usage.extra;
+  const left = Math.max(0, lim - data.usage.used);
+  const ratio = data.blocked || lim <= 0 ? 0 : left / lim;
+  const planShort = data.trial
+    ? data.blocked
+      ? t("Essai terminé", "Trial ended")
+      : t("Essai", "Trial")
+    : data.status === "CANCELED"
+      ? t("Résilié", "Canceled")
+      : data.planName ?? "—";
+  const usageWord = data.trial
+    ? `${left} ${t("messages restants", "messages left")}`
+    : left === 0
+      ? t("Plus de tokens", "No tokens left")
+      : `${pct(Math.round(ratio * 100), lang)} ${t("restants", "left")}`;
+
+  const sections = useMemo(() => {
+    const list: { id: SectionId; label: string; icon: string; value?: string }[] = [
+      { id: "general", label: t("Général", "General"), icon: "sliders" },
+      { id: "account", label: t("Compte", "Account"), icon: "user" },
+      { id: "plan", label: t("Abonnement", "Subscription"), icon: "card", value: planShort },
+      { id: "usage", label: t("Utilisation", "Usage"), icon: "gauge", value: data.blocked ? undefined : usageWord },
+    ];
+    if (!data.blocked) {
+      const n = data.projects.length;
+      list.push({ id: "projects", label: t("Projets", "Projects"), icon: "folder", value: `${n} ${n > 1 ? t("projets", "projects") : t("projet", "project")}` });
+    }
+    if (data.devices) list.push({ id: "devices", label: t("Appareils", "Devices"), icon: "devices" });
+    list.push({ id: "help", label: t("Aide", "Help"), icon: "help" });
+    return list;
+  }, [t, planShort, usageWord, data.blocked, data.projects.length, data.devices]);
+
+  const startSection = data.initialSection && sections.some((s) => s.id === data.initialSection) ? data.initialSection : "general";
+  const [sec, setSec] = useState<SectionId>(startSection);
+  const [phoneOpen, setPhoneOpen] = useState(!!data.initialSection);
+  const mainRef = useRef<HTMLElement>(null);
+  // ↑ et ↓ : changent de rubrique depuis le menu (comme sur Mac) ; après un
+  // clic dans le contenu, ils le font défiler, comme d'habitude.
+  const zone = useRef<"nav" | "main">("nav");
+  const current = sections.find((s) => s.id === sec) ?? sections[0];
+
+  const open = useCallback((id: SectionId) => {
+    setSec(id);
+    setPhoneOpen(true);
+    mainRef.current?.scrollTo(0, 0);
+  }, []);
+
+  const quit = useCallback(() => {
+    // Accès bloqué : la page d'avant renverrait ici, on va droit au but.
+    if (!data.blocked && cameFromInsideApp()) router.back();
+    else router.push(data.backHref);
+  }, [router, data.backHref, data.blocked]);
+
+  // L'adresse suit la rubrique (sans recharger) : un rechargement rouvre la
+  // même rubrique, et les retours de Stripe ne se rejouent pas.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const keep = new URLSearchParams();
+    const idea = url.searchParams.get("idea");
+    if (idea) keep.set("idea", idea);
+    if (url.searchParams.get("blocked") === "1") keep.set("blocked", "1");
+    if (isPhone() ? phoneOpen : sec !== "general") keep.set("section", sec);
+    const qs = keep.toString();
+    const next = `${url.pathname}${qs ? `?${qs}` : ""}`;
+    if (next !== `${url.pathname}${url.search}`) window.history.replaceState(window.history.state, "", next);
+  }, [sec, phoneOpen]);
+
+  // --- Clavier ------------------------------------------------------------------
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        // Le menu du compte et sa fiche se ferment d'eux-mêmes.
+        if (document.querySelector(".af-pop, .us-sheet")) return;
+        if (closeTopmost()) return;
+        const el = document.activeElement as HTMLElement | null;
+        if (el && el.matches("input, textarea, select")) {
+          el.blur();
+          return;
+        }
+        if (isPhone() && phoneOpen) {
+          setPhoneOpen(false);
+          return;
+        }
+        quit();
+        return;
+      }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        if (isPhone() || zone.current === "main") return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+        if (document.querySelector(".st-ov, .af-pop, .us-sheet")) return;
+        const i = sections.findIndex((s) => s.id === sec);
+        const j = Math.min(sections.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)));
+        if (j !== i) {
+          e.preventDefault();
+          open(sections[j].id);
+          document.querySelector<HTMLElement>(`.st-pi[data-sec="${sections[j].id}"]`)?.focus({ preventScroll: true });
+        }
+      }
+    }
+    const onPointer = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      zone.current = el?.closest?.(".st-main") ? "main" : "nav";
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, [sections, sec, phoneOpen, open, quit]);
+
+  // --- Enregistrements ----------------------------------------------------------
+  const saveProfile = useCallback(
+    async (changes: ProfileChanges): Promise<string | null> => {
+      const { status, data: res } = await postJson("/api/account/profile", changes);
+      if (status !== 200) return errorOf(res, getSettingsDict(lang).genericError);
+      setMe((m) => ({ ...m, ...changes }));
+      // Le menu du compte (en bas à gauche) relit le prénom et les couleurs.
+      window.dispatchEvent(new Event("spark:account"));
+      return null;
+    },
+    [lang]
+  );
+
+  async function savePrefs(next: { theme?: "dark" | "light"; language?: "fr" | "en" }) {
     if (next.theme) {
-      setCurrentTheme(next.theme);
+      setTheme(next.theme);
       document.documentElement.setAttribute("data-theme", next.theme);
-      // Mémorisé sur cet appareil pendant 1 an : le thème reste même en
-      // quittant le site, en se déconnectant ou sur les pages publiques.
+      // Mémorisé sur cet appareil pendant 1 an, comme avant.
       document.cookie = `spark_theme=${next.theme}; path=/; max-age=31536000; samesite=lax`;
     }
-    if (next.language) setCurrentLanguage(next.language);
+    if (next.language) setPrefLang(next.language);
     try {
       await fetch("/api/account/preferences", {
         method: "POST",
@@ -89,419 +194,124 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
         body: JSON.stringify(next),
       });
     } catch {
-      // Hors ligne : le thème reste quand même appliqué sur cet appareil.
-    } finally {
-      setPrefsLoading(false);
+      // Hors ligne : le réglage reste appliqué sur cet appareil.
     }
   }
 
-  // --- Formulaire email / mot de passe ---
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newEmail, setNewEmail] = useState(email);
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [accountLoading, setAccountLoading] = useState(false);
-  const [accountError, setAccountError] = useState<string | null>(null);
-  const [accountSuccess, setAccountSuccess] = useState<string | null>(null);
-  const [accountCodeSentTo, setAccountCodeSentTo] = useState<string | null>(null);
-  const [accountCode, setAccountCode] = useState("");
-  const [passwordTried, setPasswordTried] = useState(false);
-
-  async function handleAccountSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setAccountError(null);
-    setAccountSuccess(null);
-
-    if (newPassword && !isStrongPassword(newPassword)) {
-      setPasswordTried(true);
-      return;
-    }
-    if (newPassword && newPassword !== confirmPassword) {
-      setAccountError(t.passwordMismatch);
-      return;
-    }
-    if (accountCodeSentTo && accountCode.length !== 6) {
-      setAccountError("Saisis le code à 6 chiffres reçu par e-mail.");
-      return;
-    }
-    if (!currentPassword) {
-      setAccountError(t.currentPasswordRequired);
-      return;
-    }
-
-    setAccountLoading(true);
-    const res = await fetch("/api/account/update", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        currentPassword,
-        newEmail: newEmail !== email ? newEmail : undefined,
-        newPassword: newPassword || undefined,
-        emailCode: accountCodeSentTo ? accountCode : undefined,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setAccountLoading(false);
-
-    // Étape 2 : un code vient d'être envoyé à l'e-mail du compte.
-    if (res.status === 428 && data.needCode) {
-      setAccountCodeSentTo(data.sentTo ?? "ton e-mail");
-      setAccountCode("");
-      return;
-    }
-    if (!res.ok) {
-      setAccountError(data.error ?? t.genericError);
-      return;
-    }
-
-    setAccountSuccess(t.accountSaved);
-    setAccountCodeSentTo(null);
-    setAccountCode("");
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    router.refresh();
-  }
-
-  async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/");
-  }
-
-  async function handleCancel() {
-    if (cancelCodeSentTo && cancelCode.length !== 6) {
-      setCancelError("Saisis le code à 6 chiffres reçu par e-mail.");
-      return;
-    }
-    setCancelLoading(true);
-    setCancelError(null);
-    const res = await fetch("/api/stripe/cancel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cancelCodeSentTo ? { emailCode: cancelCode } : {}),
-    }).catch(() => null);
-    setCancelLoading(false);
-    if (res && res.status === 428) {
-      const data = await res.json().catch(() => ({}));
-      setCancelCodeSentTo((data as { sentTo?: string }).sentTo ?? "ton e-mail");
-      setCancelCode("");
-      return;
-    }
-    if (!res || !res.ok) {
-      const data = res ? await res.json().catch(() => ({})) : {};
-      setCancelError(
-        (data as { error?: string }).error ?? "La résiliation n'a pas pu être faite. Réessaie dans un instant ou contacte-nous."
-      );
-      return;
-    }
-    {
-      // Affiche sur /pricing le résultat du remboursement (forfait annuel).
-      const data = await res.json().catch(() => ({}));
-      // Mensuel : résiliation programmée à la fin du mois payé, le client
-      // garde l'accès d'ici là — on reste sur cette page avec l'info.
-      if (data.scheduled) {
-        if (typeof data.endsAt === "number" && data.endsAt > 0) setScheduledEndMs(data.endsAt);
-        setCancelScheduled(true);
-        setConfirmCancel(false);
-        router.refresh();
-        return;
-      }
-      if (data.refundFailed) router.push("/pricing?refund=error");
-      else if (data.refundedCents > 0) router.push(`/pricing?refund=${data.refundedCents}`);
-      else router.push("/pricing?canceled=1");
-    }
-  }
-
-  async function handleResume() {
-    setResumeLoading(true);
-    setCancelError(null);
-    const res = await fetch("/api/stripe/cancel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resume: true }),
-    }).catch(() => null);
-    setResumeLoading(false);
-    if (!res || !res.ok) {
-      const data = res ? await res.json().catch(() => ({})) : {};
-      setCancelError((data as { error?: string }).error ?? t.genericError);
-      return;
-    }
-    setCancelScheduled(false);
-    router.refresh();
-  }
-
-  const endDate = scheduledEndMs ? formatEndDate(scheduledEndMs, currentLanguage) : "";
-
-  return (
-    <div style={{ width: "100%", maxWidth: 480 }}>
-      <h1 style={{ fontSize: 18, fontWeight: 600, marginBottom: 20 }}>{t.title}</h1>
-
-      {upgrade && (
-        <div className="panel" style={{ marginBottom: 16, padding: "12px 16px", fontSize: 13 }}>
-          Choisis un nouveau mot de passe plus sûr ci-dessous.
-        </div>
-      )}
-
-      {/* Apparence + langue */}
-      <div className="panel" style={{ marginBottom: 16, padding: "18px 20px" }}>
-        <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 14 }}>{t.appearance}</div>
-
-        <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>{t.wallpaper}</label>
-        <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
-          <button
-            type="button"
-            onClick={() => savePrefs({ theme: "dark" })}
-            disabled={prefsLoading}
-            className={currentTheme === "dark" ? "btn-primary" : "btn-secondary"}
-            style={{ flex: 1 }}
-          >
-            {t.dark}
-          </button>
-          <button
-            type="button"
-            onClick={() => savePrefs({ theme: "light" })}
-            disabled={prefsLoading}
-            className={currentTheme === "light" ? "btn-primary" : "btn-secondary"}
-            style={{ flex: 1 }}
-          >
-            {t.light}
-          </button>
-        </div>
-
-        <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>{t.language}</label>
-        <select
-          value={currentLanguage}
-          onChange={(e) => savePrefs({ language: e.target.value as "fr" | "en" | "ja" | "ru" })}
-          disabled={prefsLoading}
-          className="field-input"
-        >
-          {LANGUAGES.map((l) => (
-            <option key={l.value} value={l.value}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-        <p style={{ fontSize: 11, color: "var(--muted)", marginTop: 8, lineHeight: 1.5 }}>
-          {t.langNote}
-        </p>
-      </div>
-
-      {/* Essai terminé (24/12) : le moment où le client choisit, donc un
-          message chaleureux aux couleurs de Spark, qui rappelle que tout est
-          gardé. Jamais l'encadré rouge « Accès bloqué » pour un essai. */}
-      {blocked && subscriptionStatus === "TRIAL" && (
-        <div
-          className="panel"
-          style={{
-            marginBottom: 16,
-            padding: "18px 20px",
-            border: "1px solid rgba(var(--line-rgb), 0.4)",
-            background: "linear-gradient(135deg, rgba(var(--line-rgb), 0.12), rgba(var(--line2-rgb), 0.1)), var(--panel)",
-          }}
-        >
-          <div style={{ fontSize: 16, fontWeight: 650, marginBottom: 6 }}>{t.trialOverTitle}</div>
-          <p style={{ fontSize: 13.5, color: "var(--text-soft, var(--text))", lineHeight: 1.6, marginBottom: 14 }}>
-            {t.trialOverText}
-          </p>
-          <button className="btn-primary" onClick={() => router.push("/pricing")}>
-            {t.trialOverCta}
-          </button>
-        </div>
-      )}
-
-      {blocked && subscriptionStatus !== "TRIAL" && (
-        <div
-          className="panel"
-          style={{
-            marginBottom: 16,
-            padding: "16px 18px",
-            border: "1px solid rgba(var(--danger-rgb), 0.4)",
-            background: "rgba(var(--danger-rgb), 0.08)",
-          }}
-        >
-          <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--danger-text)", marginBottom: 6 }}>
-            {t.blockedTitle}
-          </div>
-          <p style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 14 }}>
-            {subscriptionStatus === "CANCELED" ? t.blockedCanceled : t.blockedNoPlan}
-          </p>
-          <button className="btn-primary" onClick={() => router.push("/pricing")}>
-            {t.viewPlans}
-          </button>
-        </div>
-      )}
-
-      {/* Email + mot de passe — vrai formulaire fonctionnel */}
-      <form onSubmit={handleAccountSubmit} className="panel" style={{ marginBottom: 16, padding: "18px 20px" }}>
-        <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 14 }}>{t.account}</div>
-
-        <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{t.email}</label>
-        <input
-          type="email"
-          value={newEmail}
-          onChange={(e) => setNewEmail(e.target.value)}
-          className="field-input"
-          style={{ marginBottom: 14 }}
-        />
-
-        <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>
-          {t.newPasswordLabel} <span style={{ opacity: 0.6 }}>{t.newPasswordHint}</span>
-        </label>
-        <input
-          type="password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          className="field-input"
-          placeholder={t.newPasswordPlaceholder}
-          autoComplete="new-password"
-          maxLength={128}
-          style={{ marginBottom: passwordTried ? 0 : 10 }}
-        />
-        {passwordTried && (
-          <div style={{ marginBottom: 10 }}>
-            <PasswordRules password={newPassword} show />
-          </div>
-        )}
-        {newPassword && (
-          <input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="field-input"
-            placeholder={t.confirmPasswordPlaceholder}
-            style={{ marginBottom: 10 }}
-          />
-        )}
-
-        <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 8, marginBottom: 6 }}>
-          {t.currentPasswordLabel} <span style={{ opacity: 0.6 }}>{t.currentPasswordHint}</span>
-        </label>
-        <input
-          type="password"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          className="field-input"
-          placeholder={t.currentPasswordPlaceholder}
-          style={{ marginBottom: 14 }}
-        />
-
-        {accountCodeSentTo && <EmailCodeField sentTo={accountCodeSentTo} value={accountCode} onChange={setAccountCode} />}
-        {accountError && <div className="error-text" style={{ marginBottom: 10 }}>{accountError}</div>}
-        {accountSuccess && (
-          <div style={{ fontSize: 12.5, color: "var(--success-text)", marginBottom: 10 }}>{accountSuccess}</div>
-        )}
-
-        <button type="submit" disabled={accountLoading} className="btn-primary" style={{ width: "100%" }}>
-          {accountLoading ? t.saving : t.save}
-        </button>
-      </form>
-
-      {!blocked && cancelScheduled && (
-        <div className="panel" style={{ marginBottom: 16, padding: "16px 18px", border: "1px solid rgba(var(--warning-rgb), 0.45)" }}>
-          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>{t.scheduledTitle}</div>
-          <p suppressHydrationWarning style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 12 }}>
-            {t.scheduledText.replace("{date}", endDate || "—")}
-          </p>
-          {cancelError && <div className="error-text" style={{ marginBottom: 10 }}>{cancelError}</div>}
-          <button className="btn-primary" onClick={handleResume} disabled={resumeLoading}>
-            {resumeLoading ? "..." : t.keepPlan}
-          </button>
-        </div>
-      )}
-
-      {!blocked && !cancelScheduled && (
-        <div className="panel" style={{ marginBottom: 16, overflow: "hidden" }}>
-          <Row label={t.changePlan} sub={t.changePlanSub} last={!canCancel} onClick={() => router.push("/pricing")} />
-          {!canCancel ? null : !confirmCancel ? (
-            <Row
-              label={t.cancelPlan}
-              sub={t.cancelPlanSub}
-              danger
-              last
-              onClick={() => setConfirmCancel(true)}
-            />
-          ) : (
-            <div style={{ padding: "15px 18px" }}>
-              <p style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>
-                {billing?.yearly ? t.cancelConfirmText : billing ? t.cancelConfirmMonthly.replace("{date}", endDate) : t.cancelConfirmGeneric}
-              </p>
-              {/* Ce que la résiliation met en pause (le plan reste lisible). Une
-                  simple information : la résiliation reste à un clic. */}
-              <div style={{ fontSize: 12.5, color: "var(--text-soft)", marginBottom: 6 }}>{t.pausedTitle}</div>
-              <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 3, marginBottom: 8 }}>
-                {PAUSED_FEATURES.map((f) => (
-                  <li key={f} style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45 }}>
-                    ⏸ {f}
-                  </li>
-                ))}
-              </ul>
-              <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>
-                {t.pausedNote}
-              </p>
-              {cancelCodeSentTo && <EmailCodeField sentTo={cancelCodeSentTo} value={cancelCode} onChange={setCancelCode} />}
-              {cancelError && <div className="error-text" style={{ marginBottom: 10 }}>{cancelError}</div>}
-              <div style={{ display: "flex", gap: 10 }}>
-                <button className="btn-secondary" onClick={() => setConfirmCancel(false)} style={{ flex: 1 }}>
-                  {t.cancel}
-                </button>
-                <button className="btn-danger" onClick={handleCancel} disabled={cancelLoading} style={{ flex: 1 }}>
-                  {cancelLoading ? t.confirming : t.confirm}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!blocked && (
-        <div className="panel" style={{ marginBottom: 16, padding: "15px 18px" }}>
-          <div style={{ fontSize: 13, color: "var(--text)", marginBottom: 4 }}>
-            {t.telegramTeaser}
-          </div>
-          <a href="https://t.me/Raphael42r" target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: "var(--accent, var(--line))" }}>
-            {t.telegramLink}
-          </a>
-        </div>
-      )}
-
-      <div className="panel" style={{ overflow: "hidden" }}>
-        <Row label={t.logout} onClick={handleLogout} last />
-      </div>
+  // --- Bandeau quand l'accès est bloqué ------------------------------------------
+  const banner = !data.blocked ? null : data.trial ? (
+    <div className="st-ban brand">
+      <h3>{dict.trialOverTitle}</h3>
+      <p>{dict.trialOverText}</p>
+      <button type="button" className="btn-primary" onClick={() => router.push("/pricing")}>
+        {dict.trialOverCta}
+      </button>
+    </div>
+  ) : (
+    <div className="st-ban warn">
+      <h3>{dict.blockedTitle}</h3>
+      <p>{data.status === "CANCELED" ? dict.blockedCanceled : dict.blockedNoPlan}</p>
+      <button type="button" className="btn-primary" onClick={() => router.push("/pricing")}>
+        {dict.viewPlans}
+      </button>
     </div>
   );
-}
 
-function Row({
-  label,
-  sub,
-  danger,
-  last,
-  onClick,
-}: {
-  label: string;
-  sub?: string;
-  danger?: boolean;
-  last?: boolean;
-  onClick?: () => void;
-}) {
+  let body = null;
+  if (current.id === "general")
+    body = (
+      <GeneralSection
+        data={d}
+        t={t}
+        me={me}
+        displayName={displayName}
+        theme={theme}
+        prefLang={prefLang}
+        onTheme={(v) => void savePrefs({ theme: v })}
+        onLanguage={(v) => void savePrefs({ language: v })}
+        saveProfile={saveProfile}
+        usageRatio={ratio}
+      />
+    );
+  else if (current.id === "account")
+    body = <AccountSection t={t} lang={lang} email={email} onEmailChanged={setEmail} upgrade={data.upgrade} hasDevices={!!data.devices} />;
+  else if (current.id === "plan") body = <PlanSection data={d} t={t} />;
+  else if (current.id === "usage") body = <UsageSection data={d} t={t} onBoughtSeen={() => setBought(null)} />;
+  else if (current.id === "projects") body = <ProjectsSection data={d} t={t} email={email} />;
+  else if (current.id === "devices" && data.devices) body = <DevicesSettings devices={data.devices} lang={lang} />;
+  else if (current.id === "help") body = <HelpSection t={t} lang={lang} blocked={data.blocked} />;
+
+  const settingsHref = `/dashboard/settings${data.ideaId ? `?idea=${encodeURIComponent(data.ideaId)}` : ""}`;
+
   return (
-    <div
-      onClick={onClick}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "15px 18px",
-        borderBottom: last ? "none" : "1px solid var(--border)",
-        fontSize: 13.5,
-        cursor: onClick ? "pointer" : "default",
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ color: danger ? "var(--danger-text)" : "var(--text)" }}>{label}</span>
-        {sub && <span style={{ color: "var(--muted)", fontSize: 11.5 }}>{sub}</span>}
-      </div>
-      {onClick && <span style={{ color: "var(--muted)" }}>›</span>}
+    <div className={`st${phoneOpen ? " open" : ""}`}>
+      <style>{ST_CSS + PROFILE_CSS}</style>
+      <nav className="st-nav" aria-label={t("Paramètres", "Settings")}>
+        <div className="st-nav-h st-pc-only">
+          <button type="button" className="st-bk" aria-label={t("Quitter les Paramètres", "Leave Settings")} title={t("Quitter les Paramètres (Échap)", "Leave Settings (Esc)")} onClick={quit}>
+            <Icon name="back" size={18} />
+          </button>
+          <h1>{t("Paramètres", "Settings")}</h1>
+        </div>
+        <div className="st-ph-only">
+          <button type="button" className="st-ph-back" onClick={quit}>
+            <Icon name="back" size={18} />
+            {t("Retour", "Back")}
+          </button>
+          <div className="st-ph-title">{t("Paramètres", "Settings")}</div>
+          {banner}
+          <button type="button" className="st-cd st-acct" onClick={() => open("general")}>
+            <Avatar name={displayName} color={me.avatarColor} size={44} />
+            <span className="st-ac-b">
+              <span className="st-ac-n" style={{ display: "block" }}>
+                <NameText name={displayName} nameColor={me.nameColor} avatarColor={me.avatarColor} />
+              </span>
+              <span className="st-ac-e" style={{ display: "block" }}>
+                {email}
+              </span>
+            </span>
+            <span className="st-pill">{planShort}</span>
+          </button>
+        </div>
+        <div className="st-nav-list">
+          {sections.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              data-sec={s.id}
+              className={`st-pi${s.id === current.id ? " on" : ""}`}
+              aria-current={s.id === current.id ? "page" : undefined}
+              onClick={() => open(s.id)}
+            >
+              <span className="st-pi-ic">
+                <Icon name={s.icon} size={17} />
+              </span>
+              <span className="st-pi-l">{s.label}</span>
+              {s.value && <span className="st-pi-v">{s.value}</span>}
+              <span className="st-pi-chev">
+                <Icon name="chevR" />
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="st-grow st-pc-only" />
+        <div className="st-pc-only">
+          <AccountFooter settingsHref={settingsHref} onRingClick={data.blocked ? undefined : () => open("usage")} />
+        </div>
+      </nav>
+      <main className="st-main" ref={mainRef}>
+        <div className="st-in">
+          <div className="st-ph-only">
+            <button type="button" className="st-ph-back" onClick={() => setPhoneOpen(false)}>
+              <Icon name="back" size={18} />
+              {t("Paramètres", "Settings")}
+            </button>
+          </div>
+          <h2>{current.label}</h2>
+          {banner}
+          {body}
+        </div>
+      </main>
     </div>
   );
 }

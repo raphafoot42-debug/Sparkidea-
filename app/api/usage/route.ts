@@ -4,6 +4,7 @@ import { aiTokensByProject, countAiTokensThisMonth } from "@/lib/usage";
 import { db } from "@/lib/db";
 import { getLockedIds, getOpenedIds } from "@/lib/project-lock";
 import { tokenLimitFor } from "@/lib/entitlements";
+import { extraTokensThisMonth } from "@/lib/token-packs";
 import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import { tierLevelFor } from "@/lib/plan-rights";
 
@@ -21,7 +22,10 @@ export async function GET(req: Request) {
   }
   const trial = user.subscriptionStatus === "TRIAL";
   // Essai : on compte des messages (8 en tout), pas des tokens.
-  const limit = trial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
+  // Abonné : forfait + tokens en plus achetés ce mois-ci (26/12).
+  const base = trial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
+  const extra = trial ? 0 : await extraTokensThisMonth(user.id);
+  const limit = base + extra;
   const used = trial ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id)) : await countAiTokensThisMonth(user.id);
   const now = new Date();
   const resetsAt = trial ? null : new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
@@ -58,7 +62,7 @@ export async function GET(req: Request) {
   }
   return NextResponse.json(
     // level : pour n'afficher que les modes de Spark inclus dans son forfait.
-    { used, limit, left: Math.max(0, limit - used), trial, resetsAt, level, ...(projects ? { projects } : {}) },
+    { used, limit, left: Math.max(0, limit - used), trial, resetsAt, level, base, extra, ...(projects ? { projects } : {}) },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

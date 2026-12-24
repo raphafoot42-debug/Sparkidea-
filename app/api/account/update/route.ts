@@ -14,12 +14,19 @@ import { maskEmail, securityCodesReady, sendSecurityAlert, sendSecurityCode, ver
 // Un compte peut être partagé entre amis (un projet chacun) : connaître le
 // mot de passe ne suffit plus pour s'approprier le compte, il faut aussi
 // avoir accès à la boîte mail du titulaire.
+//
+// 26/12 : nouvelle adresse e-mail = un DEUXIÈME code, envoyé à la nouvelle
+// adresse (elle n'est enregistrée que si elle est bien à lui). Ordre :
+//   1. mot de passe actuel → code sur l'adresse actuelle (428 needCode) ;
+//   2. ce code → code sur la nouvelle adresse (428 needNewCode) ;
+//   3. ce deuxième code → l'adresse change, l'ancienne est prévenue.
 const BodySchema = z
   .object({
     currentPassword: z.string().min(1, "Mot de passe actuel requis."),
     newEmail: z.string().trim().toLowerCase().email("Email invalide.").optional(),
     newPassword: strongPassword.optional(),
     emailCode: z.string().trim().max(10).optional(),
+    newEmailCode: z.string().trim().max(10).optional(),
   })
   .refine((d) => d.newEmail || d.newPassword, {
     message: "Rien à changer.",
@@ -33,7 +40,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Non connecté." }, { status: 401 });
   }
 
-  const limit = await rateLimit(`account-update:${user.id}`, 6, 900);
+  // 10 essais par quart d'heure : le changement d'e-mail se fait en 3 étapes.
+  const limit = await rateLimit(`account-update:${user.id}`, 10, 900);
   if (!limit.ok) return tooMany("Trop d'essais. Réessaie dans quelques minutes.", limit.retryAfterSeconds);
 
   const json = await req.json().catch(() => null);
@@ -70,13 +78,35 @@ export async function POST(req: NextRequest) {
 
   // Code envoyé à l'e-mail actuel (si la table existe déjà dans Supabase).
   if (await securityCodesReady()) {
-    if (!parsed.data.emailCode) {
-      const sent = await sendSecurityCode({ userId: user.id, purpose: "account", email: user.email });
-      if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: sent.status });
-      return NextResponse.json({ needCode: true, sentTo: maskEmail(user.email) }, { status: 428 });
+    if (parsed.data.newEmailCode) {
+      // Étape 3 : le code reçu sur la nouvelle adresse. Il n'a pu être envoyé
+      // qu'après le bon code de l'adresse actuelle (étape 2).
+      if (!data.email) return NextResponse.json({ error: "Rien à changer." }, { status: 400 });
+      const v2 = await verifySecurityCode({ userId: user.id, purpose: "email-new", code: parsed.data.newEmailCode });
+      if (!v2.ok) return NextResponse.json({ error: v2.error, needNewCode: true }, { status: 403 });
+      if (v2.payload.email !== data.email) {
+        return NextResponse.json({ error: "Ce code ne correspond pas à cette adresse. Recommence." }, { status: 403 });
+      }
+    } else {
+      if (!parsed.data.emailCode) {
+        const sent = await sendSecurityCode({ userId: user.id, purpose: "account", email: user.email });
+        if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: sent.status });
+        return NextResponse.json({ needCode: true, sentTo: maskEmail(user.email) }, { status: 428 });
+      }
+      const v = await verifySecurityCode({ userId: user.id, purpose: "account", code: parsed.data.emailCode });
+      if (!v.ok) return NextResponse.json({ error: v.error, needCode: true }, { status: 403 });
+      // Nouvelle adresse : elle doit être confirmée par son propre code.
+      if (data.email) {
+        const sentNew = await sendSecurityCode({
+          userId: user.id,
+          purpose: "email-new",
+          email: data.email,
+          payload: { email: data.email },
+        });
+        if (!sentNew.ok) return NextResponse.json({ error: sentNew.error }, { status: sentNew.status });
+        return NextResponse.json({ needNewCode: true, sentTo: maskEmail(data.email) }, { status: 428 });
+      }
     }
-    const v = await verifySecurityCode({ userId: user.id, purpose: "account", code: parsed.data.emailCode });
-    if (!v.ok) return NextResponse.json({ error: v.error, needCode: true }, { status: 403 });
   }
 
   await db.user.update({ where: { id: user.id }, data });
@@ -91,7 +121,7 @@ export async function POST(req: NextRequest) {
   const changes = [data.email ? `e-mail changé pour ${maskEmail(data.email)}` : null, data.passwordHash ? "mot de passe changé" : null]
     .filter(Boolean)
     .join(" et ");
-  await sendSecurityAlert(user.email, "Ton compte Spark Idea a été modifié", `Modification de ton compte : ${changes}.`);
+  const alerted = await sendSecurityAlert(user.email, "Ton compte Spark Idea a été modifié", `Modification de ton compte : ${changes}.`);
 
-  return NextResponse.json({ ok: true, email: data.email ?? user.email });
+  return NextResponse.json({ ok: true, email: data.email ?? user.email, alerted });
 }

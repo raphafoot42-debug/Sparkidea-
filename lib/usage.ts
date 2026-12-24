@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { db } from "./db";
 import { startOfCurrentMonth } from "./plan-limits";
+import { extraTokensThisMonth } from "./token-packs";
 
 // ---------------------------------------------------------------------------
 // Quota IA en TOKENS (19/12, avant : en messages) — UN SEUL compteur par mois
@@ -70,6 +71,8 @@ async function insertUsage(userId: string, source: string, ideaId?: string): Pro
 //    était déjà au plafond, on retire la ligne et on refuse.
 // commit(tokens) remplace la réservation par le vrai nombre de tokens.
 // release() annule tout si l'appel IA échoue (le client ne paie rien).
+// monthlyLimit = les tokens du FORFAIT (tokenLimitFor) : les tokens en plus
+// achetés ce mois-ci (lib/token-packs.ts) sont ajoutés ici, pour tous.
 export async function reserveAiTokens(params: {
   userId: string;
   isTrial: boolean;
@@ -94,7 +97,8 @@ export async function reserveAiTokens(params: {
 
   if (!isTrial) {
     const total = await countAiTokensThisMonth(userId);
-    if (total - TOKENS_ESTIMATE >= monthlyLimit) {
+    const limit = monthlyLimit + (await extraTokensThisMonth(userId));
+    if (total - TOKENS_ESTIMATE >= limit) {
       await db.usageLog.delete({ where: { id: usageId } }).catch(() => undefined);
       return { ok: false };
     }

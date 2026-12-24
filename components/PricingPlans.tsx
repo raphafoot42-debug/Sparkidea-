@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSiteLang } from "@/components/LangProvider";
 import {
@@ -54,6 +54,10 @@ const ORDER: PlanKey[] = ["STARTER", "PRO", "STUDIO"];
 // d'accueil et /pricing ne peuvent plus diverger l'une de l'autre.
 export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
   const [billing, setBilling] = useState<BillingInterval>("monthly");
+  // « Passer à l'annuel » depuis Paramètres (26/12) : /pricing?billing=yearly.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("billing") === "yearly") setBilling("yearly");
+  }, []);
   const en = useSiteLang() === "en";
   const catalog = planCatalogFor(en ? "en" : "fr");
 

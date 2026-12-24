@@ -4,6 +4,8 @@ import { stripe, replacePreviousSubscription } from "@/lib/stripe";
 import { maxIdeasFor } from "@/lib/entitlements";
 import { db } from "@/lib/db";
 import { toPlanKey } from "@/lib/plan-limits";
+import { cancelTokenPackByPaymentIntent, fulfillTokenSession } from "@/lib/token-packs";
+import { applyCardFromSession } from "@/lib/billing";
 
 // C'est ICI, et seulement ici, que les données deviennent permanentes —
 // comme décidé : jamais au clic "payer" côté client (falsifiable), toujours
@@ -32,6 +34,21 @@ export async function POST(req: NextRequest) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object as Stripe.Checkout.Session;
+
+      // Tokens en plus (26/12) : un paiement unique, pas un abonnement. Crédité
+      // une seule fois par session (lib/token-packs.ts), seulement si payé.
+      if (session.metadata?.kind === "tokens") {
+        await fulfillTokenSession(session);
+        break;
+      }
+      // Nouvelle carte (26/12) : page de Stripe en mode « setup », aucun paiement.
+      if (session.mode === "setup") {
+        await applyCardFromSession(session).catch((err) => {
+          console.error("[stripe/webhook] Nouvelle carte non appliquée :", err);
+        });
+        break;
+      }
+
       const { userId, plan, pendingCheckoutToken, interval, customMonthlyAmount } = session.metadata ?? {};
 
       if (!userId || !plan) break;
@@ -166,6 +183,10 @@ export async function POST(req: NextRequest) {
       // changent rien ici : la résiliation est déjà faite par cette route.
       const charge = event.data.object as Stripe.Charge;
       console.log(`[stripe/webhook] Charge remboursée (${charge.id}), montant: ${charge.amount_refunded}`);
+      // Pack de tokens en plus remboursé en entier : ses tokens sont retirés.
+      if (charge.refunded && typeof charge.payment_intent === "string") {
+        await cancelTokenPackByPaymentIntent(charge.payment_intent);
+      }
       if (charge.refunded && typeof charge.invoice === "string") {
         try {
           const inv = await stripe.invoices.retrieve(charge.invoice);

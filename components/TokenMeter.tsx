@@ -15,7 +15,8 @@ import { SPARK_CHAT_MODES, type SparkMode } from "@/lib/plan-rights";
 // l'évènement "spark:tokens". Lecture en base uniquement : gratuit.
 // ---------------------------------------------------------------------------
 
-export type Usage = { used: number; limit: number; left: number; trial: boolean; resetsAt: string | null; level?: number };
+// base = tokens du forfait ; extra = tokens en plus achetés ce mois-ci (26/12) ; limit = base + extra.
+export type Usage = { used: number; limit: number; left: number; trial: boolean; resetsAt: string | null; level?: number; base?: number; extra?: number };
 type ProjectUsage = { title: string; hidden: boolean; month: number; total: number };
 
 let current: Usage | null = null;
@@ -309,7 +310,7 @@ export function UsageSheet({ usage, en, onClose, planName }: { usage: Usage; en:
                 <b>{formatShort(usage.used, lang)}</b>
               </div>
               <div className="us-tile">
-                <span>{en ? "Plan total" : "Total du forfait"}</span>
+                <span>{(usage.extra ?? 0) > 0 ? (en ? "Total this month" : "Total du mois") : en ? "Plan total" : "Total du forfait"}</span>
                 <b>{formatShort(usage.limit, lang)}</b>
               </div>
               <div className="us-tile">

@@ -6,6 +6,7 @@ import { TIER_NAMES, tierLevelFor } from "@/lib/plan-rights";
 import { PLAN_PRICES, toPlanKey } from "@/lib/plan-limits";
 import { customChargeCents, tierFor } from "@/lib/custom-plan";
 import { TRIAL_DURATION_MS } from "@/lib/trial";
+import { getProfile } from "@/lib/profile";
 
 // Ton compte, en bas du menu (25/12, demandé par Raphaël : « comme Claude,
 // le rond avec l'initiale, le prénom, le forfait, et tout le détail quand
@@ -35,6 +36,8 @@ export async function GET() {
   }
 
   const count = await db.idea.count({ where: { userId: user.id } });
+  // Couleurs choisies dans Paramètres (26/12), pour le rond et le prénom.
+  const profile = await getProfile(user.id);
   const trialEndsAt =
     trial && user.trialStartedAt ? new Date(new Date(user.trialStartedAt).getTime() + TRIAL_DURATION_MS).toISOString() : null;
 
@@ -50,6 +53,8 @@ export async function GET() {
       level,
       price,
       projects: { count, max: trial ? 1 : maxIdeasFor(user) },
+      avatarColor: profile.avatarColor,
+      nameColor: profile.nameColor,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

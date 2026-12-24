@@ -14,7 +14,8 @@ import { rateLimit } from "@/lib/rate-limit";
 // - Un nouveau code remplace l'ancien.
 // Table ajoutée à la main dans Supabase (SQL-a-coller-dans-Supabase.txt).
 
-export type CodePurpose = "account" | "cancel" | "pin-setup" | "pin-email" | "pin-reset";
+// "email-new" (26/12) : code envoyé à la NOUVELLE adresse quand on change d'e-mail.
+export type CodePurpose = "account" | "email-new" | "cancel" | "pin-setup" | "pin-email" | "pin-reset";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_TRIES = 5;
@@ -34,6 +35,7 @@ export function maskEmail(email: string): string {
 
 const SUBJECTS: Record<CodePurpose, string> = {
   account: "Ton code de vérification Spark Idea",
+  "email-new": "Confirme ta nouvelle adresse e-mail",
   cancel: "Confirme la résiliation de ton abonnement",
   "pin-setup": "Active le code PIN de ton projet",
   "pin-email": "Confirme ton e-mail de récupération",
@@ -42,6 +44,7 @@ const SUBJECTS: Record<CodePurpose, string> = {
 
 const INTROS: Record<CodePurpose, string> = {
   account: "Voici ton code pour confirmer la modification de ton compte",
+  "email-new": "Voici ton code pour confirmer ta nouvelle adresse e-mail sur Spark Idea",
   cancel: "Voici ton code pour confirmer la résiliation de ton abonnement",
   "pin-setup": "Voici ton code pour activer le code PIN",
   "pin-email": "Voici ton code pour confirmer cet e-mail de récupération",
@@ -150,7 +153,8 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export async function sendSecurityAlert(to: string, subject: string, message: string) {
+// Renvoie true si l'e-mail est bien parti (pour ne l'annoncer que s'il est parti).
+export async function sendSecurityAlert(to: string, subject: string, message: string): Promise<boolean> {
   try {
     await sendEmail({
       to,
@@ -159,8 +163,10 @@ export async function sendSecurityAlert(to: string, subject: string, message: st
 <p>C'est toi ? Tu n'as rien à faire.</p>
 <p>Ce n'est pas toi ? Change tout de suite le mot de passe de ton compte (Paramètres), ou utilise « Mot de passe oublié » sur la page de connexion.</p>`,
     });
+    return true;
   } catch (err) {
     console.error("[security-alert] E-mail non envoyé :", err);
+    return false;
   }
 }
 

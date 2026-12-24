@@ -8,6 +8,8 @@ import { answerProjectChatMessage } from "@/lib/ai/quest-generator";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth, reserveAiTokens } from "@/lib/usage";
+import { extraTokensThisMonth } from "@/lib/token-packs";
+import { getProfile, profileBriefForChat } from "@/lib/profile";
 import { countTokens } from "@/lib/ai-usage";
 import { hasDashboardAccess, TRIAL_TOKEN_LIMIT, trialTokensRemaining } from "@/lib/trial";
 import { reserveTrialMessage, trialMessagesDoneText } from "@/lib/trial-messages";
@@ -125,7 +127,8 @@ export async function POST(req: NextRequest) {
       );
     }
   } else {
-    const limit = tokenLimitFor(user);
+    // Forfait + tokens en plus achetés ce mois-ci (lib/token-packs.ts).
+    const limit = tokenLimitFor(user) + (await extraTokensThisMonth(user.id));
 
     // Compteur unique pour tout Spark, en tokens (voir lib/usage.ts).
     const usedThisMonth = await countAiTokensThisMonth(user.id);
@@ -133,7 +136,7 @@ export async function POST(req: NextRequest) {
     if (usedThisMonth >= limit) {
       return NextResponse.json(
         {
-          error: `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain.`,
+          error: `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain, ou tout de suite avec des tokens en plus.`,
           limitReached: true,
         },
         { status: 429 }
@@ -246,7 +249,7 @@ export async function POST(req: NextRequest) {
       {
         error: isTrial
           ? trialMessagesDoneText(user.language)
-          : `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain.`,
+          : `Tu as utilisé tous tes tokens de ce mois-ci avec Spark. Tes actions restent accessibles, la conversation reprendra le mois prochain, ou tout de suite avec des tokens en plus.`,
         limitReached: true,
       },
       { status: 429 }
@@ -270,6 +273,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // Ce que le client a écrit sur lui dans Paramètres (26/12).
+  const profileBrief = profileBriefForChat(await getProfile(user.id));
   try {
     const { result, tokens } = await countTokens(() => answerProjectChatMessage(
       schema.projectTitle,
@@ -279,6 +284,8 @@ export async function POST(req: NextRequest) {
       parsed.data.image,
       history,
       user.firstName ?? undefined,
+      // Ce que le client a écrit sur lui dans Paramètres (26/12).
+      profileBrief +
       // VIP : l'IA connaît la liste détaillée des concurrents réels.
       (marketRightsFor(user).chatKnowsCompetitors && src.concurrents !== false
         ? marketDetailForChat((schema as SchemaResult & WithMarket).market)

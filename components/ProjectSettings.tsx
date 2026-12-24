@@ -2,13 +2,17 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { EmailCodeInput, Notice, PinInput, callPin, errMsg } from "./PinFields";
+import { PinInput, callPin, errMsg } from "./PinFields";
+import { Icon, useEscape } from "./settings/shared";
 
-// Paramètres → carte du projet en cours (celui d'où l'on vient : ?idea=).
-// Deux lignes cliquables, comme les réglages d'un téléphone :
-//   Propriétaire  → le petit nom affiché sur la carte de l'Historique
+// Paramètres → Projets → « Ce projet » (celui d'où l'on vient : ?idea=).
+// Un projet par personne : son propriétaire et son code PIN se règlent ici,
+// seulement pour ce projet. Lignes cliquables, comme les réglages d'un téléphone :
+//   Propriétaire  → le petit nom affiché sur la carte de l'Accueil
 //   Code PIN      → activer / modifier / désactiver, e-mail de récupération
 // Le code PIN est géré par lib/project-lock.ts (API /api/projects/lock).
+// 26/12 : nouvelle présentation (Paramètres) et textes en français et anglais ;
+// les étapes et les appels sont les mêmes qu'avant.
 
 type Props = {
   ideaId: string;
@@ -18,7 +22,9 @@ type Props = {
   opened: boolean; // code PIN déjà saisi sur cet appareil
   recoveryEmail: string | null; // masqué (r•••@gmail.com)
   accountEmail: string;
-  startSetup: boolean; // arrivée depuis la proposition de l'Historique
+  startSetup: boolean; // arrivée depuis la proposition de l'Accueil
+  lang?: "fr" | "en";
+  extraRows?: ReactNode; // tokens du mois, date de création
 };
 
 type View =
@@ -35,60 +41,9 @@ type View =
   | "forgot"
   | "forgot-code";
 
-const chevron = (
-  <span aria-hidden style={{ color: "var(--muted)", fontSize: 16, lineHeight: 1, marginLeft: 8 }}>
-    ›
-  </span>
-);
-
-function Row({
-  label,
-  value,
-  onClick,
-  danger,
-}: {
-  label: string;
-  value?: ReactNode;
-  onClick?: () => void;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      style={{
-        width: "100%",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-        padding: "12px 0",
-        background: "none",
-        border: "none",
-        borderTop: "1px solid var(--border)",
-        color: danger ? "var(--danger-text)" : "var(--text)",
-        font: "inherit",
-        fontSize: 13,
-        cursor: onClick ? "pointer" : "default",
-        textAlign: "left",
-      }}
-    >
-      <span>{label}</span>
-      <span style={{ display: "inline-flex", alignItems: "center", color: "var(--muted)", fontSize: 12.5 }}>
-        {value}
-        {onClick && !danger && chevron}
-      </span>
-    </button>
-  );
-}
-
-function Label({ children }: { children: ReactNode }) {
-  return <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{children}</label>;
-}
-
-export function ProjectSettings({ ideaId, title, owner, locked, opened, recoveryEmail, accountEmail, startSetup }: Props) {
+export function ProjectSettings({ ideaId, title, owner, locked, opened, recoveryEmail, accountEmail, startSetup, lang = "fr", extraRows }: Props) {
   const router = useRouter();
+  const t = (fr: string, en: string) => (lang === "en" ? en : fr);
   const [view, setView] = useState<View>(!locked && startSetup ? "setup" : "home");
   const [name, setName] = useState(owner ?? "");
   const [email, setEmail] = useState(accountEmail);
@@ -102,9 +57,11 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
   const [success, setSuccess] = useState<string | null>(null);
 
   const canEdit = !locked || opened;
+  const hidden = locked && !opened;
 
   function go(v: View) {
     if (v === "email") setEmail("");
+    if (v === "owner") setName(owner ?? "");
     setView(v);
     setError(null);
     setSuccess(null);
@@ -113,6 +70,8 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     setCurrent("");
     setCode("");
   }
+  // Échap : retour à la carte du projet.
+  useEscape(view !== "home", () => go(hidden || view === "pin" || view === "owner" ? "home" : "pin"));
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -136,15 +95,15 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
 
   function checkNewPin(): boolean {
     if (pin.length !== 6) {
-      setError("Le code PIN doit faire 6 chiffres.");
+      setError(t("Le code PIN doit faire 6 chiffres.", "The PIN code must be 6 digits."));
       return false;
     }
     if (/^(\d)\1{5}$/.test(pin) || "0123456789".includes(pin) || "9876543210".includes(pin)) {
-      setError("Code trop simple.");
+      setError(t("Code trop simple.", "Code too simple."));
       return false;
     }
     if (pin !== pin2) {
-      setError("Les deux codes ne correspondent pas.");
+      setError(t("Les deux codes ne correspondent pas.", "The two codes don't match."));
       return false;
     }
     return true;
@@ -159,8 +118,8 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
         body: JSON.stringify({ ideaId, name: name.trim() }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Erreur, réessaie.");
-      done("Enregistré.", "home");
+      if (!res.ok) throw new Error(data.error ?? t("Erreur, réessaie.", "Error, try again."));
+      done(t("Enregistré.", "Saved."), "home");
     });
   };
   const onSetup = (e: FormEvent) => {
@@ -177,7 +136,7 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     e.preventDefault();
     run(async () => {
       await callPin({ action: "setup-confirm", ideaId, code });
-      done("Code PIN activé.");
+      done(t("Code PIN activé.", "PIN code turned on."));
     });
   };
   const onUnlock = (e: FormEvent) => {
@@ -185,7 +144,7 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     run(async () => {
       try {
         await callPin({ action: "unlock", ideaId, pin: current });
-        done("Projet déverrouillé.");
+        done(t("Projet déverrouillé.", "Project unlocked."), "home");
       } finally {
         setCurrent("");
       }
@@ -196,7 +155,7 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     if (!checkNewPin()) return;
     run(async () => {
       await callPin({ action: "change-pin", ideaId, currentPin: current, newPin: pin });
-      done("Code PIN modifié.");
+      done(t("Code PIN modifié.", "PIN code changed."));
     });
   };
   const onEmail = (e: FormEvent) => {
@@ -212,20 +171,20 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     e.preventDefault();
     run(async () => {
       await callPin({ action: "email-confirm", ideaId, code });
-      done("E-mail modifié.");
+      done(t("E-mail modifié.", "Email changed."));
     });
   };
   const onRemove = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
       await callPin({ action: "remove", ideaId, currentPin: current });
-      done("Code PIN désactivé.");
+      done(t("Code PIN désactivé.", "PIN code turned off."));
     });
   };
   const onForgot = () =>
     run(async () => {
       const r = await callPin({ action: "forgot-start", ideaId });
-      setSentTo(r.sentTo ?? "ton e-mail");
+      setSentTo(r.sentTo ?? t("ton e-mail", "your email"));
       setCode("");
       setView("forgot-code");
     });
@@ -234,213 +193,263 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     if (!checkNewPin()) return;
     run(async () => {
       await callPin({ action: "forgot-confirm", ideaId, code, newPin: pin });
-      done("Code PIN modifié.");
+      done(t("Code PIN modifié.", "PIN code changed."), hidden ? "home" : "pin");
     });
   };
   const onLockNow = () =>
     run(async () => {
       await callPin({ action: "lock", ideaId });
-      done("Projet verrouillé sur cet appareil.");
+      done(t("Projet verrouillé sur cet appareil.", "Project locked on this device."), "home");
     });
 
-  const form = { display: "flex", flexDirection: "column", gap: 10 } as const;
+  // --- Petits éléments ---------------------------------------------------------
+  const form = { display: "grid", gap: 10 } as const;
   const submit = (label: string, danger?: boolean) => (
-    <button type="submit" className={danger ? "btn-danger" : "btn-primary"} disabled={busy} style={{ width: "100%" }}>
+    <button type="submit" className={`${danger ? "btn-danger" : "btn-primary"} st-w`} disabled={busy}>
       {busy ? "…" : label}
     </button>
   );
-  const backTo = (v: View, label = "Retour") => (
-    <button
-      type="button"
-      onClick={() => go(v)}
-      style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 12.5, cursor: "pointer", padding: 0, marginBottom: 12 }}
-    >
-      ‹ {label}
+  const backTo = (v: View) => (
+    <button type="button" className="st-linkbtn st-note" style={{ justifySelf: "start", marginBottom: 2 }} onClick={() => go(v)}>
+      ‹ {t("Retour", "Back")}
     </button>
   );
-  const heading = (text: string) => <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 12 }}>{text}</div>;
-  const errorLine = error && <Notice kind="error">{error}</Notice>;
-
-  return (
-    <div id="code-pin" className="panel" style={{ width: "100%", maxWidth: 480, marginBottom: 16, padding: "18px 20px" }}>
-      {success && (
-        <div style={{ marginBottom: 12 }}>
-          <Notice kind="ok">{success}</Notice>
-        </div>
+  const heading = (text: string) => <div style={{ fontSize: 14, fontWeight: 600 }}>{text}</div>;
+  const errorLine = error && (
+    <div className="st-msg err" role="alert">
+      {error}
+    </div>
+  );
+  const codeInput = (
+    <input
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      maxLength={6}
+      value={code}
+      autoFocus
+      onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+      placeholder={t("Code reçu par e-mail", "Code received by email")}
+      aria-label={t("Code reçu par e-mail", "Code received by email")}
+      className="field-input st-code"
+    />
+  );
+  const pinRow = (label: string, onClick: () => void, value?: ReactNode, danger?: boolean) => (
+    <button type="button" className={`st-li st-click${danger ? " danger" : ""}`} style={{ padding: "12px 0", minHeight: 0 }} onClick={onClick} disabled={busy}>
+      <span className="st-lb">{label}</span>
+      {value ? <span className="st-vl">{value}</span> : null}
+      {!danger && (
+        <span className="st-chev">
+          <Icon name="chevR" />
+        </span>
       )}
+    </button>
+  );
 
-      {view === "home" && (
-        <>
-          <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Projet</div>
-          <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2, marginBottom: 12, overflowWrap: "anywhere" }}>{title}</div>
-          <Row
-            label="Propriétaire"
-            value={owner ?? "Ajouter"}
-            onClick={canEdit ? () => go("owner") : undefined}
-          />
-          <Row label="Code PIN" value={locked ? "Activé" : "Désactivé"} onClick={() => go("pin")} />
-        </>
-      )}
-
-      {view === "owner" && (
-        <form onSubmit={onOwner} style={form}>
-          {backTo("home")}
-          {heading("Propriétaire")}
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value.slice(0, 20))}
-            placeholder="Ton prénom"
-            className="field-input"
-            autoFocus
-            maxLength={20}
-          />
-          <Notice kind="info">Affiché sur la carte du projet, sur l&apos;Accueil.</Notice>
-          {errorLine}
-          {submit("Enregistrer")}
-        </form>
-      )}
-
-      {view === "pin" && (
-        <>
-          {backTo("home")}
-          {heading("Code PIN")}
-          <Notice kind="info">
-            {locked ? "Le code est demandé pour ouvrir ce projet." : "Le projet s'ouvre sans code."}
-          </Notice>
-          <div style={{ marginTop: 12 }}>
-            {!locked && (
-              <button className="btn-primary" style={{ width: "100%" }} onClick={() => go("setup")}>
-                Activer le code PIN
+  // --- Le contenu sous le titre ------------------------------------------------
+  let body: ReactNode = null;
+  if ((view === "home" || view === "owner") && hidden) {
+    body = (
+      <form onSubmit={onUnlock} className="st-pad" style={{ ...form, borderTop: "1px solid var(--border)" }}>
+        <p className="st-note">{t("Ce projet est protégé par un code PIN. Tape-le pour l'afficher sur cet appareil.", "This project is protected by a PIN code. Enter it to show it on this device.")}</p>
+        <PinInput value={current} onChange={setCurrent} placeholder={t("Code PIN", "PIN code")} />
+        {errorLine}
+        {submit(t("Valider", "Confirm"))}
+        <button type="button" className="st-linkbtn st-note" style={{ textAlign: "center" }} onClick={() => go("forgot")}>
+          {t("Code oublié", "Forgot the code")}
+        </button>
+      </form>
+    );
+  } else if (view === "home" || view === "owner") {
+    body = (
+      <>
+        <button
+          type="button"
+          className="st-li st-click"
+          onClick={canEdit ? () => (view === "owner" ? go("home") : go("owner")) : undefined}
+          disabled={!canEdit}
+        >
+          <span className="st-lb">
+            {t("Propriétaire", "Owner")}
+            <small>{t("Affiché sur la carte du projet, sur l'Accueil.", "Shown on the project card, on Home.")}</small>
+          </span>
+          <span className="st-vl">{owner ?? t("Ajouter", "Add")}</span>
+          {canEdit && (
+            <span className="st-chev">
+              <Icon name="chevR" />
+            </span>
+          )}
+        </button>
+        {view === "owner" && (
+          <form onSubmit={onOwner} className="st-ed">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value.slice(0, 20))}
+              placeholder={t("Ton prénom", "Your first name")}
+              className="field-input"
+              autoFocus
+              maxLength={20}
+            />
+            {errorLine}
+            <div className="st-r2">
+              <button type="button" className="btn-secondary" onClick={() => go("home")}>
+                {t("Annuler", "Cancel")}
               </button>
-            )}
-            {locked && !opened && (
-              <>
-                <Row label="Saisir le code PIN" onClick={() => go("unlock")} />
-                <Row label="Code oublié" onClick={() => go("forgot")} />
-              </>
-            )}
-            {locked && opened && (
-              <>
-                <Row label="Modifier le code" onClick={() => go("change")} />
-                <Row label="E-mail de récupération" value={recoveryEmail ?? ""} onClick={() => go("email")} />
-                <Row label="Code oublié" onClick={() => go("forgot")} />
-                <Row label="Verrouiller sur cet appareil" onClick={onLockNow} />
-                <Row label="Désactiver le code PIN" onClick={() => go("remove")} danger />
-              </>
-            )}
-          </div>
+              <button type="submit" className="btn-primary" disabled={busy}>
+                {busy ? "…" : t("Enregistrer", "Save")}
+              </button>
+            </div>
+          </form>
+        )}
+        <button type="button" className="st-li st-click" onClick={() => go("pin")}>
+          <span className="st-lb">{t("Code PIN", "PIN code")}</span>
+          <span className="st-vl">{locked ? t("Activé", "On") : t("Désactivé", "Off")}</span>
+          <span className="st-chev">
+            <Icon name="chevR" />
+          </span>
+        </button>
+        {extraRows}
+      </>
+    );
+  } else {
+    let inner: ReactNode = null;
+    if (view === "pin") {
+      inner = (
+        <div style={form}>
+          {backTo("home")}
+          {heading(t("Code PIN", "PIN code"))}
+          <p className="st-note">{locked ? t("Le code est demandé pour ouvrir ce projet.", "The code is required to open this project.") : t("Le projet s'ouvre sans code.", "The project opens without a code.")}</p>
+          {!locked && (
+            <button type="button" className="btn-primary st-w" onClick={() => go("setup")}>
+              {t("Activer le code PIN", "Turn on the PIN code")}
+            </button>
+          )}
+          {locked && !opened && (
+            <div style={{ borderTop: "1px solid var(--border)" }}>
+              {pinRow(t("Saisir le code PIN", "Enter the PIN code"), () => go("unlock"))}
+              {pinRow(t("Code oublié", "Forgot the code"), () => go("forgot"))}
+            </div>
+          )}
+          {locked && opened && (
+            <div style={{ borderTop: "1px solid var(--border)" }}>
+              {pinRow(t("Modifier le code", "Change the code"), () => go("change"))}
+              {pinRow(t("E-mail de récupération", "Recovery email"), () => go("email"), recoveryEmail ?? "")}
+              {pinRow(t("Code oublié", "Forgot the code"), () => go("forgot"))}
+              {pinRow(t("Verrouiller sur cet appareil", "Lock on this device"), onLockNow)}
+              {pinRow(t("Désactiver le code PIN", "Turn off the PIN code"), () => go("remove"), undefined, true)}
+            </div>
+          )}
           {errorLine}
-        </>
-      )}
-
-      {view === "setup" && (
+        </div>
+      );
+    } else if (view === "setup") {
+      inner = (
         <form onSubmit={onSetup} style={form}>
           {backTo("pin")}
-          {heading("Activer le code PIN")}
-          <div>
-            <Label>Code PIN à 6 chiffres</Label>
-            <PinInput value={pin} onChange={setPin} placeholder="Code PIN" autoFocus />
-          </div>
-          <PinInput value={pin2} onChange={setPin2} placeholder="Confirme le code" />
-          <div>
-            <Label>E-mail de récupération</Label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="field-input"
-              autoComplete="email"
-            />
-          </div>
+          {heading(t("Activer le code PIN", "Turn on the PIN code"))}
+          <span className="st-note">{t("Code PIN à 6 chiffres", "6-digit PIN code")}</span>
+          <PinInput value={pin} onChange={setPin} placeholder={t("Code PIN", "PIN code")} autoFocus />
+          <PinInput value={pin2} onChange={setPin2} placeholder={t("Confirme le code", "Confirm the code")} />
+          <span className="st-note">{t("E-mail de récupération", "Recovery email")}</span>
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="field-input" autoComplete="email" />
           {errorLine}
-          {submit("Continuer")}
+          {submit(t("Continuer", "Continue"))}
         </form>
-      )}
-
-      {(view === "setup-code" || view === "email-code" || view === "forgot-code") && (
-        <form
-          onSubmit={view === "setup-code" ? onSetupCode : view === "email-code" ? onEmailCode : onForgotCode}
-          style={form}
-        >
-          {backTo("pin")}
-          {heading("Vérification")}
-          <Notice kind="info">
-            Code envoyé à <strong style={{ color: "var(--text)" }}>{sentTo}</strong>.
-          </Notice>
-          <EmailCodeInput value={code} onChange={setCode} />
+      );
+    } else if (view === "setup-code" || view === "email-code" || view === "forgot-code") {
+      inner = (
+        <form onSubmit={view === "setup-code" ? onSetupCode : view === "email-code" ? onEmailCode : onForgotCode} style={form}>
+          {backTo(view === "forgot-code" && hidden ? "home" : "pin")}
+          {heading(t("Vérification", "Verification"))}
+          <p className="st-note">
+            {t("Code envoyé à", "Code sent to")} <strong>{sentTo}</strong>.
+          </p>
+          {codeInput}
           {view === "forgot-code" && (
             <>
-              <PinInput value={pin} onChange={setPin} placeholder="Nouveau code PIN" />
-              <PinInput value={pin2} onChange={setPin2} placeholder="Confirme le code" />
+              <PinInput value={pin} onChange={setPin} placeholder={t("Nouveau code PIN", "New PIN code")} />
+              <PinInput value={pin2} onChange={setPin2} placeholder={t("Confirme le code", "Confirm the code")} />
             </>
           )}
           {errorLine}
-          {submit("Valider")}
+          {submit(t("Valider", "Confirm"))}
         </form>
-      )}
-
-      {view === "unlock" && (
+      );
+    } else if (view === "unlock") {
+      inner = (
         <form onSubmit={onUnlock} style={form}>
           {backTo("pin")}
-          {heading("Saisir le code PIN")}
-          <PinInput value={current} onChange={setCurrent} placeholder="Code PIN" autoFocus />
+          {heading(t("Saisir le code PIN", "Enter the PIN code"))}
+          <PinInput value={current} onChange={setCurrent} placeholder={t("Code PIN", "PIN code")} autoFocus />
           {errorLine}
-          {submit("Continuer")}
+          {submit(t("Continuer", "Continue"))}
         </form>
-      )}
-
-      {view === "change" && (
+      );
+    } else if (view === "change") {
+      inner = (
         <form onSubmit={onChange} style={form}>
           {backTo("pin")}
-          {heading("Modifier le code")}
-          <PinInput value={current} onChange={setCurrent} placeholder="Code actuel" autoFocus />
-          <PinInput value={pin} onChange={setPin} placeholder="Nouveau code" />
-          <PinInput value={pin2} onChange={setPin2} placeholder="Confirme le nouveau code" />
+          {heading(t("Modifier le code", "Change the code"))}
+          <PinInput value={current} onChange={setCurrent} placeholder={t("Code actuel", "Current code")} autoFocus />
+          <PinInput value={pin} onChange={setPin} placeholder={t("Nouveau code", "New code")} />
+          <PinInput value={pin2} onChange={setPin2} placeholder={t("Confirme le nouveau code", "Confirm the new code")} />
           {errorLine}
-          {submit("Enregistrer")}
+          {submit(t("Enregistrer", "Save"))}
         </form>
-      )}
-
-      {view === "email" && (
+      );
+    } else if (view === "email") {
+      inner = (
         <form onSubmit={onEmail} style={form}>
           {backTo("pin")}
-          {heading("E-mail de récupération")}
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Nouvel e-mail"
-            className="field-input"
-          />
-          <PinInput value={current} onChange={setCurrent} placeholder="Code PIN actuel" />
+          {heading(t("E-mail de récupération", "Recovery email"))}
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("Nouvel e-mail", "New email")} className="field-input" />
+          <PinInput value={current} onChange={setCurrent} placeholder={t("Code PIN actuel", "Current PIN code")} />
           {errorLine}
-          {submit("Envoyer le code")}
+          {submit(t("Envoyer le code", "Send the code"))}
         </form>
-      )}
-
-      {view === "remove" && (
+      );
+    } else if (view === "remove") {
+      inner = (
         <form onSubmit={onRemove} style={form}>
           {backTo("pin")}
-          {heading("Désactiver le code PIN")}
-          <PinInput value={current} onChange={setCurrent} placeholder="Code PIN actuel" autoFocus />
+          {heading(t("Désactiver le code PIN", "Turn off the PIN code"))}
+          <PinInput value={current} onChange={setCurrent} placeholder={t("Code PIN actuel", "Current PIN code")} autoFocus />
           {errorLine}
-          {submit("Désactiver", true)}
+          {submit(t("Désactiver", "Turn off"), true)}
         </form>
-      )}
-
-      {view === "forgot" && (
+      );
+    } else if (view === "forgot") {
+      inner = (
         <div style={form}>
-          {backTo("pin")}
-          {heading("Code oublié")}
-          <Notice kind="info">Un code sera envoyé à l&apos;e-mail de récupération du projet.</Notice>
+          {backTo(hidden ? "home" : "pin")}
+          {heading(t("Code oublié", "Forgot the code"))}
+          <p className="st-note">{t("Un code sera envoyé à l'e-mail de récupération du projet.", "A code will be sent to the project's recovery email.")}</p>
           {errorLine}
-          <button className="btn-primary" onClick={onForgot} disabled={busy}>
-            {busy ? "…" : "Envoyer le code"}
+          <button type="button" className="btn-primary st-w" onClick={onForgot} disabled={busy}>
+            {busy ? "…" : t("Envoyer le code", "Send the code")}
           </button>
         </div>
-      )}
+      );
+    }
+    body = (
+      <div className="st-pad" style={{ borderTop: "1px solid var(--border)" }}>
+        {inner}
+      </div>
+    );
+  }
+
+  return (
+    <div id="code-pin" className="st-cd">
+      <div className="st-li">
+        <span className="st-pic">
+          <Icon name={locked ? "lock" : "folder"} />
+        </span>
+        <div className="st-lb">
+          <span style={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>{hidden ? t("Projet protégé", "Protected project") : title}</span>
+          <small>{t("Le projet d'où tu viens. Son propriétaire et son code PIN se règlent ici.", "The project you came from. Its owner and PIN code are set here.")}</small>
+        </div>
+      </div>
+      {success && <div className="st-li-msg">{success}</div>}
+      {body}
     </div>
   );
 }

@@ -5,19 +5,24 @@ import { useRouter } from "next/navigation";
 import type { Device } from "@/lib/devices";
 
 // Paramètres → Appareils connectés.
+// 26/12 : nouvelle présentation (Paramètres) et textes en français et anglais ;
+// mêmes appels qu'avant (/api/account/sessions).
 
-function since(iso: string): string {
+function since(iso: string, en: boolean): string {
   const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 15) return "Actif maintenant";
-  if (min < 60) return `Il y a ${min} min`;
+  if (min < 15) return en ? "Active now" : "Actif maintenant";
+  if (min < 60) return en ? `${min} min ago` : `Il y a ${min} min`;
   const h = Math.round(min / 60);
-  if (h < 24) return `Il y a ${h} h`;
+  if (h < 24) return en ? `${h} h ago` : `Il y a ${h} h`;
   const d = Math.round(h / 24);
-  return d === 1 ? "Hier" : `Il y a ${d} jours`;
+  if (d === 1) return en ? "Yesterday" : "Hier";
+  return en ? `${d} days ago` : `Il y a ${d} jours`;
 }
 
-export function DevicesSettings({ devices }: { devices: Device[] }) {
+export function DevicesSettings({ devices, lang = "fr" }: { devices: Device[]; lang?: "fr" | "en" }) {
   const router = useRouter();
+  const en = lang === "en";
+  const t = (fr: string, enText: string) => (en ? enText : fr);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const others = devices.filter((d) => !d.current).length;
@@ -34,58 +39,44 @@ export function DevicesSettings({ devices }: { devices: Device[] }) {
     setBusy(null);
     if (!res || !res.ok) {
       const data = res ? await res.json().catch(() => ({})) : {};
-      setError((data as { error?: string }).error ?? "Erreur, réessaie.");
+      setError((data as { error?: string }).error ?? t("Erreur, réessaie.", "Error, try again."));
       return;
     }
     router.refresh();
   }
 
   return (
-    <div className="panel" style={{ width: "100%", maxWidth: 480, marginBottom: 16, padding: "18px 20px" }}>
-      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 12 }}>Appareils connectés</div>
-      {devices.map((d) => (
-        <div
-          key={d.id}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            padding: "10px 0",
-            borderTop: "1px solid var(--border)",
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 13 }}>{d.label}</div>
-            <div style={{ fontSize: 11.5, color: d.current ? "var(--success-text)" : "var(--muted)", marginTop: 2 }}>
-              {d.current ? "Cet appareil" : since(d.lastSeenAt)}
+    <>
+      <div className="st-cd">
+        {devices.map((d) => (
+          <div className="st-li" key={d.id}>
+            <div className="st-lb">
+              {en ? d.label.replace(" sur ", " on ") : d.label}
+              <small className={d.current ? "me" : undefined}>{d.current ? t("Cet appareil", "This device") : since(d.lastSeenAt, en)}</small>
             </div>
+            {!d.current && (
+              <button type="button" className="st-sm" disabled={!!busy} onClick={() => call({ action: "revoke", id: d.id }, d.id)}>
+                {busy === d.id ? "…" : t("Déconnecter", "Log out")}
+              </button>
+            )}
           </div>
-          {!d.current && (
-            <button
-              className="btn-secondary"
-              style={{ padding: "6px 12px", fontSize: 12 }}
-              disabled={!!busy}
-              onClick={() => call({ action: "revoke", id: d.id }, d.id)}
-            >
-              {busy === d.id ? "…" : "Déconnecter"}
-            </button>
-          )}
-        </div>
-      ))}
-      {error && <div className="error-text" style={{ marginTop: 8 }}>{error}</div>}
-      {others > 0 && (
-        <div style={{ borderTop: "1px solid var(--border)", paddingTop: 14 }}>
-          <button
-            className="btn-danger"
-            style={{ width: "100%", fontSize: 12.5 }}
-            disabled={!!busy}
-            onClick={() => call({ action: "revoke-others" }, "all")}
-          >
-            {busy === "all" ? "…" : "Déconnecter tous les autres appareils"}
+        ))}
+      </div>
+      {error && (
+        <p className="st-msg err st-after" role="alert">
+          {error}
+        </p>
+      )}
+      {others > 0 ? (
+        <div className="st-cd">
+          <button type="button" className="st-li st-click danger" disabled={!!busy} onClick={() => call({ action: "revoke-others" }, "all")}>
+            <span className="st-lb">{busy === "all" ? "…" : t("Déconnecter tous les autres appareils", "Log out all other devices")}</span>
           </button>
         </div>
+      ) : (
+        <p className="st-note st-after">{t("Ton compte n'est ouvert que sur cet appareil.", "Your account is only open on this device.")}</p>
       )}
-    </div>
+      <p className="st-note st-after">{t("Un e-mail te prévient quand ton compte s'ouvre sur un appareil inconnu.", "An email warns you when your account is opened on an unknown device.")}</p>
+    </>
   );
 }

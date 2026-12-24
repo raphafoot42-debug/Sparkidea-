@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AccountFooter } from "./AccountMenu";
 import { useSiteLang } from "./LangProvider";
@@ -9,6 +9,7 @@ import { SparkMarkdown, plainText } from "./SparkMarkdown";
 import { SPARK_CHAT_MODES, SPARK_DEEP_MIN_TIER, SPARK_WEB_MIN_TIER, allowedSparkChatModes, defaultSparkMode, sparkModeSearchesWeb, type SparkMode, type TierLevel } from "@/lib/plan-rights";
 import type { SparkWorkspaceRights, WorkspaceConversation, WorkspaceFolder } from "@/lib/spark-workspace";
 import { BrandLogo, BrandMark } from "./BrandLogo";
+import { PROFILE_CSS, nameLook } from "@/lib/profile-options";
 
 // Spark en pleine page, façon Claude (maquette validée le 17/12 avec Raphaël).
 // À gauche : recherche, dossiers, conversations épinglées et récentes, « Toutes
@@ -273,6 +274,8 @@ export function SparkWorkspace({
   language,
   initialDraft,
   trial = false,
+  nameColor = null,
+  avatarColor = null,
 }: {
   ideaId: string;
   projectTitle: string;
@@ -287,8 +290,13 @@ export function SparkWorkspace({
   initialDraft?: string; // question préparée depuis une autre page (Concurrence…)
   // Essai gratuit : quota en messages (8 en tout, lib/trial-messages.ts).
   trial?: boolean;
+  // Couleurs du prénom et du rond choisies dans Paramètres (26/12).
+  nameColor?: string | null;
+  avatarColor?: string | null;
 }) {
   const ideaQ = `?idea=${encodeURIComponent(ideaId)}`;
+  // Le prénom du « Bonjour », dans la couleur choisie (Paramètres, 26/12).
+  const greetName = nameLook(nameColor, avatarColor);
   // Projets du menu (23/12), chargés quand on ouvre le menu du site.
   const [navProjects, setNavProjects] = useState<{ id: string; title: string; hidden: boolean }[] | null>(null);
   const allowedModes = allowedSparkChatModes(tier);
@@ -336,6 +344,8 @@ export function SparkWorkspace({
   const [sideMenu, setSideMenu] = useState<{ kind: "plus" | "sort"; x: number; y: number } | null>(null);
   const [sheet, setSheet] = useState<"keys" | "info" | null>(null);
   const [sortBy, setSortBy] = useState<"date" | "name">("date");
+  // Taille du texte choisie dans Paramètres (26/12), gardée sur l'appareil.
+  const [bigText, setBigText] = useState(false);
   // Panneau « Recherche de Spark » : index du message affiché.
   const [rpFor, setRpFor] = useState<number | null>(null);
   const [warnHidden, setWarnHidden] = useState(false);
@@ -406,6 +416,7 @@ export function SparkWorkspace({
       if (localStorage.getItem(LS.deep) === "1") setDeep(true);
       if (localStorage.getItem(LS.web) === "1") setWeb(true);
       if (localStorage.getItem(LS.sort) === "name") setSortBy("name");
+      if (localStorage.getItem("spark_text_size") === "large") setBigText(true);
     } catch {
       /* stockage indisponible */
     }
@@ -1289,8 +1300,8 @@ export function SparkWorkspace({
   const showSide = isMobile ? drawer : sideOpen;
 
   return (
-    <div className={`sw-root${rpFor !== null && messages[rpFor]?.research ? " rp-open" : ""}`} onClick={closeMenus}>
-      <style>{CSS}</style>
+    <div className={`sw-root${rpFor !== null && messages[rpFor]?.research ? " rp-open" : ""}${bigText ? " sw-big" : ""}`} onClick={closeMenus}>
+      <style>{CSS + PROFILE_CSS}</style>
       <input ref={fileRef} type="file" accept={ACCEPTED.join(",")} hidden onChange={onFile} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
 
@@ -1467,7 +1478,19 @@ export function SparkWorkspace({
                 ) : messages.length === 0 ? (
                   <div className="sw-hello">
                     <BrandLogo size={72} style={{ margin: "0 auto 16px" }} />
-                    <h1>{firstName ? `Bonjour ${firstName}, on avance ?` : "On avance sur ton projet ?"}</h1>
+                    <h1>
+                      {firstName ? (
+                        <>
+                          Bonjour{" "}
+                          <span className={greetName.className || undefined} style={greetName.vars as CSSProperties}>
+                            {firstName}
+                          </span>
+                          , on avance ?
+                        </>
+                      ) : (
+                        "On avance sur ton projet ?"
+                      )}
+                    </h1>
                     <p>Spark connaît ton projet « {projectTitle} », ton plan, tes actions et les chiffres de ton marché.</p>
                     {/* 25/12 : 4 petits rectangles, comme Claude. Les 3 phrases d'origine
                         sont gardées ; la 4e lance une recherche sur le web (Élite). */}
@@ -1613,7 +1636,11 @@ export function SparkWorkspace({
                 {error && (
                   <div className="sw-error">
                     {error}
-                    {/forfait|Limite|Choose a plan/.test(error) ? (
+                    {/tokens en plus/.test(error) ? (
+                      <Link href={`/dashboard/settings${ideaQ}&section=usage`} prefetch={false}>
+                        Prendre des tokens en plus →
+                      </Link>
+                    ) : /forfait|Limite|Choose a plan/.test(error) ? (
                       <Link href="/pricing" prefetch={false}>
                         Voir les forfaits →
                       </Link>
@@ -2602,6 +2629,7 @@ export function SparkWorkspace({
 
 const CSS = `
 .sw-root{position:fixed;inset:0;display:flex;background:var(--bg);color:var(--text);font-size:13.5px;z-index:5}
+.sw-big .sw-msg{font-size:15.5px;line-height:1.6}
 .sw-flex{flex:1}
 .sw-ib{width:30px;height:30px;border-radius:8px;border:none;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
 .sw-ib:hover{background:rgba(var(--tint-rgb),.07);color:var(--text)}

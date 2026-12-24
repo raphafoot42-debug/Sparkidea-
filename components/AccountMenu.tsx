@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSiteLang } from "./LangProvider";
 import { ACTION_COST, MODE_COST, Ring, UsageSheet, colorFor, formatShort, useTokenUsage } from "./TokenMeter";
 import { SPARK_CHAT_MODES } from "@/lib/plan-rights";
 import { formatEuro } from "@/lib/plan-limits";
+import { PROFILE_CSS, avatarVars, nameLook } from "@/lib/profile-options";
 
 // ---------------------------------------------------------------------------
 // TON COMPTE, EN BAS DU MENU (25/12, demandé par Raphaël : « comme Claude »).
@@ -30,6 +31,9 @@ type Account = {
   level: number;
   price: { amount: number; per: "month" | "year" } | null;
   projects: { count: number; max: number };
+  // Couleurs choisies dans Paramètres (26/12). null = comme avant.
+  avatarColor?: string | null;
+  nameColor?: string | null;
 };
 
 const CSS = `
@@ -81,7 +85,15 @@ function Chevron() {
   );
 }
 
-export function AccountFooter({ settingsHref, onOpenChange }: { settingsHref: string; onOpenChange?: (open: boolean) => void }) {
+export function AccountFooter({
+  settingsHref,
+  onOpenChange,
+  onRingClick,
+}: {
+  settingsHref: string;
+  onOpenChange?: (open: boolean) => void;
+  onRingClick?: () => void; // Paramètres : le rond ouvre la rubrique Utilisation
+}) {
   const en = useSiteLang() === "en";
   const lang = en ? "en" : "fr";
   const { usage } = useTokenUsage();
@@ -92,12 +104,17 @@ export function AccountFooter({ settingsHref, onOpenChange }: { settingsHref: st
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch("/api/account", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: Account | null) => {
-        if (d && typeof d.email === "string") setInfo(d);
-      })
-      .catch(() => {});
+    const load = () =>
+      fetch("/api/account", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: Account | null) => {
+          if (d && typeof d.email === "string") setInfo(d);
+        })
+        .catch(() => {});
+    load();
+    // Les Paramètres préviennent quand le prénom ou les couleurs changent.
+    window.addEventListener("spark:account", load);
+    return () => window.removeEventListener("spark:account", load);
   }, []);
 
   useEffect(() => {
@@ -128,6 +145,10 @@ export function AccountFooter({ settingsHref, onOpenChange }: { settingsHref: st
 
   const name = info?.firstName?.trim() || info?.email.split("@")[0] || (en ? "My account" : "Mon compte");
   const initial = (name.charAt(0) || "S").toUpperCase();
+  // Couleurs du rond et du prénom choisies dans Paramètres (26/12).
+  const avStyle = avatarVars(info?.avatarColor) as CSSProperties;
+  const nm = nameLook(info?.nameColor, info?.avatarColor);
+  const nmStyle = nm.vars as CSSProperties;
   const trial = info?.trial ?? usage?.trial ?? false;
   const planLine = trial ? (en ? "Free trial" : "Essai gratuit") : info?.plan ? (en ? `${info.plan} plan` : `Forfait ${info.plan}`) : "";
   const ratio = usage && usage.limit > 0 ? usage.left / usage.limit : 0;
@@ -148,9 +169,9 @@ export function AccountFooter({ settingsHref, onOpenChange }: { settingsHref: st
   const acctPop = (
     <div className="af-pop" style={style} role="dialog" aria-label={name}>
       <div className="af-ph">
-        <span className="af-av">{initial}</span>
+        <span className="af-av pf-av" style={avStyle}>{initial}</span>
         <div style={{ minWidth: 0 }}>
-          <b>{name}</b>
+          <b className={nm.className || undefined} style={nmStyle}>{name}</b>
           {info && <small>{info.email}</small>}
         </div>
         {(info?.plan || trial) && <span className="af-pill">{trial ? (en ? "Trial" : "Essai") : info?.plan}</span>}
@@ -320,18 +341,18 @@ export function AccountFooter({ settingsHref, onOpenChange }: { settingsHref: st
 
   return (
     <>
-      <style>{CSS}</style>
+      <style>{CSS + PROFILE_CSS}</style>
       <div className="af" ref={rootRef}>
         <button className={`af-acct${pop === "acct" ? " on" : ""}`} onClick={() => toggle("acct")} aria-label={`${name}${planLine ? `, ${planLine}` : ""}`}>
-          <span className="af-av">{initial}</span>
+          <span className="af-av pf-av" style={avStyle}>{initial}</span>
           <span className="af-who">
-            <b>{name}</b>
+            <b className={nm.className || undefined} style={nmStyle}>{name}</b>
             {planLine && <small>{planLine}</small>}
           </span>
         </button>
         <button
           className={`af-ring${pop === "tok" ? " on" : ""}`}
-          onClick={() => toggle("tok")}
+          onClick={() => (onRingClick ? onRingClick() : toggle("tok"))}
           aria-label={usage ? `${formatShort(usage.left, lang)} ${trial ? (en ? "messages left" : "messages restants") : en ? "tokens left" : "tokens restants"}` : "Tokens"}
         >
           <Ring ratio={ratio} size={26} stroke={3.5} />
