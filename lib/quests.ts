@@ -108,6 +108,7 @@ async function ensureTrackBatch(ideaId: string, schema: SchemaResult, track: Tra
         source: "quest",
         monthlyLimit: tokenLimitFor(user),
         trialLimit: TRIAL_TOKEN_LIMIT,
+        ideaId,
       })
     : { ok: false as const };
   if (!reservation.ok && mostRecentAttempt && Date.now() - mostRecentAttempt.createdAt.getTime() < 20 * 3600 * 1000) {

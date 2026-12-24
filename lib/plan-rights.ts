@@ -75,30 +75,43 @@ export const AI_RIGHTS: Record<TierLevel, AiRights> = {
 // les tokens réellement utilisés (lib/usage.ts) : les limites de chaque
 // forfait sont calculées pour que même le mode le plus cher reste rentable.
 //   rapide   = Claude Haiku 5.5  (tous les forfaits ; réponses courtes et vives)
-//   standard = Claude Sonnet 4.6 (tous les forfaits)
+//   standard = Claude Sonnet 5.5 (tous les forfaits ; 25/12 : remplace Sonnet 4.6,
+//              plus récent et moins cher)
 //   puissant = Claude Opus 5.5   (dès l'Élite)
-export type SparkMode = "rapide" | "standard" | "puissant";
+//   avance   = Claude Fable 5.2  (VIP, 25/12 : le plus avancé d'Anthropic ; il
+//              coûte le double d'Opus, donc il compte double dans les tokens)
+export type SparkMode = "rapide" | "standard" | "puissant" | "avance";
 
 // Noms officiels des modèles (plus clair et plus pro qu'un surnom), avec
 // leur niveau de puissance et de vitesse sur 3.
-export const SPARK_MODES: {
+// 25/12 : SPARK_CHAT_MODES = les 4 modèles de Spark en pleine page.
+// SPARK_MODES = les 3 modèles des autres chats (carte, actions), sans Fable :
+// ces écrans ne connaissent pas Fable et partagent le même réglage enregistré.
+export const SPARK_CHAT_MODES: {
   id: SparkMode;
   name: string;
   tag: string;
   description: string;
+  tagEn: string;
+  descriptionEn: string;
   power: 1 | 2 | 3;
   speed: 1 | 2 | 3;
   minTier: TierLevel;
 }[] = [
-  { id: "rapide", name: "Claude Haiku 5.5", tag: "Rapide", description: "Réponses immédiates pour les questions simples et le quotidien", power: 1, speed: 3, minTier: 0 },
-  { id: "standard", name: "Claude Sonnet 4.6", tag: "Équilibré", description: "Le bon équilibre pour avancer sur ton projet, analyses et conseils", power: 2, speed: 2, minTier: 0 },
-  { id: "puissant", name: "Claude Opus 5.5", tag: "Le plus puissant", description: "Raisonnement approfondi pour tes décisions importantes : chiffres, stratégie, montage", power: 3, speed: 1, minTier: 2 },
+  { id: "rapide", name: "Claude Haiku 5.5", tag: "Rapide", description: "Réponses immédiates pour les questions simples et le quotidien", tagEn: "Fast", descriptionEn: "Instant answers for simple, everyday questions", power: 1, speed: 3, minTier: 0 },
+  { id: "standard", name: "Claude Sonnet 5.5", tag: "Équilibré", description: "Le bon équilibre pour avancer sur ton projet, analyses et conseils", tagEn: "Balanced", descriptionEn: "The right balance to move your project forward, analysis and advice", power: 2, speed: 2, minTier: 0 },
+  // 25/12 : « Puissant » et non plus « Le plus puissant », Fable 5.2 étant au-dessus.
+  { id: "puissant", name: "Claude Opus 5.5", tag: "Puissant", description: "Raisonnement approfondi pour tes décisions importantes : chiffres, stratégie, montage", tagEn: "Powerful", descriptionEn: "Deep reasoning for your important decisions: figures, strategy, set-up", power: 3, speed: 1, minTier: 2 },
+  { id: "avance", name: "Claude Fable 5.2", tag: "Le plus avancé", description: "Le modèle le plus avancé d'Anthropic, pour les dossiers les plus complexes. Compte double.", tagEn: "Most advanced", descriptionEn: "Anthropic's most advanced model, for the most complex cases. Counts double.", power: 3, speed: 1, minTier: 3 },
 ];
+export const SPARK_MODES = SPARK_CHAT_MODES.filter((m) => m.id !== "avance");
 
+// Chat de la carte du projet (app/api/chat) : modèles inchangés.
 const MODE_MODEL: Record<SparkMode, string> = {
   rapide: "claude-haiku-5-5",
   standard: "claude-sonnet-4-6",
   puissant: "claude-opus-5-5",
+  avance: "claude-opus-5-5",
 };
 
 export function defaultSparkMode(level: TierLevel): SparkMode {
@@ -109,12 +122,17 @@ export function allowedSparkModes(level: TierLevel): SparkMode[] {
   return SPARK_MODES.filter((m) => level >= m.minTier).map((m) => m.id);
 }
 
+/** Modèles de Spark en pleine page (avec Fable 5.2 en VIP). */
+export function allowedSparkChatModes(level: TierLevel): SparkMode[] {
+  return SPARK_CHAT_MODES.filter((m) => level >= m.minTier).map((m) => m.id);
+}
+
 // Modèle et longueur de réponse pour un mode demandé. Un mode non permis par
 // le forfait retombe sur le mode par défaut du forfait (jamais plus cher).
 export function aiRightsForMode(level: TierLevel, requested: string | null | undefined): AiRights & { mode: SparkMode } {
   const base = AI_RIGHTS[level];
   const mode: SparkMode =
-    requested === "rapide" || requested === "standard" || requested === "puissant"
+    requested === "rapide" || requested === "standard" || requested === "puissant" || requested === "avance"
       ? allowedSparkModes(level).includes(requested)
         ? requested
         : defaultSparkMode(level)
@@ -122,6 +140,64 @@ export function aiRightsForMode(level: TierLevel, requested: string | null | und
   // Haiku 5.5 et Opus 5.5 réfléchissent avant d'écrire : marge de jetons plus large.
   const maxTokens = mode === "puissant" ? 4000 : mode === "rapide" ? 2500 : Math.max(base.maxTokens, level >= 2 ? 1500 : base.maxTokens);
   return { ...base, model: MODE_MODEL[mode], maxTokens, mode };
+}
+
+// --- Spark en pleine page (app/api/quests/chat), 25/12 ---
+// Les modèles de Spark, la réflexion approfondie et la recherche sur le web.
+const SPARK_CHAT_MODEL: Record<SparkMode, string> = {
+  rapide: "claude-haiku-5-5",
+  standard: "claude-sonnet-5-5",
+  puissant: "claude-opus-5-5",
+  avance: "claude-fable-5-2",
+};
+
+/** Réflexion approfondie et recherche sur le web : dès l'Élite. */
+export const SPARK_DEEP_MIN_TIER: TierLevel = 2;
+export const SPARK_WEB_MIN_TIER: TierLevel = 2;
+/** La recherche sur le web se fait avec Opus 5.5 ou Fable 5.2. */
+export function sparkModeSearchesWeb(mode: SparkMode): boolean {
+  return mode === "puissant" || mode === "avance";
+}
+/** Tokens comptés en plus pour chaque recherche (Anthropic facture 1 centime par recherche). */
+export const WEB_SEARCH_TOKEN_COST = 1000;
+
+export type SparkChatRights = AiRights & {
+  mode: SparkMode;
+  // Sonnet 5.5 sans réflexion approfondie : on coupe la réflexion, comme
+  // avant avec Sonnet 4.6 (réponse rapide, rien de plus à payer).
+  thinkingOff: boolean;
+  // Niveau d'effort envoyé à Claude ; absent = celui du modèle par défaut.
+  effort: "high" | "xhigh" | null;
+  deep: boolean;
+  web: boolean;
+  // Fable 5.2 coûte le double : ses tokens comptent double.
+  weight: number;
+};
+
+export function sparkChatRights(
+  level: TierLevel,
+  requested: string | null | undefined,
+  opts: { deep?: boolean; web?: boolean } = {}
+): SparkChatRights {
+  // Fable 5.2 (VIP) : mêmes réglages de base qu'Opus 5.5, puis son modèle.
+  const fable = requested === "avance" && allowedSparkChatModes(level).includes("avance");
+  const r = fable ? { ...aiRightsForMode(level, "puissant"), mode: "avance" as SparkMode } : aiRightsForMode(level, requested);
+  const deep = !!opts.deep && level >= SPARK_DEEP_MIN_TIER && r.mode !== "rapide";
+  const web = !!opts.web && level >= SPARK_WEB_MIN_TIER && sparkModeSearchesWeb(r.mode);
+  let maxTokens = r.mode === "avance" ? 8000 : r.maxTokens;
+  if (web) maxTokens = Math.max(maxTokens, 8000);
+  if (deep) maxTokens = Math.max(maxTokens, 12000);
+  const effort = !deep ? null : r.mode === "avance" || r.mode === "standard" ? "xhigh" : "high";
+  return {
+    ...r,
+    model: SPARK_CHAT_MODEL[r.mode],
+    maxTokens,
+    thinkingOff: r.mode === "standard" && !deep,
+    effort,
+    deep,
+    web,
+    weight: r.mode === "avance" ? 2 : 1,
+  };
 }
 
 // --- Plan approfondi (lib/ai/deep-plan.ts) ---

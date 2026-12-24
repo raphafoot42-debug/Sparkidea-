@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
     source: "quest",
     monthlyLimit: tokenLimitFor(user),
     trialLimit: TRIAL_TOKEN_LIMIT,
+    ideaId: idea.id,
   });
   if (!reservation.ok) {
     return NextResponse.json({ error: "Tu as utilisé tous tes tokens de ce mois-ci.", upgrade: true }, { status: 429 });

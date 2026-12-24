@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { formatTokensShort } from "@/lib/plan-limits";
-import { TokenMeter } from "./TokenMeter";
+import { AccountFooter } from "./AccountMenu";
+import { useSiteLang } from "./LangProvider";
+import { UsageSheet, useTokenUsage } from "./TokenMeter";
 import { SparkMarkdown, plainText } from "./SparkMarkdown";
-import { SPARK_MODES, allowedSparkModes, defaultSparkMode, type SparkMode, type TierLevel } from "@/lib/plan-rights";
+import { SPARK_CHAT_MODES, SPARK_DEEP_MIN_TIER, SPARK_WEB_MIN_TIER, allowedSparkChatModes, defaultSparkMode, sparkModeSearchesWeb, type SparkMode, type TierLevel } from "@/lib/plan-rights";
 import type { SparkWorkspaceRights, WorkspaceConversation, WorkspaceFolder } from "@/lib/spark-workspace";
 import { BrandLogo, BrandMark } from "./BrandLogo";
 
@@ -17,7 +18,13 @@ import { BrandLogo, BrandMark } from "./BrandLogo";
 // à voix haute, partage). Ce qui n'est pas inclus dans le forfait est affiché
 // avec un cadenas et renvoie vers les forfaits.
 
-type Msg = { role: "user" | "assistant"; text: string; imagePreview?: string; mode?: SparkMode };
+// Recherche sur le web d'une réponse (25/12) : affichée dans le panneau de droite.
+type Research = {
+  searches: string[];
+  sources: { url: string; title: string; excerpt?: string; date?: string; cited: boolean }[];
+  searchCount: number;
+};
+type Msg = { role: "user" | "assistant"; text: string; imagePreview?: string; mode?: SparkMode; research?: Research };
 type Attachment = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; previewUrl: string };
 type Sources = { marche: boolean; bodacc: boolean; actus: boolean; concurrents: boolean };
 type ConfirmState = {
@@ -33,8 +40,9 @@ type Panel = "link" | "step" | "model" | "conn" | "style" | "voice" | "share" | 
 
 const SPEECH_LANG: Record<string, string> = { fr: "fr-FR", en: "en-GB", ja: "ja-JP", ru: "ru-RU" };
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const RECENT_COUNT = 10;
-const LS = { mode: "spark_mode", style: "spark_style", voice: "spark_read_aloud", sources: "spark_sources", side: "spark_side" };
+// 25/12 : 5 conversations récentes, puis « Voir plus » (comme Claude).
+const RECENT_COUNT = 5;
+const LS = { mode: "spark_mode", style: "spark_style", voice: "spark_read_aloud", sources: "spark_sources", side: "spark_side", deep: "spark_deep", web: "spark_web", sort: "spark_sort" };
 
 // Même ordre que le menu des autres pages (components/DrawerNav.tsx).
 const NAV_ITEMS = [
@@ -49,6 +57,46 @@ const NAV_ITEMS = [
 
 // --- Icônes fines (style Apple), pas d'émojis ---
 const I = {
+  chat: <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+    </>
+  ),
+  doc: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </>
+  ),
+  sort: <path d="M4 7h16M7 12h10M10 17h4" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
+  key: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2.5" />
+      <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+    </>
+  ),
+  brain: <path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V4.5A2.5 2.5 0 0 0 9 4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0" />,
+  chart: <path d="M4.5 19.5h15M7.5 16v-4M12 16V8M16.5 16v-6" />,
+  map: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  euro: <path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9" />,
+  shield: <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z" />,
+  open: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   back: <path d="M15 18l-6-6 6-6" />,
   side: (
     <>
@@ -168,7 +216,7 @@ function Icon({ d, size = 16 }: { d: React.ReactNode; size?: number }) {
 }
 
 function modeInfo(m: SparkMode) {
-  return SPARK_MODES.find((x) => x.id === m) ?? SPARK_MODES[1];
+  return SPARK_CHAT_MODES.find((x) => x.id === m) ?? SPARK_CHAT_MODES[1];
 }
 function Meter({ value }: { value: 1 | 2 | 3 }) {
   return (
@@ -243,7 +291,7 @@ export function SparkWorkspace({
   const ideaQ = `?idea=${encodeURIComponent(ideaId)}`;
   // Projets du menu (23/12), chargés quand on ouvre le menu du site.
   const [navProjects, setNavProjects] = useState<{ id: string; title: string; hidden: boolean }[] | null>(null);
-  const allowedModes = allowedSparkModes(tier);
+  const allowedModes = allowedSparkChatModes(tier);
 
   // --- Liste ---
   const [convs, setConvs] = useState<WorkspaceConversation[]>([]);
@@ -267,7 +315,7 @@ export function SparkWorkspace({
       .then((d) => setNavProjects(Array.isArray(d?.projects) ? d.projects : []))
       .catch(() => setNavProjects([]));
   }, [navMode, navProjects]);
-  const [view, setView] = useState<"chat" | "all">("chat");
+  const [view, setView] = useState<"chat" | "all" | "docs">("chat");
   const [allFilter, setAllFilter] = useState<string>("all");
   const [allSearch, setAllSearch] = useState("");
   const [selecting, setSelecting] = useState(false);
@@ -277,6 +325,24 @@ export function SparkWorkspace({
   // --- Menus et fenêtres ---
   const [plusOpen, setPlusOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  // Choix du modèle, directement dans la barre du message, comme Claude (25/12).
+  const [modelOpen, setModelOpen] = useState(false);
+  // 25/12 : réflexion approfondie et recherche sur le web (dès l'Élite).
+  const [deep, setDeep] = useState(false);
+  const [web, setWeb] = useState(false);
+  const canDeep = tier >= SPARK_DEEP_MIN_TIER;
+  const canWeb = tier >= SPARK_WEB_MIN_TIER;
+  // Menus de la barre de gauche (« Plus », trier) et fiches (raccourcis, à savoir).
+  const [sideMenu, setSideMenu] = useState<{ kind: "plus" | "sort"; x: number; y: number } | null>(null);
+  const [sheet, setSheet] = useState<"keys" | "info" | null>(null);
+  const [sortBy, setSortBy] = useState<"date" | "name">("date");
+  // Panneau « Recherche de Spark » : index du message affiché.
+  const [rpFor, setRpFor] = useState<number | null>(null);
+  const [warnHidden, setWarnHidden] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const en = useSiteLang() === "en";
+  const tr = (fr: string, enText: string) => (en ? enText : fr);
+  const { usage: tokenUsage } = useTokenUsage();
   const [dots, setDots] = useState<{ id: string; x: number; y: number; sub: boolean } | null>(null);
   const [folderDots, setFolderDots] = useState<{ id: string; x: number; y: number } | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
@@ -337,6 +403,9 @@ export function SparkWorkspace({
       const src = localStorage.getItem(LS.sources);
       if (src) setSources((cur) => ({ ...cur, ...(JSON.parse(src) as Partial<Sources>) }));
       if (localStorage.getItem(LS.side) === "0") setSideOpen(false);
+      if (localStorage.getItem(LS.deep) === "1") setDeep(true);
+      if (localStorage.getItem(LS.web) === "1") setWeb(true);
+      if (localStorage.getItem(LS.sort) === "name") setSortBy("name");
     } catch {
       /* stockage indisponible */
     }
@@ -396,7 +465,11 @@ export function SparkWorkspace({
       .then((r) => (r.ok ? r.json() : { messages: [] }))
       .then((d) => {
         if (cancelled) return;
-        setMessages(Array.isArray(d.messages) ? d.messages.map((m: { role: "user" | "assistant"; text: string }) => ({ role: m.role, text: m.text })) : []);
+        setMessages(
+          Array.isArray(d.messages)
+            ? d.messages.map((m: { role: "user" | "assistant"; text: string; research?: Research }) => ({ role: m.role, text: m.text, research: m.research }))
+            : []
+        );
         setRated({});
         setLoadedFor(activeId);
       })
@@ -430,8 +503,10 @@ export function SparkWorkspace({
   const closeMenus = useCallback(() => {
     setPlusOpen(false);
     setPanel(null);
+    setModelOpen(false);
     setDots(null);
     setFolderDots(null);
+    setSideMenu(null);
   }, []);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -442,9 +517,11 @@ export function SparkWorkspace({
           return setConfirm(null);
         }
         if (prompt) return setPrompt(null);
-        if (plusOpen || panel || dots || folderDots) return closeMenus();
+        if (sheet) return setSheet(null);
+        if (plusOpen || panel || modelOpen || dots || folderDots || sideMenu) return closeMenus();
+        if (rpFor !== null) return setRpFor(null);
         if (drawer) return setDrawer(false);
-        if (view === "all") return setView("chat");
+        if (view !== "chat") return setView("chat");
         return;
       }
       if (!mod) return;
@@ -484,13 +561,16 @@ export function SparkWorkspace({
   }, [search, live]);
   const pinned = live.filter((c) => c.pinned);
   const loose = live.filter((c) => !c.pinned && !c.folderId);
-  const recent = loose.slice(0, RECENT_COUNT);
+  const sortedLoose = sortBy === "name" ? [...loose].sort((a, b) => a.title.localeCompare(b.title, "fr")) : loose;
+  const recent = sortedLoose.slice(0, RECENT_COUNT);
   const active = convs.find((c) => c.id === activeId) ?? null;
   const activeFolder = active?.folderId ? folders.find((f) => f.id === active.folderId) : null;
   const lastAssistant = messages.map((m) => m.role).lastIndexOf("assistant");
+  const lastResearch = messages.map((m) => !!m.research).lastIndexOf(true);
 
   function openConversation(id: string) {
     stopSpeaking();
+    setRpFor(null);
     setActiveId(id);
     setView("chat");
     setError(null);
@@ -604,6 +684,8 @@ export function SparkWorkspace({
           message: text || "Regarde cette photo et aide-moi.",
           mode,
           style,
+          deep: canDeep && deep && mode !== "rapide" ? true : undefined,
+          web: canWeb && web && sparkModeSearchesWeb(mode) ? true : undefined,
           stepLabel: sentStep ?? undefined,
           linkUrl: sentLink ?? undefined,
           sources,
@@ -656,7 +738,13 @@ export function SparkWorkspace({
         return cur ? [{ ...cur, updatedAt: new Date().toISOString() }, ...c.filter((x) => x.id !== activeId)] : c;
       });
     }
-    setMessages((m) => [...m, { role: "assistant", text: data.reply, mode: data.mode }]);
+    const research: Research | undefined = data.research && Array.isArray(data.research.sources) ? data.research : undefined;
+    setMessages((m) => {
+      const next: Msg[] = [...m, { role: "assistant", text: data.reply, mode: data.mode, research }];
+      // Recherche sur le web : le panneau des sources s'ouvre tout seul sur ordinateur.
+      if (research && research.sources.length && !isMobile) setRpFor(next.length - 1);
+      return next;
+    });
     if (readAloud) speak(data.reply);
   }
 
@@ -917,6 +1005,9 @@ export function SparkWorkspace({
   function renderRow(c: WorkspaceConversation) {
     return (
       <div key={c.id} className={`sw-row${c.id === activeId && view === "chat" ? " on" : ""}`} onClick={() => openConversation(c.id)}>
+        <span className="sw-row-ic">
+          <Icon d={c.pinned ? I.pin : c.shared ? I.share : I.chat} size={14} />
+        </span>
         <span className="sw-row-t">{c.title}</span>
         <button
           className="sw-row-dots"
@@ -939,14 +1030,12 @@ export function SparkWorkspace({
   const dotsConv = dots ? convs.find((c) => c.id === dots.id) ?? null : null;
   const connectorCount =
     (sources.marche ? 1 : 0) + (tier >= 2 && sources.bodacc ? 1 : 0) + (tier >= 3 && sources.actus ? 1 : 0) + (tier >= 3 && sources.concurrents ? 1 : 0);
-  const initials = (firstName ?? "Toi").trim().slice(0, 2).toUpperCase();
-  const quotaPct = Math.min(100, Math.round((usedMessages / Math.max(1, quota.limit)) * 100));
   const shareUrl = shareInfo?.token && typeof window !== "undefined" ? `${window.location.origin}/c/${shareInfo.token}` : "";
 
   // Liste « Toutes les conversations ».
   const allList = useMemo(() => {
     const q = allSearch.trim().toLowerCase();
-    return convs.filter((c) => {
+    const list = convs.filter((c) => {
       if (allFilter === "archived") {
         if (!c.archived) return false;
       } else if (c.archived) return false;
@@ -954,7 +1043,8 @@ export function SparkWorkspace({
       if (allFilter.startsWith("f:") && c.folderId !== allFilter.slice(2)) return false;
       return !q || c.title.toLowerCase().includes(q);
     });
-  }, [convs, allFilter, allSearch]);
+    return sortBy === "name" ? [...list].sort((a, b) => a.title.localeCompare(b.title, "fr")) : list;
+  }, [convs, allFilter, allSearch, sortBy]);
 
   const sidebar = (
     <aside className={`sw-side${isMobile ? " mobile" : ""}${isMobile && drawer ? " open" : ""}`}>
@@ -1011,10 +1101,12 @@ export function SparkWorkspace({
               </span>
               <span aria-hidden className="chev">›</span>
             </button>
-            <TokenMeter variant="card" />
             <Link href={`/dashboard/settings${ideaQ}`} prefetch={false} className="sw-nav-i muted">
               Paramètres
             </Link>
+            <div className="sw-navacct">
+              <AccountFooter settingsHref={`/dashboard/settings${ideaQ}`} />
+            </div>
           </nav>
         </>
       ) : (
@@ -1032,11 +1124,59 @@ export function SparkWorkspace({
               <Icon d={isMobile ? I.close : I.side} />
             </button>
           </div>
-          <label className="sw-search">
-            <Icon d={I.search} size={14} />
-            <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une conversation" />
-            {!isMobile && <kbd>⌘K</kbd>}
-          </label>
+          {/* 25/12 : en haut, comme Claude : nouvelle conversation, recherche,
+              conversations, documents et « Plus ». */}
+          <nav className="sw-tnav">
+            <button className="sw-ni new" onClick={newConversation}>
+              <span className="sw-ni-plus">
+                <Icon d={I.plus} size={13} />
+              </span>
+              Nouvelle conversation
+              {!isMobile && <kbd>⌘⇧O</kbd>}
+            </button>
+            <label className="sw-search">
+              <Icon d={I.search} size={14} />
+              <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une conversation" />
+              {!isMobile && <kbd>⌘K</kbd>}
+            </label>
+            <button
+              className={`sw-ni${view === "all" ? " on" : ""}`}
+              onClick={() => {
+                setAllFilter("all");
+                setView("all");
+                setDrawer(false);
+              }}
+            >
+              <Icon d={I.chat} size={16} />
+              {tr("Conversations", "Conversations")}
+            </button>
+            <button
+              className={`sw-ni${view === "docs" ? " on" : ""}`}
+              onClick={() => {
+                setView("docs");
+                setDrawer(false);
+              }}
+            >
+              <Icon d={I.doc} size={16} />
+              Documents
+            </button>
+            <button className={`sw-ni${sideMenu?.kind === "plus" ? " on" : ""}`} onClick={(e) => {
+                e.stopPropagation();
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                setDots(null);
+                setFolderDots(null);
+                setPlusOpen(false);
+                setPanel(null);
+                setModelOpen(false);
+                setSideMenu((m) => (m?.kind === "plus" ? null : { kind: "plus", x: Math.min(r.right + 6, window.innerWidth - 260), y: Math.min(r.top, window.innerHeight - 300) }));
+              }}>
+              <Icon d={I.dots} size={16} />
+              {tr("Plus", "More")}
+              <span className="sw-ni-chev">
+                <Icon d={I.chevR} size={12} />
+              </span>
+            </button>
+          </nav>
 
           <div className="sw-list" ref={listRef} onScroll={syncListScroll}>
             {!listLoaded ? (
@@ -1048,6 +1188,12 @@ export function SparkWorkspace({
               </>
             ) : (
               <>
+                {ready && pinned.length > 0 && (
+                  <>
+                    <div className="sw-sec">Épinglées</div>
+                    {pinned.map(renderRow)}
+                  </>
+                )}
                 {ready && (
                   <>
                     <div className="sw-sec">
@@ -1090,27 +1236,36 @@ export function SparkWorkspace({
                         </div>
                       );
                     })}
-                    {pinned.length > 0 && (
-                      <>
-                        <div className="sw-sec">Épinglées</div>
-                        {pinned.map(renderRow)}
-                      </>
-                    )}
                   </>
                 )}
-                <div className="sw-sec">Récentes</div>
+                <div className="sw-sec">
+                  Récentes
+                  <button className={`sw-sec-btn${sideMenu?.kind === "sort" ? " on" : ""}`} title={tr("Trier et afficher", "Sort and show")} onClick={(e) => {
+                e.stopPropagation();
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                setDots(null);
+                setFolderDots(null);
+                setPlusOpen(false);
+                setPanel(null);
+                setModelOpen(false);
+                setSideMenu((m) => (m?.kind === "sort" ? null : { kind: "sort", x: Math.min(r.right - 230, window.innerWidth - 260), y: Math.min(r.top, window.innerHeight - 300) }));
+              }}>
+                    <Icon d={I.sort} size={14} />
+                  </button>
+                </div>
                 {recent.length === 0 && <div className="sw-empty-s">Pas encore de conversation.</div>}
                 {recent.map(renderRow)}
                 {convs.length > 0 && (
                   <button
                     className="sw-more"
                     onClick={() => {
+                      setAllFilter("all");
                       setView("all");
                       setDrawer(false);
                     }}
                   >
                     <Icon d={I.list} size={14} />
-                    Toutes les conversations
+                    {tr("Voir plus", "See more")}
                     <span className="sw-count">{live.length}</span>
                   </button>
                 )}
@@ -1124,28 +1279,7 @@ export function SparkWorkspace({
           )}
 
           <div className="sw-foot">
-            <button className="sw-new" onClick={newConversation}>
-              <Icon d={I.plus} size={15} />
-              Nouvelle conversation
-              {!isMobile && <kbd>⌘⇧O</kbd>}
-            </button>
-            <Link href={`/dashboard/settings${ideaQ}`} prefetch={false} className="sw-account" title="Paramètres">
-              <span className="sw-avatar">{initials}</span>
-              <span className="sw-acc-txt">
-                <span className="sw-acc-name">
-                  {firstName || "Mon compte"} <em>{planLabel}</em>
-                </span>
-                <span className="sw-acc-q">
-                  {trial
-                    ? `${Math.max(0, quota.limit - usedMessages)} messages restants sur ${quota.limit}`
-                    : `${formatTokensShort(usedMessages)} / ${formatTokensShort(quota.limit)} tokens ce mois-ci`}
-                </span>
-                <span className="sw-acc-bar">
-                  <i style={{ width: `${quotaPct}%` }} />
-                </span>
-              </span>
-              <Icon d={I.gear} size={15} />
-            </Link>
+            <AccountFooter settingsHref={`/dashboard/settings${ideaQ}`} />
           </div>
         </>
       )}
@@ -1155,7 +1289,7 @@ export function SparkWorkspace({
   const showSide = isMobile ? drawer : sideOpen;
 
   return (
-    <div className="sw-root" onClick={closeMenus}>
+    <div className={`sw-root${rpFor !== null && messages[rpFor]?.research ? " rp-open" : ""}`} onClick={closeMenus}>
       <style>{CSS}</style>
       <input ref={fileRef} type="file" accept={ACCEPTED.join(",")} hidden onChange={onFile} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
@@ -1171,9 +1305,30 @@ export function SparkWorkspace({
             </button>
           )}
           <div className="sw-title">
-            {view === "all" ? "Toutes tes conversations" : active ? active.title : "Nouvelle conversation"}
+            {view === "all" ? "Toutes tes conversations" : view === "docs" ? "Documents" : active ? active.title : "Nouvelle conversation"}
             {view === "chat" && activeFolder && <span> dans « {activeFolder.name} »</span>}
           </div>
+          <span className="sw-flex" />
+          {view === "chat" && lastResearch >= 0 && rpFor === null && (
+            <button className="sw-tbtn" onClick={(e) => (e.stopPropagation(), setRpFor(lastResearch))}>
+              <Icon d={I.globe} size={14} />
+              <span className="lbl">{tr("Recherche", "Research")}</span>
+            </button>
+          )}
+          {view === "chat" && active && (
+            <button
+              className="sw-tbtn"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!rights.share) return flash("Partager est inclus dès le forfait Pro.");
+                openShare(active);
+              }}
+            >
+              <Icon d={I.share} size={14} />
+              <span className="lbl">{tr("Partager", "Share")}</span>
+              {!rights.share && <Icon d={I.lock} size={11} />}
+            </button>
+          )}
         </header>
 
         {view === "all" ? (
@@ -1205,6 +1360,19 @@ export function SparkWorkspace({
                     {ch.label}
                   </button>
                 ))}
+                <span className="sw-flex" />
+                <button
+                  className="sw-sortbtn"
+                  title={tr("Trier", "Sort")}
+                  onClick={() => {
+                    const v = sortBy === "date" ? "name" : "date";
+                    setSortBy(v);
+                    save(LS.sort, v);
+                  }}
+                >
+                  <Icon d={I.sort} size={13} />
+                  {sortBy === "name" ? tr("Nom (A → Z)", "Name (A → Z)") : tr("Les plus récentes", "Most recent")}
+                </button>
               </div>
               {selecting && (
                 <div className="sw-selbar">
@@ -1262,6 +1430,34 @@ export function SparkWorkspace({
               )}
             </div>
           </section>
+        ) : view === "docs" ? (
+          <section className="sw-all" onClick={(e) => e.stopPropagation()}>
+            <div className="sw-all-in">
+              <p className="sw-docs-sub">
+                {tr(`Tout ce que Spark a préparé pour « ${projectTitle} », au même endroit.`, `Everything Spark prepared for “${projectTitle}”, in one place.`)}
+              </p>
+              <div className="sw-docs">
+                {[
+                  { ic: I.chart, name: tr("Analyse", "Analysis"), desc: tr("Ton marché, tes clients et tes chiffres", "Your market, customers and figures"), href: "/dashboard/analyse" },
+                  { ic: I.doc, name: "Business plan", desc: tr("Ton plan complet, à télécharger en PDF", "Your full plan, downloadable as PDF"), href: "/dashboard/plan" },
+                  { ic: I.shield, name: tr("Actus & règles", "News & rules"), desc: tr("Les règles et les actualités de ton secteur", "Rules and news for your sector"), href: "/dashboard/actus" },
+                  { ic: I.map, name: tr("Carte du projet", "Project map"), desc: tr("Toutes les étapes de ton projet", "All the steps of your project"), href: "/dashboard" },
+                  { ic: I.search, name: tr("Concurrence", "Competition"), desc: tr("La liste de tes concurrents", "Your list of competitors"), href: "/dashboard/concurrence" },
+                ].map((d) => (
+                  <Link key={d.href} href={`${d.href}${ideaQ}`} prefetch={false} className="sw-doc">
+                    <span className="sw-doc-ic">
+                      <Icon d={d.ic} size={18} />
+                    </span>
+                    <b>{d.name}</b>
+                    <small>{d.desc}</small>
+                    <span className="sw-doc-go">
+                      <Icon d={I.chevR} size={13} />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
         ) : (
           <>
             <div className="sw-thread" ref={threadRef}>
@@ -1273,14 +1469,48 @@ export function SparkWorkspace({
                     <BrandLogo size={72} style={{ margin: "0 auto 16px" }} />
                     <h1>{firstName ? `Bonjour ${firstName}, on avance ?` : "On avance sur ton projet ?"}</h1>
                     <p>Spark connaît ton projet « {projectTitle} », ton plan, tes actions et les chiffres de ton marché.</p>
-                    <div className="sw-sugg">
+                    {/* 25/12 : 4 petits rectangles, comme Claude. Les 3 phrases d'origine
+                        sont gardées ; la 4e lance une recherche sur le web (Élite). */}
+                    <div className="sw-cards">
                       {[
-                        "Quelle est ma prochaine étape la plus importante ?",
-                        "Combien de clients par jour il me faut pour être rentable ?",
-                        "Qu'est-ce qui pourrait faire échouer mon projet ?",
-                      ].map((s) => (
-                        <button key={s} onClick={(e) => (e.stopPropagation(), send({ text: s }))}>
-                          {s}
+                        { ic: I.flag, k: "Prochaine étape", text: "Quelle est ma prochaine étape la plus importante ?" },
+                        { ic: I.euro, k: "Rentabilité", text: "Combien de clients par jour il me faut pour être rentable ?" },
+                        { ic: I.shield, k: "Risques", text: "Qu'est-ce qui pourrait faire échouer mon projet ?" },
+                        { ic: I.globe, k: "Recherche sur le web", text: "Trouve les aides et les financements pour mon projet", web: true },
+                      ].map((c) => (
+                        <button
+                          key={c.k}
+                          className={`sw-card${c.web && !canWeb ? " locked" : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!c.web) return send({ text: c.text });
+                            if (!canWeb) return flash("La recherche sur le web est incluse dès le forfait Élite.");
+                            // La recherche se fait avec Opus 5.5 (ou Fable 5.2).
+                            if (!sparkModeSearchesWeb(mode)) {
+                              setMode("puissant");
+                              save(LS.mode, "puissant");
+                            }
+                            setWeb(true);
+                            save(LS.web, "1");
+                            setInput(c.text);
+                            inputRef.current?.focus();
+                          }}
+                        >
+                          <span className="sw-card-ic">
+                            <Icon d={c.ic} size={16} />
+                          </span>
+                          <span className="txt">
+                            <b>
+                              {c.k}
+                              {c.web && !canWeb && (
+                                <span className="sw-lock">
+                                  <Icon d={I.lock} size={11} />
+                                  Élite
+                                </span>
+                              )}
+                            </b>
+                            <small>{c.text}</small>
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -1316,6 +1546,14 @@ export function SparkWorkspace({
                           <BrandMark size={22} />
                         </div>
                         <div className="sw-ai-body">
+                          {m.research && (
+                            <button className={`sw-srcpill${rpFor === i ? " on" : ""}`} onClick={(e) => (e.stopPropagation(), setRpFor(rpFor === i ? null : i))}>
+                              <Icon d={I.globe} size={13} />
+                              {tr("A cherché sur le web", "Searched the web")}
+                              {m.research.sources.length > 0 && ` · ${m.research.sources.length} source${m.research.sources.length > 1 ? "s" : ""}`}
+                              <Icon d={I.chevR} size={12} />
+                            </button>
+                          )}
                           <SparkMarkdown text={m.text} />
                           <div className="sw-acts">
                             <button onClick={(e) => (e.stopPropagation(), copy(m.text))}>
@@ -1358,11 +1596,18 @@ export function SparkWorkspace({
                     <div className="sw-ai-logo">
                       <BrandMark size={22} />
                     </div>
-                    <div className="sw-typing">
-                      <i />
-                      <i />
-                      <i />
-                    </div>
+                    {canWeb && web && sparkModeSearchesWeb(mode) ? (
+                      <div className="sw-searching">
+                        <Icon d={I.globe} size={14} />
+                        {tr("Spark cherche sur le web…", "Spark is searching the web…")}
+                      </div>
+                    ) : (
+                      <div className="sw-typing">
+                        <i />
+                        <i />
+                        <i />
+                      </div>
+                    )}
                   </div>
                 )}
                 {error && (
@@ -1387,6 +1632,29 @@ export function SparkWorkspace({
             </div>
 
             <div className="sw-composer-wrap" onClick={(e) => e.stopPropagation()}>
+              {tokenUsage && !tokenUsage.trial && tokenUsage.limit > 0 && tokenUsage.left / tokenUsage.limit <= 0.1 && !warnHidden && (
+                <div className="sw-warn">
+                  <Icon d={I.info} size={15} />
+                  <span>
+                    <b>
+                      {tr(
+                        `Il te reste ${Math.round((tokenUsage.left / tokenUsage.limit) * 100)} % de tes tokens`,
+                        `${Math.round((tokenUsage.left / tokenUsage.limit) * 100)}% of your tokens left`
+                      )}
+                    </b>
+                    {tokenUsage.resetsAt &&
+                      ` ${tr("jusqu'au", "until")} ${new Date(tokenUsage.resetsAt).toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long" })}`}
+                    .
+                  </span>
+                  <span className="sw-flex" />
+                  <button className="sw-warn-go" onClick={() => setUsageOpen(true)}>
+                    {tr("Voir", "View")}
+                  </button>
+                  <button className="sw-warn-x" title={tr("Masquer", "Hide")} onClick={() => setWarnHidden(true)}>
+                    <Icon d={I.close} size={12} />
+                  </button>
+                </div>
+              )}
               <div className="sw-composer">
                 {(attachment || linkUrl || stepLabel) && (
                   <div className="sw-attach">
@@ -1440,6 +1708,7 @@ export function SparkWorkspace({
                     onClick={() => {
                       setDots(null);
                       setPanel(null);
+                      setModelOpen(false);
                       setPlusOpen((o) => !o);
                     }}
                   >
@@ -1455,7 +1724,42 @@ export function SparkWorkspace({
                     <Icon d={I.plug} size={13} />
                     Connecteurs · {connectorCount}
                   </button>
+                  <button
+                    className={`sw-chip${canWeb && web ? "" : " off"}`}
+                    title={tr("Recherche sur le web", "Web search")}
+                    aria-pressed={canWeb && web}
+                    onClick={() => {
+                      if (!canWeb) return flash("La recherche sur le web est incluse dès le forfait Élite.");
+                      const v = !web;
+                      setWeb(v);
+                      save(LS.web, v ? "1" : "0");
+                      // La recherche se fait avec Opus 5.5 (ou Fable 5.2).
+                      if (v && !sparkModeSearchesWeb(mode)) {
+                        setMode("puissant");
+                        save(LS.mode, "puissant");
+                        flash("Recherche sur le web avec Claude Opus 5.5");
+                      }
+                    }}
+                  >
+                    <Icon d={I.globe} size={13} />
+                    {tr("Recherche", "Search")}
+                    {!canWeb && <Icon d={I.lock} size={11} />}
+                  </button>
                   <span className="sw-flex" />
+                  <button
+                    className={`sw-model${modelOpen ? " open" : ""}`}
+                    onClick={() => {
+                      setPlusOpen(false);
+                      setPanel(null);
+                      setModelOpen((o) => !o);
+                    }}
+                    title="Choisir le modèle"
+                    aria-expanded={modelOpen}
+                  >
+                    {modeInfo(mode).name.replace("Claude ", "")}
+                    {canDeep && deep && mode !== "rapide" && <span className="sw-model-x"> · {tr("Réflexion", "Thinking")}</span>}
+                    <Icon d={I.chevD} size={12} />
+                  </button>
                   {canDictate && (
                     <button className={`sw-ib${recording ? " rec" : ""}`} onClick={toggleDictation} title={recording ? "Arrêter la dictée" : "Dicter"}>
                       <Icon d={recording ? I.stop : I.mic} />
@@ -1536,6 +1840,79 @@ export function SparkWorkspace({
                   </div>
                 )}
 
+                {modelOpen && (
+                  <div className="sw-menu sw-modelmenu" role="menu">
+                    <div className="sw-mh">Modèle de Spark</div>
+                    {SPARK_CHAT_MODES.map((m) => {
+                      const ok = allowedModes.includes(m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          role="menuitemradio"
+                          aria-checked={mode === m.id}
+                          className={`sw-mo${mode === m.id ? " on" : ""}${ok ? "" : " locked"}`}
+                          onClick={() => {
+                            if (!ok) return flash(`${m.name} est inclus dès le forfait ${m.minTier >= 3 ? "VIP" : "Élite"}.`);
+                            setMode(m.id);
+                            save(LS.mode, m.id);
+                            // La recherche sur le web se fait avec Opus 5.5 ou Fable 5.2.
+                            if (web && !sparkModeSearchesWeb(m.id)) {
+                              setWeb(false);
+                              save(LS.web, "0");
+                            }
+                            setModelOpen(false);
+                          }}
+                        >
+                          <span className="txt">
+                            <b>
+                              {m.name.replace("Claude ", "")}
+                              <em>{en ? m.tagEn : m.tag}</em>
+                            </b>
+                            <small>{en ? m.descriptionEn : m.description}</small>
+                          </span>
+                          {ok ? (
+                            mode === m.id ? <Icon d={I.check} size={15} /> : null
+                          ) : (
+                            <span className="sw-lock">
+                              <Icon d={I.lock} size={11} />
+                              {m.minTier >= 3 ? "VIP" : "Élite"}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                    <div className="sw-sep" />
+                    <button
+                      role="menuitemcheckbox"
+                      aria-checked={canDeep && deep}
+                      className={`sw-mo${canDeep ? "" : " locked"}`}
+                      onClick={() => {
+                        if (!canDeep) return flash("La réflexion approfondie est incluse dès le forfait Élite.");
+                        const v = !deep;
+                        setDeep(v);
+                        save(LS.deep, v ? "1" : "0");
+                        if (v && mode === "rapide") flash(tr("La réflexion approfondie marche avec Sonnet, Opus et Fable.", "Extended thinking works with Sonnet, Opus and Fable."));
+                      }}
+                    >
+                      <span className="sw-mo-ic">
+                        <Icon d={I.brain} size={16} />
+                      </span>
+                      <span className="txt">
+                        <b>{tr("Réflexion approfondie", "Extended thinking")}</b>
+                        <small>{tr("Spark prend le temps de réfléchir avant de répondre. Utilise plus de tokens.", "Spark takes time to think before answering. Uses more tokens.")}</small>
+                      </span>
+                      {canDeep ? (
+                        <span className={`sw-tg${deep ? " on" : ""}`} aria-hidden />
+                      ) : (
+                        <span className="sw-lock">
+                          <Icon d={I.lock} size={11} />
+                          Élite
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                )}
+
                 {plusOpen && panel && (
                   <div className="sw-menu sw-panel">
                     {panel === "link" && (
@@ -1588,16 +1965,20 @@ export function SparkWorkspace({
                       <>
                         <div className="sw-mh">Modèle de Spark</div>
                         <div className="sw-pbody tight">
-                          {SPARK_MODES.map((m) => {
+                          {SPARK_CHAT_MODES.map((m) => {
                             const ok = allowedModes.includes(m.id);
                             return (
                               <button
                                 key={m.id}
                                 className={`sw-opt${mode === m.id ? " on" : ""}${ok ? "" : " locked"}`}
                                 onClick={() => {
-                                  if (!ok) return flash(`${m.name} est inclus dès le forfait Élite.`);
+                                  if (!ok) return flash(`${m.name} est inclus dès le forfait ${m.minTier >= 3 ? "VIP" : "Élite"}.`);
                                   setMode(m.id);
                                   save(LS.mode, m.id);
+                                  if (web && !sparkModeSearchesWeb(m.id)) {
+                                    setWeb(false);
+                                    save(LS.web, "0");
+                                  }
                                 }}
                               >
                                 <span className="dot" />
@@ -1613,7 +1994,7 @@ export function SparkWorkspace({
                                 {!ok && (
                                   <span className="sw-lock">
                                     <Icon d={I.lock} size={11} />
-                                    Élite
+                                    {m.minTier >= 3 ? "VIP" : "Élite"}
                                   </span>
                                 )}
                               </button>
@@ -1770,11 +2151,275 @@ export function SparkWorkspace({
                   </div>
                 )}
               </div>
-              <div className="sw-hint">Spark peut se tromper : vérifie les chiffres importants.</div>
+              <div className="sw-under">
+                <span className="sw-ctx" title={tr("Spark répond pour ce projet", "Spark answers for this project")}>
+                  <Icon d={I.map} size={11} />
+                  {projectTitle}
+                </span>
+                <span className="sw-hint">Spark peut se tromper : vérifie les chiffres importants.</span>
+              </div>
             </div>
           </>
         )}
       </main>
+
+      {/* Menus de la barre de gauche : « Plus » et trier (25/12) */}
+      {sideMenu && (
+        <div className="sw-menu sw-dots" style={{ left: Math.max(8, sideMenu.x), top: Math.max(8, sideMenu.y) }} onClick={(e) => e.stopPropagation()}>
+          {sideMenu.kind === "plus" ? (
+            <>
+              <button
+                className="sw-mi"
+                onClick={() => {
+                  closeMenus();
+                  setAllFilter("archived");
+                  setView("all");
+                  setDrawer(false);
+                }}
+              >
+                <Icon d={I.archive} />
+                <span className="txt">{tr("Conversations archivées", "Archived conversations")}</span>
+              </button>
+              {ready && (
+                <button className="sw-mi" onClick={() => (closeMenus(), newFolder())}>
+                  <Icon d={I.folder} />
+                  <span className="txt">{tr("Nouveau dossier", "New folder")}</span>
+                </button>
+              )}
+              <button
+                className="sw-mi"
+                onClick={() => {
+                  closeMenus();
+                  setView("chat");
+                  setDrawer(false);
+                  setPlusOpen(true);
+                  setPanel("style");
+                }}
+              >
+                <Icon d={I.lines} />
+                <span className="txt">{tr("Style des réponses", "Response style")}</span>
+                <span className="sw-r">{style === "concis" ? "Concis" : "Détaillé"}</span>
+              </button>
+              {!isMobile && (
+                <button className="sw-mi" onClick={() => (closeMenus(), setSheet("keys"))}>
+                  <Icon d={I.key} />
+                  <span className="txt">{tr("Raccourcis clavier", "Keyboard shortcuts")}</span>
+                </button>
+              )}
+              <div className="sw-sep" />
+              <button className="sw-mi" onClick={() => (closeMenus(), setSheet("info"))}>
+                <Icon d={I.info} />
+                <span className="txt">
+                  {tr("À savoir", "Good to know")}
+                  <small>{tr("Toutes les infos techniques au même endroit", "All the technical details in one place")}</small>
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="sw-mh">{tr("Trier par", "Sort by")}</div>
+              {(
+                [
+                  ["date", tr("Les plus récentes", "Most recent")],
+                  ["name", tr("Nom (A → Z)", "Name (A → Z)")],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  className="sw-mi"
+                  onClick={() => {
+                    setSortBy(v);
+                    save(LS.sort, v);
+                    closeMenus();
+                  }}
+                >
+                  <Icon d={v === "date" ? I.chat : I.list} />
+                  <span className="txt">{label}</span>
+                  {sortBy === v && <Icon d={I.check} size={14} />}
+                </button>
+              ))}
+              <div className="sw-sep" />
+              <div className="sw-mh">{tr("Afficher", "Show")}</div>
+              {ready && rights.pin && (
+                <button
+                  className="sw-mi"
+                  onClick={() => {
+                    closeMenus();
+                    setAllFilter("pinned");
+                    setView("all");
+                    setDrawer(false);
+                  }}
+                >
+                  <Icon d={I.pin} />
+                  <span className="txt">{tr("Épinglées", "Pinned")}</span>
+                </button>
+              )}
+              <button
+                className="sw-mi"
+                onClick={() => {
+                  closeMenus();
+                  setAllFilter("archived");
+                  setView("all");
+                  setDrawer(false);
+                }}
+              >
+                <Icon d={I.archive} />
+                <span className="txt">{tr("Archivées", "Archived")}</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Fiches : raccourcis clavier et « À savoir » (25/12) */}
+      {sheet && (
+        <div className="sw-overlay" onClick={(e) => (e.stopPropagation(), setSheet(null))}>
+          <div className="sw-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal>
+            <div className="sw-sheet-h">
+              <div>
+                <h3>{sheet === "keys" ? tr("Raccourcis clavier", "Keyboard shortcuts") : tr("À savoir", "Good to know")}</h3>
+                {sheet === "info" && <p>{tr("Les infos techniques de Spark, au même endroit", "Spark's technical details, in one place")}</p>}
+              </div>
+              <button className="sw-sheet-x" onClick={() => setSheet(null)} aria-label={tr("Fermer", "Close")}>
+                <Icon d={I.close} size={13} />
+              </button>
+            </div>
+            {sheet === "keys" ? (
+              <div className="sw-box">
+                {[
+                  ["⌘K", tr("Rechercher une conversation", "Search conversations")],
+                  ["⌘⇧O", tr("Nouvelle conversation", "New conversation")],
+                  ["⌘B", tr("Afficher ou masquer la barre latérale", "Show or hide the sidebar")],
+                  [tr("Entrée", "Enter"), tr("Envoyer", "Send")],
+                  [tr("Maj + Entrée", "Shift + Enter"), tr("Aller à la ligne", "New line")],
+                  [tr("Échap", "Esc"), tr("Fermer un menu", "Close a menu")],
+                ].map(([k, v]) => (
+                  <div key={k} className="sw-kr">
+                    <span>{v}</span>
+                    <kbd>{k}</kbd>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {[
+                  [
+                    tr("Combien de temps sont gardées mes conversations ?", "How long are my conversations kept?"),
+                    rights.keepConversations !== null
+                      ? tr(
+                          `Ton forfait garde tes ${rights.keepConversations} dernières conversations. Au-delà, celles que tu n'as pas ouvertes depuis 4 mois sont effacées. Range une conversation dans un dossier${rights.pin ? " ou épingle-la" : ""} pour la garder pour toujours.`,
+                          `Your plan keeps your last ${rights.keepConversations} conversations. Beyond that, those not opened for 4 months are deleted. Put a conversation in a folder${rights.pin ? " or pin it" : ""} to keep it forever.`
+                        )
+                      : tr("Ton forfait garde toutes tes conversations.", "Your plan keeps all your conversations."),
+                  ],
+                  [
+                    tr("Qu'est-ce qui utilise des tokens ?", "What uses tokens?"),
+                    tr(
+                      "Les messages à Spark, les résumés, les recherches sur le web et les actions faites par Spark. La carte, l'analyse, le business plan et les actualités n'en utilisent pas.",
+                      "Messages to Spark, summaries, web searches and actions done by Spark. The map, analysis, business plan and news use none."
+                    ),
+                  ],
+                  [
+                    tr("À quoi servent les connecteurs ?", "What are connectors for?"),
+                    tr(
+                      "Ils donnent à Spark les données de ton projet : les chiffres de ton marché pour tous, les annonces officielles (BODACC) dès Élite, les actualités et la liste de tes concurrents en VIP.",
+                      "They give Spark your project data: market figures for everyone, official notices (BODACC) from Élite, news and your competitors list in VIP."
+                    ),
+                  ],
+                  [
+                    tr("Comment marche la recherche sur le web ?", "How does web search work?"),
+                    tr(
+                      "Dès Élite, Spark peut chercher lui-même sur internet. Il ouvre les pages, compare les sources et te montre d'où vient chaque information, dans le panneau à droite.",
+                      "From Élite, Spark can search the internet itself. It opens pages, compares sources and shows where each fact comes from, in the right panel."
+                    ),
+                  ],
+                  [
+                    tr("Spark peut-il se tromper ?", "Can Spark make mistakes?"),
+                    tr(
+                      "Oui. Vérifie toujours les informations importantes, surtout les chiffres, les règles et les démarches officielles.",
+                      "Yes. Always check important information, especially figures, rules and official steps."
+                    ),
+                  ],
+                ].map(([q, a]) => (
+                  <div key={q} className="sw-box faq">
+                    <h4>{q}</h4>
+                    <p>{a}</p>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Panneau « Recherche de Spark » : ce qu'il a cherché et ses sources (25/12) */}
+      {rpFor !== null && messages[rpFor]?.research && (
+        <>
+          <div className="sw-rp-veil" onClick={(e) => (e.stopPropagation(), setRpFor(null))} />
+          <aside className="sw-rp" onClick={(e) => e.stopPropagation()}>
+            <div className="sw-rp-h">
+              <Icon d={I.globe} size={16} />
+              {tr("Recherche de Spark", "Spark's research")}
+              <span className="sw-flex" />
+              <button className="sw-ib" onClick={() => setRpFor(null)} title={tr("Fermer", "Close")}>
+                <Icon d={I.close} size={14} />
+              </button>
+            </div>
+            <div className="sw-rp-b">
+              {(messages[rpFor].research?.searches.length ?? 0) > 0 && (
+                <>
+                  <div className="sw-rp-k">{tr("Ce que Spark a fait", "What Spark did")}</div>
+                  {messages[rpFor].research!.searches.map((q, k) => (
+                    <div key={k} className="sw-rs">
+                      <span className="d">
+                        <Icon d={I.check} size={11} />
+                      </span>
+                      <span>
+                        {tr("A cherché", "Searched")}
+                        <small>{q}</small>
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+              <div className="sw-rp-k" style={{ marginTop: 14 }}>
+                Sources
+              </div>
+              {messages[rpFor].research!.sources.length === 0 && <p className="sw-rp-note">{tr("Aucune page trouvée pour cette réponse.", "No page found for this answer.")}</p>}
+              {messages[rpFor].research!.sources.map((src, k) => {
+                let host = src.url;
+                try {
+                  host = new URL(src.url).hostname.replace(/^www\./, "");
+                } catch {
+                  /* lien tel quel */
+                }
+                return (
+                  <a key={src.url} className="sw-src" href={src.url} target="_blank" rel="noopener noreferrer">
+                    <span className="n">{k + 1}</span>
+                    <span className="txt">
+                      <b>{src.title}</b>
+                      <small>
+                        {host}
+                        {src.cited ? ` · ${tr("citée", "cited")}` : ""}
+                      </small>
+                      {src.excerpt && <em>« {src.excerpt} »</em>}
+                    </span>
+                    <Icon d={I.open} size={13} />
+                  </a>
+                );
+              })}
+              <p className="sw-rp-note">
+                {tr(
+                  "Les numéros [1], [2]… dans la réponse renvoient à ces sources. Vérifie les informations importantes sur le site officiel.",
+                  "The numbers [1], [2]… in the answer point to these sources. Check important information on the official website."
+                )}
+              </p>
+            </div>
+          </aside>
+        </>
+      )}
+
+      {usageOpen && tokenUsage && <UsageSheet usage={tokenUsage} en={en} planName={planLabel} onClose={() => setUsageOpen(false)} />}
 
       {/* Menu « ⋯ » d'une conversation */}
       {dots && dotsConv && (
@@ -2073,6 +2718,20 @@ kbd{font:inherit;font-size:10.5px;color:var(--muted);border:1px solid var(--bord
 .sw-sub{margin:2px 0 4px 26px;border-left:1px solid var(--border);padding-left:4px}
 .sw-lock{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--warning);border:1px solid rgba(var(--warning-rgb),.4);border-radius:999px;padding:1px 7px;text-decoration:none;white-space:nowrap}
 .sw-soon{font-size:10.5px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 7px}
+.sw-model{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:999px;border:none;background:none;color:var(--muted);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:background .15s,color .15s}
+.sw-bar .sw-chip{white-space:nowrap;flex-shrink:0}
+@media (max-width:520px){.sw-bar .sw-chip{font-size:0;gap:0;padding:6px 8px}.sw-model{padding:0 8px}}
+.sw-model:hover,.sw-model.open{background:rgba(var(--tint-rgb),.07);color:var(--text)}
+.sw-modelmenu{right:0;bottom:calc(100% + 8px);width:min(340px,calc(100vw - 32px));padding:6px}
+.sw-mo{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px;border-radius:10px;border:none;background:none;color:var(--text);font:inherit;cursor:pointer}
+.sw-mo:hover{background:rgba(var(--tint-rgb),.05)}
+.sw-mo.on{background:rgba(var(--line-rgb),.07)}
+.sw-mo.locked{opacity:.6}
+.sw-mo .txt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sw-mo b{font-size:13.5px;font-weight:600;display:flex;align-items:baseline;gap:7px}
+.sw-mo b em{font-style:normal;font-size:11.5px;font-weight:500;color:var(--muted)}
+.sw-mo small{font-size:12px;color:var(--muted);line-height:1.45}
+.sw-navacct{margin-top:8px;padding-top:6px;border-top:1px solid var(--border)}
 .sw-mh{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 9px 6px}
 .sw-mh.sub{padding-top:12px}
 .sw-pbody{padding:2px 9px 8px;font-size:12.5px;color:var(--text-soft);line-height:1.55}
@@ -2146,5 +2805,99 @@ kbd{font:inherit;font-size:10.5px;color:var(--muted);border:1px solid var(--bord
   .sw-panel{left:0;width:min(330px,calc(100vw - 40px));bottom:calc(100% + 8px)}
   .sw-bubble{max-width:92%}
   .sw-hello{margin-top:6vh}
+}
+/* --- 25/12 : barre de gauche façon Claude, accueil, recherche sur le web --- */
+.sw-side{width:288px}
+.sw-tnav{display:flex;flex-direction:column;gap:1px;padding:2px 8px 6px;border-bottom:1px solid var(--border)}
+.sw-tnav .sw-search{margin:2px 0 4px}
+.sw-ni{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border-radius:10px;border:none;background:none;color:var(--text-soft);font:inherit;font-size:13.5px;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+.sw-ni:hover,.sw-ni.on{background:rgba(var(--tint-rgb),.07);color:var(--text)}
+.sw-ni:active{transform:scale(.99)}
+.sw-ni.new{font-weight:600;color:var(--text)}
+.sw-ni-plus{width:22px;height:22px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:rgba(var(--tint-rgb),.1);flex-shrink:0}
+.sw-ni-chev{margin-left:auto;color:var(--muted);display:flex}
+.sw-row-ic{display:flex;color:var(--muted);flex-shrink:0}
+.sw-row.on .sw-row-ic{color:var(--text)}
+.sw-sec-btn.on{color:var(--text);background:rgba(var(--tint-rgb),.07)}
+.sw-tbtn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:none;color:var(--text-soft);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.sw-tbtn:hover{background:rgba(var(--tint-rgb),.06);color:var(--text)}
+.sw-sortbtn{display:inline-flex;align-items:center;gap:6px}
+.sw-docs-sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.sw-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.sw-doc{position:relative;display:flex;flex-direction:column;gap:6px;min-height:118px;padding:14px;border-radius:16px;border:1px solid var(--border);background:var(--panel);color:var(--text);text-decoration:none;transition:background .15s,border-color .15s,transform .15s}
+.sw-doc:hover{background:rgba(var(--tint-rgb),.04);border-color:rgba(var(--tint-rgb),.2)}
+.sw-doc:active{transform:scale(.98)}
+.sw-doc-ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(var(--tint-rgb),.07);color:var(--text-soft);margin-bottom:4px}
+.sw-doc b{font-size:14px;font-weight:600}
+.sw-doc small{font-size:12.5px;color:var(--muted);line-height:1.45}
+.sw-doc-go{position:absolute;top:14px;right:12px;color:var(--muted);display:flex}
+.sw-hello{max-width:680px}
+.sw-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;text-align:left}
+.sw-card{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border-radius:16px;border:1px solid var(--border);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.sw-card:hover{background:rgba(var(--tint-rgb),.04);border-color:rgba(var(--tint-rgb),.2)}
+.sw-card:active{transform:scale(.98)}
+.sw-card.locked{opacity:.75}
+.sw-card-ic{width:32px;height:32px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(var(--tint-rgb),.07);color:var(--text-soft)}
+.sw-card .txt{display:flex;flex-direction:column;min-width:0}
+.sw-card b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600}
+.sw-card small{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:2px}
+.sw-srcpill{display:inline-flex;align-items:center;gap:7px;margin-bottom:10px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+.sw-srcpill:hover,.sw-srcpill.on{color:var(--text);background:rgba(var(--tint-rgb),.05)}
+.sw-searching{display:flex;align-items:center;gap:8px;padding:8px 0;color:var(--muted);font-size:13px;animation:swpulse 1.6s ease-in-out infinite}
+@keyframes swpulse{50%{opacity:.45}}
+.sw-warn{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto -1px;padding:9px 12px 12px;border-radius:16px 16px 0 0;border:1px solid var(--border);border-bottom:none;background:rgba(var(--tint-rgb),.04);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:12.5px;color:var(--text-soft)}
+.sw-warn b{color:var(--text);font-weight:600}
+.sw-warn-go{font:inherit;font-size:12.5px;font-weight:600;padding:4px 11px;border-radius:999px;border:none;background:rgba(var(--tint-rgb),.08);color:var(--text);cursor:pointer}
+.sw-warn-go:hover{background:rgba(var(--tint-rgb),.14)}
+.sw-warn-x{display:flex;padding:4px;border:none;background:none;color:var(--muted);cursor:pointer;border-radius:999px}
+.sw-model-x{color:var(--muted);font-weight:400}
+.sw-mo-ic{display:flex;color:var(--muted);flex-shrink:0}
+.sw-under{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:760px;margin:7px auto 0;padding:0 6px}
+.sw-under .sw-hint{margin:0;text-align:right}
+.sw-ctx{display:inline-flex;align-items:center;gap:6px;max-width:55%;padding:3px 9px;border-radius:999px;border:1px solid var(--border);font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw-sheet{width:min(520px,100%);max-height:calc(100vh - 40px);overflow-y:auto;background:var(--panel);border:1px solid var(--border);border-radius:24px;padding:20px 22px 22px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.sw-sheet-h{display:flex;align-items:flex-start;gap:12px;margin-bottom:6px}
+.sw-sheet-h h3{font-size:17px;font-weight:650}
+.sw-sheet-h p{font-size:12.5px;color:var(--muted);margin-top:2px}
+.sw-sheet-x{margin-left:auto;width:32px;height:32px;border-radius:999px;border:none;background:rgba(var(--tint-rgb),.08);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.sw-box{margin-top:10px;border-radius:16px;border:1px solid var(--border);background:rgba(var(--tint-rgb),.03);padding:12px 14px}
+.sw-box.faq h4{font-size:13.5px;font-weight:650;margin-bottom:4px}
+.sw-box.faq p{font-size:13px;color:var(--muted);line-height:1.55}
+.sw-kr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text-soft)}
+.sw-kr:last-child{border-bottom:none}
+.sw-kr kbd{margin-left:0}
+.sw-chip.off{border-color:var(--border);background:none;color:var(--muted)}
+.sw-chip.off:hover{color:var(--text);background:rgba(var(--tint-rgb),.05)}
+.sw-rp-veil{position:fixed;inset:0;z-index:44}
+@media (min-width:1100px){
+  .sw-root.rp-open .sw-main{margin-right:400px}
+  .sw-rp-veil{display:none}
+  .sw-rp{box-shadow:none;width:400px}
+}
+.sw-rp{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:45;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.35);animation:swslide .3s cubic-bezier(.32,.72,0,1)}
+[data-theme="light"] .sw-rp{box-shadow:-20px 0 60px rgba(15,23,42,.12)}
+@keyframes swslide{from{transform:translateX(30px);opacity:0}}
+.sw-rp-h{display:flex;align-items:center;gap:8px;height:52px;padding:0 10px 0 16px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;flex-shrink:0}
+.sw-rp-b{flex:1;overflow-y:auto;padding:14px 16px 24px}
+.sw-rp-k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sw-rs{display:flex;gap:10px;font-size:13px;color:var(--text-soft);padding:7px 0}
+.sw-rs .d{width:18px;height:18px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(var(--tint-rgb),.1);color:var(--text);margin-top:1px}
+.sw-rs small{display:block;color:var(--muted);font-size:12px}
+.sw-src{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;border:1px solid var(--border);margin-top:8px;background:rgba(var(--tint-rgb),.03);color:var(--muted);text-decoration:none}
+.sw-src:hover{border-color:rgba(var(--tint-rgb),.22)}
+.sw-src .n{width:22px;height:22px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:650;background:rgba(var(--tint-rgb),.08);color:var(--text)}
+.sw-src .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.sw-src b{font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sw-src small{font-size:12px;color:var(--muted);margin-top:1px}
+.sw-src em{font-style:normal;font-size:12px;color:var(--text-soft);line-height:1.5;margin-top:6px}
+.sw-rp-note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
+@media (max-width:760px){
+  .sw-cards{grid-template-columns:1fr}
+  .sw-tbtn .lbl{display:none}
+  .sw-tbtn{padding:0 10px}
+  .sw-under .sw-hint{display:none}
+  .sw-ctx{max-width:100%}
+  .sw-rp{width:100vw;border-left:none}
+  .sw-overlay .sw-sheet{align-self:flex-end;border-radius:24px 24px 0 0;max-height:88vh}
 }
 `;

@@ -126,6 +126,7 @@ export async function POST(req: NextRequest) {
     source: "schema",
     monthlyLimit,
     trialLimit: TRIAL_TOKEN_LIMIT,
+    ideaId: idea.id,
   });
   if (!reservation.ok) {
     return NextResponse.json(

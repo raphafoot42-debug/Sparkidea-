@@ -14,7 +14,7 @@ import { reserveTrialMessage, trialMessagesDoneText } from "@/lib/trial-messages
 import { marketRightsFor } from "@/lib/market-watch";
 import { marketDetailForChat, marketEventsForChat, marketFiguresForChat } from "@/lib/competitors";
 import { differentiatorsBrief, type WithMarket } from "@/lib/market-types";
-import { aiRightsForMode, tierLevelFor } from "@/lib/plan-rights";
+import { sparkChatRights, tierLevelFor, WEB_SEARCH_TOKEN_COST } from "@/lib/plan-rights";
 import { newsBriefForChat } from "@/lib/news";
 import { readPublicPage } from "@/lib/link-reader";
 import { SPARK_WORKSPACE_RIGHTS, touchConversation } from "@/lib/spark-workspace";
@@ -38,7 +38,11 @@ const BodySchema = z.object({
   message: z.string().min(1).max(8000),
   // Mode choisi dans le sélecteur (rapide / standard / puissant). Vérifié
   // côté serveur : un mode non inclus dans le forfait est ignoré.
-  mode: z.enum(["rapide", "standard", "puissant"]).optional(),
+  mode: z.enum(["rapide", "standard", "puissant", "avance"]).optional(),
+  // 25/12 : réflexion approfondie et recherche sur le web (dès l'Élite,
+  // vérifié côté serveur dans sparkChatRights).
+  deep: z.boolean().optional(),
+  web: z.boolean().optional(),
   image: z
     .object({
       base64: z.string().max(8_000_000), // ~6 Mo décodé, large marge pour une capture d'écran
@@ -188,7 +192,7 @@ export async function POST(req: NextRequest) {
   // conversation — voir plus haut.
   // Selon le forfait : modèle d'IA, longueur de réponse et mémoire de la
   // conversation (lib/plan-rights.ts).
-  const aiRights = aiRightsForMode(level, parsed.data.mode);
+  const aiRights = sparkChatRights(level, parsed.data.mode, { deep: parsed.data.deep, web: parsed.data.web });
 
   // « Réessayer » : on retire la dernière question et sa réponse, elles
   // sont remplacées par la nouvelle réponse.
@@ -235,6 +239,7 @@ export async function POST(req: NextRequest) {
     source: "quest",
     monthlyLimit: limit,
     trialLimit: TRIAL_TOKEN_LIMIT,
+    ideaId: idea.id,
   });
   if (!reservation.ok) {
     return NextResponse.json(
@@ -299,17 +304,35 @@ export async function POST(req: NextRequest) {
         linkContext +
         // Langue choisie dans Paramètres : Spark répond dans cette langue.
         replyLanguageLine(user.language),
-      { model: aiRights.model, maxTokens: aiRights.maxTokens }
+      { model: aiRights.model, maxTokens: aiRights.maxTokens, thinkingOff: aiRights.thinkingOff, effort: aiRights.effort, web: aiRights.web }
     ));
-    await reservation.commit(tokens);
+    // Fable 5.2 compte double ; chaque recherche sur le web compte en plus.
+    const counted = Math.round(tokens * aiRights.weight + (result.research?.searchCount ?? 0) * WEB_SEARCH_TOKEN_COST);
+    await reservation.commit(counted);
     if (oldAnswerId) await db.chatMessage.deleteMany({ where: { id: oldAnswerId } });
-    await db.chatMessage.create({
+    const answer = await db.chatMessage.create({
       data: { conversationId: conversation.id, role: "assistant", text: result.reply },
     });
+    // Sources de la recherche, gardées avec la réponse (colonne ajoutée par
+    // le fichier SQL du 25/12 ; si elle n'existe pas encore, on continue).
+    if (result.research) {
+      try {
+        await db.$executeRaw`UPDATE "ChatMessage" SET "sources" = ${JSON.stringify(result.research)} WHERE "id" = ${answer.id}`;
+      } catch {
+        // colonne absente : la réponse reste, sans le détail des sources
+      }
+    }
     // updatedAt sert à trier la liste des conversations (la plus récemment
     // active en premier, comme sur Claude.ai).
     await db.conversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-    return NextResponse.json({ reply: result.reply, conversationId: conversation.id, conversationTitle: conversation.title, mode: aiRights.mode, tokensUsed: tokens });
+    return NextResponse.json({
+      reply: result.reply,
+      conversationId: conversation.id,
+      conversationTitle: conversation.title,
+      mode: aiRights.mode,
+      tokensUsed: counted,
+      research: result.research ?? null,
+    });
   } catch (err) {
     // L'IA n'a pas répondu : on rend le message réservé au client.
     await reservation.release();
@@ -357,8 +380,25 @@ export async function GET(req: NextRequest) {
     where: { conversationId },
     orderBy: { createdAt: "desc" },
     take: all ? 1000 : 50,
-    select: { role: true, text: true },
+    select: { id: true, role: true, text: true },
   });
+  // Sources des réponses faites avec la recherche sur le web (25/12).
+  const research = new Map<string, unknown>();
+  try {
+    const rows = await db.$queryRaw<{ id: string; sources: string | null }[]>`
+      SELECT "id", "sources" FROM "ChatMessage" WHERE "conversationId" = ${conversationId} AND "sources" IS NOT NULL`;
+    for (const r of rows) {
+      try {
+        if (r.sources) research.set(r.id, JSON.parse(r.sources));
+      } catch {
+        // ligne illisible : ignorée
+      }
+    }
+  } catch {
+    // colonne absente (SQL du 25/12 pas encore passé)
+  }
 
-  return NextResponse.json({ messages: messages.reverse() });
+  return NextResponse.json({
+    messages: messages.reverse().map((m) => ({ role: m.role, text: m.text, ...(research.has(m.id) ? { research: research.get(m.id) } : {}) })),
+  });
 }

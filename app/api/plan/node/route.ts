@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
       source: "schema",
       monthlyLimit: tokenLimitFor(user),
       trialLimit: TRIAL_TOKEN_LIMIT,
+      ideaId: idea.id,
     });
     if (!reservation.ok) {
       return NextResponse.json({ error: "Tu as utilisé tous tes tokens avec Spark pour ce mois-ci.", limitReached: true }, { status: 429 });

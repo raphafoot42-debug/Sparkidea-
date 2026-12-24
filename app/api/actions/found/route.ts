@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
     source: "quest",
     monthlyLimit: tokenLimitFor(user),
     trialLimit: TRIAL_TOKEN_LIMIT,
+    ideaId: idea.id,
   });
   if (!reservation.ok) {
     await clearLimit(lockKey);

@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   // Le cadeau ne touche pas aux tokens ; le reste est compté sur le forfait.
   const reservation = gift
     ? null
-    : await reserveAiTokens({ userId: user.id, isTrial: false, source: "quest", monthlyLimit: tokenLimitFor(user), trialLimit: TRIAL_TOKEN_LIMIT });
+    : await reserveAiTokens({ userId: user.id, isTrial: false, source: "quest", monthlyLimit: tokenLimitFor(user), trialLimit: TRIAL_TOKEN_LIMIT, ideaId: quest.ideaId });
   if (reservation && !reservation.ok) {
     await clearLimit(lockKey);
     return NextResponse.json({ error: "Tu as utilisé tous tes tokens de ce mois-ci.", limitReached: true }, { status: 429 });

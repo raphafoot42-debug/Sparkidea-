@@ -37,8 +37,20 @@ type Reservation =
   | { ok: true; commit: (tokens: number) => Promise<void>; release: () => Promise<void> }
   | { ok: false };
 
-async function insertUsage(userId: string, source: string): Promise<string> {
+async function insertUsage(userId: string, source: string, ideaId?: string): Promise<string> {
   const id = crypto.randomBytes(12).toString("hex");
+  // 25/12 : on note aussi le projet, pour « Par projet » dans Utilisation
+  // (colonne "ideaId" ajoutée par le fichier SQL du 25/12).
+  if (ideaId) {
+    try {
+      await db.$executeRaw`
+        INSERT INTO "UsageLog" ("id", "userId", "source", "tokens", "ideaId", "createdAt")
+        VALUES (${id}, ${userId}, ${source}, ${TOKENS_ESTIMATE}, ${ideaId}, NOW())`;
+      return id;
+    } catch {
+      // Colonne "ideaId" pas encore créée : ligne sans le projet.
+    }
+  }
   try {
     await db.$executeRaw`
       INSERT INTO "UsageLog" ("id", "userId", "source", "tokens", "createdAt")
@@ -64,8 +76,9 @@ export async function reserveAiTokens(params: {
   source: "schema" | "quest";
   monthlyLimit: number;
   trialLimit: number;
+  ideaId?: string;
 }): Promise<Reservation> {
-  const { userId, isTrial, source, monthlyLimit, trialLimit } = params;
+  const { userId, isTrial, source, monthlyLimit, trialLimit, ideaId } = params;
 
   if (isTrial) {
     const claimed = await db.user.updateMany({
@@ -77,7 +90,7 @@ export async function reserveAiTokens(params: {
 
   // Les actions de l'essai sont notées à part ("schema-trial"…) : elles ne
   // comptent pas dans le premier mois payé.
-  const usageId = await insertUsage(userId, isTrial ? `${source}-trial` : source);
+  const usageId = await insertUsage(userId, isTrial ? `${source}-trial` : source, ideaId);
 
   if (!isTrial) {
     const total = await countAiTokensThisMonth(userId);
@@ -107,4 +120,24 @@ export async function reserveAiTokens(params: {
       }
     },
   };
+}
+
+/**
+ * Tokens utilisés par projet (25/12) : ce mois-ci et depuis le début du suivi.
+ * Seules les lignes notées avec leur projet comptent (depuis le SQL du 25/12).
+ */
+export async function aiTokensByProject(userId: string): Promise<{ ideaId: string; month: number; total: number }[]> {
+  const since = startOfCurrentMonth();
+  try {
+    const rows = await db.$queryRaw<{ ideaId: string; month: bigint | number | null; total: bigint | number | null }[]>`
+      SELECT "ideaId",
+        COALESCE(SUM(CASE WHEN "createdAt" >= ${since} THEN COALESCE("tokens", ${TOKENS_ESTIMATE}) ELSE 0 END), 0) AS month,
+        COALESCE(SUM(COALESCE("tokens", ${TOKENS_ESTIMATE})), 0) AS total
+      FROM "UsageLog"
+      WHERE "userId" = ${userId} AND "ideaId" IS NOT NULL AND "source" = ANY(${AI_USAGE_SOURCES})
+      GROUP BY "ideaId"`;
+    return rows.map((r) => ({ ideaId: r.ideaId, month: Number(r.month ?? 0), total: Number(r.total ?? 0) }));
+  } catch {
+    return [];
+  }
 }

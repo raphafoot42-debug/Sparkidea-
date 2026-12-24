@@ -345,9 +345,22 @@ export default function HomePage() {
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 26, marginTop: 34, flexWrap: "wrap", justifyContent: "center" }}>
+        <div style={{ display: "flex", gap: 8, marginTop: 34, flexWrap: "wrap", justifyContent: "center" }}>
           {t.heroSteps.map((s, i) => (
-            <div key={s} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--muted)" }}>
+            <div
+              key={s}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 12.5,
+                color: "var(--muted)",
+                padding: "5px 12px 5px 6px",
+                borderRadius: 999,
+                border: "1px solid rgba(var(--tint-rgb), 0.1)",
+                background: "rgba(var(--tint-rgb), 0.03)",
+              }}
+            >
               <span
                 style={{
                   width: 19,
@@ -375,14 +388,15 @@ export default function HomePage() {
             onChange={(e) => setName(e.target.value)}
             maxLength={16}
             placeholder={t.firstNamePlaceholder}
+            className="name-cap"
             style={{
-              background: "transparent",
-              border: "none",
-              borderBottom: "1px solid rgba(var(--tint-rgb), 0.2)",
+              background: "rgba(var(--tint-rgb), 0.04)",
+              border: "1px solid rgba(var(--tint-rgb), 0.12)",
+              borderRadius: 999,
               color: "var(--text)",
               fontSize: 13,
-              padding: "4px 2px",
-              width: 120,
+              padding: "6px 12px",
+              width: 130,
               outline: "none",
               textAlign: "center",
             }}
@@ -392,12 +406,13 @@ export default function HomePage() {
         <div style={{ marginTop: 24, width: "100%", maxWidth: 600 }}>
           {!started && (
             <div
-              className="panel"
-              style={{ padding: 4, borderRadius: 16, position: "relative" }}
+              className="panel idea-box"
+              style={{ padding: 4, borderRadius: 26, position: "relative" }}
             >
-              {/* Téléphone (24/12) : le bouton passe sous le texte, sinon il
-                  mangeait la moitié du champ et coupait l'exemple. */}
-              <style>{`@media (max-width:520px){.idea-input{padding:14px 16px 6px !important;min-height:96px}.idea-go{position:static !important;display:block;width:calc(100% - 16px);margin:0 8px 8px}}`}</style>
+              {/* 25/12 : comme ChatGPT, le texte en haut et le bouton dans une
+                  barre en bas, sur téléphone comme sur ordinateur. Sur
+                  téléphone, le bouton prend toute la largeur. */}
+              <style>{`.idea-box{transition:border-color .2s,box-shadow .2s}.idea-box:focus-within{border-color:rgba(var(--line-rgb),.45);box-shadow:0 0 0 4px rgba(var(--line-rgb),.10)}.name-cap:focus{border-color:rgba(var(--line-rgb),.5) !important}.idea-bar{display:flex;justify-content:flex-end;padding:0 6px 6px}@media (max-width:520px){.idea-go{width:100%}}`}</style>
               <textarea
                 className="idea-input"
                 value={idea}
@@ -413,17 +428,22 @@ export default function HomePage() {
                   color: "var(--text)",
                   fontSize: 14.5,
                   lineHeight: 1.5,
-                  padding: "15px 110px 15px 16px",
+                  padding: "16px 18px 6px",
+                  minHeight: 76,
+                  fontFamily: "inherit",
+                  display: "block",
                 }}
               />
-              <button
-                onClick={handleSubmit}
-                disabled={idea.trim().length < 6 || loading}
-                className="btn-primary idea-go"
-                style={{ position: "absolute", right: 8, bottom: 8 }}
-              >
-                {loading ? t.analyzing : t.analyze}
-              </button>
+              <div className="idea-bar">
+                <button
+                  onClick={handleSubmit}
+                  disabled={idea.trim().length < 6 || loading}
+                  className="btn-primary idea-go"
+                  style={{ padding: "10px 20px" }}
+                >
+                  {loading ? t.analyzing : t.analyze}
+                </button>
+              </div>
             </div>
           )}
 
