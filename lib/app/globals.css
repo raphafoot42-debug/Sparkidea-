@@ -1,0 +1,260 @@
+:root,
+[data-theme="dark"] {
+  --bg: #030407;
+  --panel: #0b0e14;
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #e5e7eb;
+  --muted: #7d8590;
+  --line: #22d3ee;
+  --line2: #a855f7; 
+  --danger: #f43f5e;
+  --success: #22c55e;
+  --surface-subtle: rgba(255, 255, 255, 0.05);
+  --overlay: rgba(5, 7, 10, 0.92);
+  /* Couleurs dérivées (voir le thème clair plus bas) : tout le site les
+     utilise au lieu de couleurs écrites en dur, pour rester lisible dans
+     les deux thèmes. */
+  --text-soft: #cbd5e1;
+  --on-accent: #05070a;
+  --danger-text: #fca5a5;
+  --success-text: #4ade80;
+  --warning: #f59e0b;
+  --tint-rgb: 255, 255, 255;
+  --line-rgb: 34, 211, 238;
+  --line2-rgb: 168, 85, 247;
+  --danger-rgb: 244, 63, 94;
+  --warning-rgb: 245, 158, 11;
+  --success-rgb: 34, 197, 94;
+  --panel-rgb: 11, 14, 20;
+}
+
+/* Thème clair — mêmes accents (cyan/violet), fond et texte inversés pour
+   rester lisible. Appliqué via data-theme="light" sur <html>, réglé depuis
+   Paramètres. */
+[data-theme="light"] {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --border: rgba(15, 23, 42, 0.1);
+  --text: #0f172a;
+  --muted: #5b6474;
+  --line: #0e7490;
+  --line2: #7c3aed;
+  --danger: #dc2626;
+  --success: #15803d;
+  --surface-subtle: rgba(15, 23, 42, 0.04);
+  --overlay: rgba(255, 255, 255, 0.95);
+  --text-soft: #334155;
+  --on-accent: #ffffff;
+  --danger-text: #b91c1c;
+  --success-text: #15803d;
+  --warning: #b45309;
+  --tint-rgb: 15, 23, 42;
+  --line-rgb: 14, 116, 144;
+  --line2-rgb: 124, 58, 237;
+  --danger-rgb: 220, 38, 38;
+  --warning-rgb: 217, 119, 6;
+  --success-rgb: 22, 163, 74;
+  --panel-rgb: 255, 255, 255;
+}
+
+/* Thème clair : cartes posées sur le fond avec une ombre discrète, comme
+   les outils pros (plutôt qu'un grand aplat blanc). */
+[data-theme="light"] .panel {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  min-height: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+/* Classes utilitaires réutilisées sur plusieurs pages, pour éviter de
+   dupliquer le même style de carte/bouton dans chaque fichier. */
+
+.panel {
+  background: rgba(var(--panel-rgb), 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* Boutons (25/12) : des capsules, comme sur Mac et chez Claude. Une légère
+   réaction au survol et à l'appui ; la forme et les textes ne changent pas. */
+.btn-primary {
+  background: linear-gradient(90deg, var(--line), var(--line2));
+  border: none;
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(var(--line-rgb), 0.22);
+  transition: filter 0.15s, transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-secondary {
+  background: rgba(var(--tint-rgb), 0.06);
+  border: 1px solid rgba(var(--tint-rgb), 0.1);
+  color: var(--text);
+  font-size: 13px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s, border-color 0.15s;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(var(--tint-rgb), 0.1);
+}
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  background: rgba(var(--danger-rgb), 0.12);
+  border: 1px solid rgba(var(--danger-rgb), 0.4);
+  color: var(--danger-text);
+  font-size: 13px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+.btn-danger:hover:not(:disabled) {
+  background: rgba(var(--danger-rgb), 0.18);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-danger:focus-visible {
+  outline: 2px solid rgba(var(--line-rgb), 0.6);
+  outline-offset: 2px;
+}
+
+.field-input {
+  width: 100%;
+  background: rgba(var(--tint-rgb), 0.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field-input:focus {
+  border-color: rgba(var(--line-rgb), 0.5);
+  box-shadow: 0 0 0 3px rgba(var(--line-rgb), 0.14);
+}
+
+.error-text {
+  color: var(--danger-text);
+  font-size: 12.5px;
+  margin-top: 8px;
+}
+
+.goal-strip {
+  isolation: isolate;
+}
+
+.goal-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid rgba(var(--line-rgb), 0.2);
+  border-radius: 999px;
+  background: rgba(var(--tint-rgb), 0.05);
+  color: var(--muted);
+  padding: 5px 9px;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.goal-chip:hover {
+  color: var(--text);
+  border-color: rgba(var(--line-rgb), 0.55);
+}
+
+.goal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--overlay);
+  backdrop-filter: blur(8px);
+}
+
+.goal-modal {
+  width: 100%;
+  max-width: 500px;
+  position: relative;
+  padding: 26px 24px 24px;
+  background: var(--panel);
+}
+
+.goal-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 13px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Flèches entre les étapes de la séquence "comment ça marche" — visibles
+   uniquement sur écran assez large, sinon elles encombrent le passage à
+   la ligne des cartes sur mobile. */
+.landing-arrow {
+  display: none;
+}
+@media (min-width: 900px) {
+  .landing-arrow {
+    display: inline-block !important;
+  }
+}
+
+/* Logo : version sombre ou claire selon le thème (components/BrandLogo.tsx). */
+.brand-light { display: none !important; }
+[data-theme="light"] .brand-light { display: block !important; }
+[data-theme="light"] .brand-dark { display: none !important; }
