@@ -1,0 +1,27 @@
+SPARK — ORDRE D'ENVOI SUR GITHUB (25/12)
+
+AVANT TOUT : lance le SQL du Bureau dans Supabase
+(fichier « Spark - SQL a coller dans Supabase (25-12).txt »).
+
+Ensuite, un fichier à la fois, dans cet ordre. Chaque onglet GitHub est
+déjà ouvert sur le bon dossier : tu glisses le fichier, puis « Commit changes ».
+
+ 1. lib/usage.ts
+ 2. lib/plan-rights.ts
+ 3. lib/ai/quest-generator.ts
+ 4. lib/quests.ts
+ 5. app/api/chat/route.ts
+ 6. app/api/plan/node/route.ts
+ 7. app/api/analyse/generate/route.ts
+ 8. app/api/actions/spark/route.ts
+ 9. app/api/actions/found/route.ts
+10. app/api/market/profile/route.ts
+11. app/api/quests/chat/route.ts
+12. app/api/usage/route.ts
+13. app/api/account/route.ts        (nouveau fichier)
+14. components/TokenMeter.tsx
+15. components/AccountMenu.tsx      (nouveau fichier)
+16. components/DrawerNav.tsx
+17. components/SparkWorkspace.tsx
+18. app/globals.css
+19. app/page.tsx
