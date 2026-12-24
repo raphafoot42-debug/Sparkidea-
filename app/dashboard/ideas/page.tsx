@@ -7,9 +7,9 @@ import { maxIdeasFor } from "@/lib/entitlements";
 import { computeGlobalProgress, getProjectLevel } from "@/lib/progress";
 import { getLockedIds, getOpenedIds, locksReady } from "@/lib/project-lock";
 import { type HistoryProject } from "@/components/ProjectsHistory";
-import { HomeClient, type HomeNews } from "@/components/HomeClient";
+import { HomeClient, type HomeNews, type HomeToday } from "@/components/HomeClient";
 import { weatherForVisitor } from "@/lib/weather";
-import { trialMsRemaining, TRIAL_DURATION_MS } from "@/lib/trial";
+import { hasDashboardAccess, trialMsRemaining, TRIAL_DURATION_MS } from "@/lib/trial";
 import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import type { NewsFeed } from "@/lib/news-types";
 import { getOwnerNames } from "@/lib/project-owner";
@@ -133,6 +133,35 @@ export default async function IdeasPage({
     trialStats = { steps, competitors, city, actions, messagesLeft, endsAt };
   }
 
+  // « Ton action du jour » (24/12) : la première chose à faire, en haut de
+  // l'Accueil, sur le projet le plus récent. D'abord la prochaine action
+  // préparée par Spark ; sinon, la prochaine étape non faite du plan. Une
+  // simple lecture de la base, aucun appel IA. Jamais pour un projet protégé
+  // dont le code n'a pas été tapé sur cet appareil (visible seulement).
+  let today: HomeToday | null = null;
+  // Seulement si le client a accès au tableau de bord (pas après la fin de
+  // l'essai ni après une résiliation : la carte mènerait à une page bloquée).
+  const focus = hasDashboardAccess(user) ? visible[0] : undefined;
+  if (focus) {
+    const quest = await db.quest.findFirst({
+      where: { ideaId: focus.id, status: "PENDING" },
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      select: { title: true },
+    });
+    if (quest) {
+      today = { ideaId: focus.id, project: focus.title, title: quest.title, kind: "action" };
+    } else {
+      const idea = ideas.find((i) => i.id === focus.id);
+      try {
+        const nodes = (JSON.parse(idea?.schemaData ?? "{}") as { nodes?: { type?: string; done?: boolean; label?: string }[] }).nodes ?? [];
+        const step = nodes.find((n) => n.type === "todo" && !n.done && n.label);
+        if (step?.label) today = { ideaId: focus.id, project: focus.title, title: step.label, kind: "step" };
+      } catch {
+        // projet illisible : pas de carte
+      }
+    }
+  }
+
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
       <AnimatedGrid intensity="discrete" />
@@ -149,6 +178,7 @@ export default async function IdeasPage({
         nextPath={searchParams.next}
         done={done.map((d) => ({ ideaId: d.ideaId, title: d.title, at: (d.completedAt as Date).toISOString() }))}
         news={news.slice(0, 3)}
+        today={today}
       />
     </div>
   );

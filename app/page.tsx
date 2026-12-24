@@ -32,7 +32,8 @@ export default function HomePage() {
   const [answer, setAnswer] = useState("");
   const [started, setStarted] = useState(false);
   // Compteur social réel (voir /api/stats/count) — affiché seulement s'il
-  // est assez parlant, pour ne jamais montrer un "+2" qui ferait vide.
+  // est assez parlant (30 projets dans le mois au moins, 24/12), pour ne
+  // jamais montrer un petit chiffre qui ferait douter le visiteur.
   const [monthlyCount, setMonthlyCount] = useState<number | null>(null);
 
   // Retour depuis « Compose ton abonnement » (lien /#tarifs) : on descend
@@ -49,7 +50,7 @@ export default function HomePage() {
     fetch("/api/stats/count")
       .then((r) => r.json())
       .then((data) => {
-        if (typeof data.count === "number" && data.count >= 5) setMonthlyCount(data.count);
+        if (typeof data.count === "number" && data.count >= 30) setMonthlyCount(data.count);
       })
       .catch(() => {
         // Purement décoratif : un échec ici ne doit jamais gêner la page d'accueil.
@@ -877,7 +878,6 @@ export default function HomePage() {
           <video
             controls
             preload="metadata"
-            poster="/testimonials-dm.jpg"
             style={{ width: "100%", display: "block", aspectRatio: "16 / 9", objectFit: "cover" }}
           >
             <source src="/product-demo.mp4" type="video/mp4" />
@@ -888,8 +888,8 @@ export default function HomePage() {
 
       {/* Section « Ils l'ont testé » retirée le 29/11 : l'image (format typique
           d'une image générée par IA) affirmait « Conversations réelles » sans que
-          ce soit vérifiable. À remettre UNIQUEMENT avec de vraies captures, avec
-          l'accord écrit des personnes (fichier public/testimonials-dm.jpg). */}
+          ce soit vérifiable. Image supprimée le 24/12. À remettre UNIQUEMENT avec
+          de vraies captures, avec l'accord écrit des personnes. */}
 
       {/* Questions fréquentes — réponses alignées sur le fonctionnement réel
           (lib/trial.ts et lib/plan-limits.ts), rien de promis en plus. */}

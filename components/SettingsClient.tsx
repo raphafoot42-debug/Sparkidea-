@@ -286,7 +286,30 @@ export function SettingsClient({ blocked, subscriptionStatus, email, theme, lang
         </p>
       </div>
 
-      {blocked && (
+      {/* Essai terminé (24/12) : le moment où le client choisit, donc un
+          message chaleureux aux couleurs de Spark, qui rappelle que tout est
+          gardé. Jamais l'encadré rouge « Accès bloqué » pour un essai. */}
+      {blocked && subscriptionStatus === "TRIAL" && (
+        <div
+          className="panel"
+          style={{
+            marginBottom: 16,
+            padding: "18px 20px",
+            border: "1px solid rgba(var(--line-rgb), 0.4)",
+            background: "linear-gradient(135deg, rgba(var(--line-rgb), 0.12), rgba(var(--line2-rgb), 0.1)), var(--panel)",
+          }}
+        >
+          <div style={{ fontSize: 16, fontWeight: 650, marginBottom: 6 }}>{t.trialOverTitle}</div>
+          <p style={{ fontSize: 13.5, color: "var(--text-soft, var(--text))", lineHeight: 1.6, marginBottom: 14 }}>
+            {t.trialOverText}
+          </p>
+          <button className="btn-primary" onClick={() => router.push("/pricing")}>
+            {t.trialOverCta}
+          </button>
+        </div>
+      )}
+
+      {blocked && subscriptionStatus !== "TRIAL" && (
         <div
           className="panel"
           style={{

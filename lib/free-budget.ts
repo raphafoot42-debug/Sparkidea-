@@ -16,9 +16,17 @@ import { isTestMode } from "./test-mode";
 //
 // Contrairement aux limiteurs de fréquence (lib/rate-limit.ts), si la base
 // est en panne on BLOQUE : de l'argent est en jeu.
+//
+// Plafond GLOBAL (24/12) : en plus du plafond par visiteur, tout le côté
+// gratuit réuni ne peut pas dépasser FREE_GLOBAL_DAILY_CENTS par jour. Sans
+// ça, quelqu'un qui change de connexion et d'appareil à chaque fois pourrait
+// coûter 1 € par connexion, sans limite totale. 10 € par jour, c'est environ
+// 20 parcours gratuits complets : largement au-dessus du trafic actuel. Pour
+// une campagne de pub, monte ce chiffre AVANT de la lancer.
 // ---------------------------------------------------------------------------
 
-export const FREE_BUDGET_CENTS = 100; // 1 €
+export const FREE_BUDGET_CENTS = 100; // 1 € par visiteur, sur 7 jours
+export const FREE_GLOBAL_DAILY_CENTS = 1000; // 10 € par jour, tous visiteurs réunis
 const WINDOW_SECONDS = 7 * 24 * 3600;
 
 /** Coût estimé de chaque appel gratuit, en centimes d'euro (arrondi au-dessus). */
@@ -44,12 +52,15 @@ async function add(key: string, cents: number): Promise<number> {
 
 /**
  * Réserve `cents` sur le budget gratuit du visiteur. Renvoie false s'il a
- * déjà atteint 1 € (ou si la base ne répond pas) : il ne faut alors PAS
- * appeler l'IA.
+ * déjà atteint 1 €, si le côté gratuit a atteint son plafond du jour, ou si
+ * la base ne répond pas : il ne faut alors PAS appeler l'IA.
  */
 export async function spendFree(req: NextRequest, cents: number, deviceId?: string | null): Promise<boolean> {
   if (isTestMode()) return true;
   try {
+    // Une clé par jour (UTC) : le compteur repart à zéro chaque jour.
+    const global = await add(`free-eur:global:${new Date().toISOString().slice(0, 10)}`, cents);
+    if (global > FREE_GLOBAL_DAILY_CENTS) return false;
     const byIp = await add(`free-eur:ip:${clientIp(req)}`, cents);
     const byDevice = deviceId ? await add(`free-eur:dev:${deviceId}`, cents) : 0;
     return byIp <= FREE_BUDGET_CENTS && byDevice <= FREE_BUDGET_CENTS;
@@ -59,5 +70,6 @@ export async function spendFree(req: NextRequest, cents: number, deviceId?: stri
   }
 }
 
+// Vrai dans les deux cas (plafond du visiteur ou plafond du jour atteint).
 export const FREE_BUDGET_MESSAGE =
-  "Tu as utilisé tout l'essai sans compte. Crée ton compte pour continuer : 4 jours gratuits, sans carte bancaire.";
+  "L'essai sans compte est terminé pour le moment. Crée ton compte pour continuer : 4 jours gratuits, sans carte bancaire.";

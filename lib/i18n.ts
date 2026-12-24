@@ -22,6 +22,10 @@ export const settingsDict = {
       "Ton abonnement a été résilié. Ton plan reste consultable en lecture seule dans ton tableau de bord ; reprends un forfait pour retrouver Spark, tes actions, tes actus et la modification de ton plan.",
     blockedNoPlan: "Ton compte n'a pas encore de forfait actif. Choisis un forfait pour accéder à ton tableau de bord.",
     viewPlans: "Voir les forfaits →",
+    trialOverTitle: "Ton essai est terminé",
+    trialOverText:
+      "Ton projet, ta carte et tout ce que tu as fait pendant l'essai sont sauvegardés. Choisis ton forfait pour reprendre là où tu en étais.",
+    trialOverCta: "Choisir mon forfait →",
     account: "Compte",
     email: "Email",
     newPasswordLabel: "Nouveau mot de passe",
@@ -73,6 +77,10 @@ export const settingsDict = {
       "Your subscription was canceled. Your plan stays readable in your dashboard; pick a plan again to get back your AI, your quests, your news and plan editing.",
     blockedNoPlan: "Your account doesn't have an active plan yet. Pick a plan to access your dashboard.",
     viewPlans: "View plans →",
+    trialOverTitle: "Your trial has ended",
+    trialOverText:
+      "Your project, your map and everything you did during the trial are saved. Choose a plan to pick up where you left off.",
+    trialOverCta: "Choose my plan →",
     account: "Account",
     email: "Email",
     newPasswordLabel: "New password",
@@ -124,6 +132,10 @@ export const settingsDict = {
       "サブスクリプションが解約されました。ダッシュボード、スキーマ、履歴を取り戻すには、もう一度プランを選んでください。",
     blockedNoPlan: "有効なプランがまだありません。ダッシュボードにアクセスするにはプランを選んでください。",
     viewPlans: "プランを見る →",
+    trialOverTitle: "無料体験が終了しました",
+    trialOverText:
+      "プロジェクト、マップ、体験中に行ったすべての内容は保存されています。プランを選んで、続きから再開しましょう。",
+    trialOverCta: "プランを選ぶ →",
     account: "アカウント",
     email: "メールアドレス",
     newPasswordLabel: "新しいパスワード",
@@ -175,6 +187,10 @@ export const settingsDict = {
       "Твоя подписка была отменена. Выбери план снова, чтобы вернуть доступ к дашборду, схеме и истории.",
     blockedNoPlan: "У твоего аккаунта пока нет активного плана. Выбери план, чтобы получить доступ к дашборду.",
     viewPlans: "Посмотреть планы →",
+    trialOverTitle: "Пробный период закончился",
+    trialOverText:
+      "Ваш проект, карта и всё, что вы сделали за пробный период, сохранены. Выберите тариф, чтобы продолжить с того же места.",
+    trialOverCta: "Выбрать тариф →",
     account: "Аккаунт",
     email: "Email",
     newPasswordLabel: "Новый пароль",

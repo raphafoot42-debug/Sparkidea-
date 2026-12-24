@@ -16,6 +16,9 @@ import { weatherLabel, type Weather } from "@/lib/weather-labels";
 // ---------------------------------------------------------------------------
 
 export type HomeNews = { title: string; date: string; project: string; ideaId: string; fresh: boolean };
+// « Ton action du jour » : la prochaine action préparée (kind "action") ou, à
+// défaut, la prochaine étape du plan (kind "step"), sur le projet le plus récent.
+export type HomeToday = { ideaId: string; project: string; title: string; kind: "action" | "step" };
 type Done = { ideaId: string; title: string; at: string };
 
 const COLORS = ["#22d3ee", "#a855f7", "#22c55e", "#f59e0b", "#f472b6", "#60a5fa"];
@@ -54,6 +57,8 @@ const FR = {
     `Déjà fait : ${[s > 0 ? `${s} étape${s > 1 ? "s" : ""} finie${s > 1 ? "s" : ""}` : "", c > 0 ? `${c} concurrent${c > 1 ? "s" : ""} repéré${c > 1 ? "s" : ""}${city ? ` à ${city}` : ""}` : ""].filter(Boolean).join(", ")}. Choisis ton forfait pour tout garder.`,
   keep: ["Ton plan, ta carte et tes étapes finies", "Tes actions de chaque jour, sans limite", "1 million de tokens par mois avec Spark"],
   trialEnds: (when: string) => `Ton essai se termine ${when}`,
+  trialOver: "Ton essai est terminé",
+  trialOverText: "Ton projet, ta carte et tout ce que tu as fait sont sauvegardés. Choisis ton forfait pour reprendre là où tu en étais.",
   trialKeep: "Choisis ton forfait pour garder ton projet et tout ce que tu as fait.",
   trialStatSteps: "étapes finies",
   trialStatComp: "concurrents",
@@ -77,6 +82,9 @@ const FR = {
   newsNew: (n: number) => `${n} nouvelle${n > 1 ? "s" : ""}`,
   tokens: "Tokens",
   projects: "Tes projets",
+  todayAction: "Ton action du jour",
+  todayStep: "Ta prochaine étape",
+  todayGo: "Je m'y mets",
   newProject: "+ Nouveau projet",
   used: (a: number, b: number) => `${a} / ${b} utilisés`,
   settings: "Réglages de l'accueil",
@@ -101,6 +109,8 @@ const EN: typeof FR = {
     `Done so far: ${[s > 0 ? `${s} step${s > 1 ? "s" : ""} finished` : "", c > 0 ? `${c} competitor${c > 1 ? "s" : ""} found${city ? ` in ${city}` : ""}` : ""].filter(Boolean).join(", ")}. Choose a plan to keep everything.`,
   keep: ["Your plan, your map and your finished steps", "Your daily actions, without limit", "1 million tokens a month with Spark"],
   trialEnds: (when: string) => `Your trial ends ${when}`,
+  trialOver: "Your trial has ended",
+  trialOverText: "Your project, your map and everything you did are saved. Choose a plan to pick up where you left off.",
   trialKeep: "Choose a plan to keep your project and everything you've done.",
   trialStatSteps: "steps done",
   trialStatComp: "competitors",
@@ -124,6 +134,9 @@ const EN: typeof FR = {
   newsNew: (n) => `${n} new`,
   tokens: "Tokens",
   projects: "Your projects",
+  todayAction: "Today's action",
+  todayStep: "Your next step",
+  todayGo: "Let's go",
   newProject: "+ New project",
   used: (a, b) => `${a} / ${b} used`,
   settings: "Home settings",
@@ -161,6 +174,7 @@ export function HomeClient({
   nextPath,
   done,
   news,
+  today = null,
 }: {
   firstName: string;
   weather: Weather | null;
@@ -173,6 +187,7 @@ export function HomeClient({
   nextPath?: string;
   done: Done[];
   news: HomeNews[];
+  today?: HomeToday | null;
 }) {
   const en = useSiteLang() === "en";
   const t = en ? EN : FR;
@@ -346,7 +361,40 @@ export function HomeClient({
         )}
       </section>
 
-      {trialDaysLeft !== null && (
+      {today && (
+        <Link
+          href={
+            today.kind === "action"
+              ? `/dashboard/quests?idea=${encodeURIComponent(today.ideaId)}`
+              : `/dashboard?idea=${encodeURIComponent(today.ideaId)}`
+          }
+          prefetch={false}
+          className="hm-today"
+        >
+          <span className="hm-today-k">{today.kind === "action" ? t.todayAction : t.todayStep}</span>
+          <b>{today.title}</b>
+          <span className="hm-today-f">
+            <span>{today.project}</span>
+            <span className="hm-today-go">
+              {t.todayGo} <span aria-hidden>›</span>
+            </span>
+          </span>
+        </Link>
+      )}
+
+      {/* Essai terminé (24/12) : plus d'heure passée ni de lien vers le
+          bilan (bloqué après l'essai) ; on rassure et on mène aux forfaits. */}
+      {trialDaysLeft === 0 && (
+        <div className="hm-trial2">
+          <Link href="/pricing" className="hm-t2-top">
+            <b>{t.trialOver}</b>
+            <p>{t.trialOverText}</p>
+          </Link>
+          <Link href="/pricing" className="hm-trial-b">{t.keepCta}</Link>
+        </div>
+      )}
+
+      {trialDaysLeft !== null && trialDaysLeft > 0 && (
         <div className="hm-trial2">
           <Link href="/dashboard/bilan" className="hm-t2-top">
             <b>{trialEnd ? t.trialEnds(trialEnd.text) : t.trial(trialDaysLeft)}</b>
@@ -630,6 +678,13 @@ function Styles() {
 .hm-time{font-size:clamp(84px,17vw,150px);font-weight:200;letter-spacing:-.04em;line-height:1;margin-top:4px;background:linear-gradient(180deg,var(--text),rgba(var(--line-rgb),.75));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
 .hm-hello{font-size:19px;margin-top:14px;font-weight:600}
 .hm-weather{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:7px 14px;border-radius:999px;background:rgba(var(--panel-rgb),.72);backdrop-filter:blur(14px);border:1px solid var(--border);font-size:14px;color:var(--text-soft,var(--text))}
+.hm-today{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;padding:16px 18px;border-radius:22px;border:1px solid rgba(var(--line-rgb),.4);background:linear-gradient(135deg,rgba(var(--line-rgb),.14),rgba(var(--line2-rgb),.1)),var(--panel);color:var(--text);text-decoration:none;transition:border-color .15s,transform .15s}
+.hm-today:hover{border-color:rgba(var(--line-rgb),.7);transform:translateY(-1px)}
+.hm-today-k{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--line)}
+.hm-today>b{font-size:18px;line-height:1.3;letter-spacing:-.01em}
+.hm-today-f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;font-size:13px;color:var(--muted)}
+.hm-today-f>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hm-today-go{flex:none;font-weight:700;color:var(--text)}
 .hm-trial2{display:flex;flex-direction:column;gap:10px;background:linear-gradient(135deg,rgba(var(--line-rgb),.12),rgba(var(--line2-rgb),.1)),var(--panel);border:1px solid var(--border);border-radius:22px;padding:16px}
 .hm-t2-top{display:block;color:var(--text);text-decoration:none}
 .hm-t2-top>b{font-size:17px;letter-spacing:-.01em}.hm-t2-top>p{font-size:13.5px;color:var(--text-soft,var(--text));margin-top:3px}
