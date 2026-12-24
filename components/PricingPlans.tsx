@@ -281,8 +281,8 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
               <div style={{ fontSize: 12, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 18 }}>
                 {yearly
                   ? en
-                    ? `i.e. ${formatEuro(plan.yearlyEuros / 12)} / month`
-                    : `soit ${formatEuro(plan.yearlyEuros / 12)} / mois`
+                    ? `i.e. ${formatEuro(plan.yearlyEuros / 12)} / month · ${formatEuro(plan.euros * 12 - plan.yearlyEuros)} saved`
+                    : `soit ${formatEuro(plan.yearlyEuros / 12)} / mois · ${formatEuro(plan.euros * 12 - plan.yearlyEuros)} économisés`
                   : en
                     ? "No commitment, cancel anytime"
                     : "Sans engagement, résiliable à tout moment"}

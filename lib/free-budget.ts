@@ -7,7 +7,7 @@ import { isTestMode } from "./test-mode";
 // Plafond de dépense IA du côté GRATUIT (23/12, décidé avec Raphaël) :
 // un visiteur sans compte ne peut JAMAIS coûter plus de 1 € sur 7 jours.
 // Parcours normal : 0,50 € au plus (analyse 0,12, une mise à jour du plan
-// 0,12, une dizaine de questions et 5 messages au chat, environ 0,15).
+// 0,12, et une dizaine de questions à 0,01).
 //
 // Chaque appel IA gratuit « réserve » son coût estimé AVANT d'appeler l'IA,
 // sur deux compteurs : la connexion internet ET l'appareil (cookie). Si l'un
@@ -34,7 +34,6 @@ export const FREE_COST = {
   question: 1, // une question de précision (Sonnet, réponse très courte)
   clarity: 1, // vérifier qu'une réponse est claire
   plan: 12, // le plan complet + l'avis (Sonnet)
-  chat: 1, // une question au chat gratuit (Haiku)
 } as const;
 
 async function add(key: string, cents: number): Promise<number> {

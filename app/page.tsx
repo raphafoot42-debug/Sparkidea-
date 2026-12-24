@@ -127,11 +127,13 @@ export default function HomePage() {
     if (!res.ok) {
       setError(data.error ?? t.errorGeneric);
       setLoading(false);
-      if (res.status === 429) {
-        setNeedsAccount(true);
-        // On réaffiche le champ avec le texte déjà tapé, rien n'est perdu.
-        if (history.length === 0) setStarted(false);
-      }
+      if (res.status === 429) setNeedsAccount(true);
+      // On réaffiche le champ avec le texte déjà tapé, rien n'est perdu :
+      // limite atteinte dès le début, ou tout premier envoi refusé (panne
+      // passagère) : le visiteur réessaie en un clic (24/12 : avant, après
+      // une panne, le champ restait caché et il fallait recharger la page).
+      // Une réponse refusée garde sa question affichée, avec l'erreur.
+      if (history.length === 0 && (res.status === 429 || !pendingAnswer)) setStarted(false);
       return;
     }
 
@@ -181,6 +183,7 @@ export default function HomePage() {
     } catch {
       setError(t.errorNetwork);
       setLoading(false);
+      setStarted(false);
     }
   }
 
@@ -200,7 +203,7 @@ export default function HomePage() {
     <div style={{ position: "relative", minHeight: "100vh" }}>
       {refCode && (
         <img
-          src={`https://spark-idea-6.vercel.app/api/track-click?code=${refCode}`}
+          src={`https://spark-idea-6.vercel.app/api/track-click?code=${encodeURIComponent(refCode)}`}
           width={1}
           height={1}
           style={{ display: "none" }}
@@ -392,7 +395,11 @@ export default function HomePage() {
               className="panel"
               style={{ padding: 4, borderRadius: 16, position: "relative" }}
             >
+              {/* Téléphone (24/12) : le bouton passe sous le texte, sinon il
+                  mangeait la moitié du champ et coupait l'exemple. */}
+              <style>{`@media (max-width:520px){.idea-input{padding:14px 16px 6px !important;min-height:96px}.idea-go{position:static !important;display:block;width:calc(100% - 16px);margin:0 8px 8px}}`}</style>
               <textarea
+                className="idea-input"
                 value={idea}
                 onChange={(e) => setIdea(e.target.value)}
                 placeholder={t.ideaPlaceholder}
@@ -412,7 +419,7 @@ export default function HomePage() {
               <button
                 onClick={handleSubmit}
                 disabled={idea.trim().length < 6 || loading}
-                className="btn-primary"
+                className="btn-primary idea-go"
                 style={{ position: "absolute", right: 8, bottom: 8 }}
               >
                 {loading ? t.analyzing : t.analyze}

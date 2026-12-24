@@ -100,7 +100,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Plafond de 2 € par visiteur sans compte (lib/free-budget.ts). Les
+  // Plafond de 1 € par visiteur sans compte sur 7 jours, et de 10 € par jour
+  // pour tout le côté gratuit (lib/free-budget.ts). Les
   // comptes (essai ou abonnés) ont leurs propres limites.
   const viewer = await getCurrentUser().catch(() => null);
   const pay = async (cents: number) => (viewer ? true : spendFree(req, cents, deviceId));

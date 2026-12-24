@@ -114,10 +114,12 @@ export function yearlyPerMonth(plan: PlanKey): number {
   return Math.round((PLAN_PRICES[plan].yearly / 12) * 100) / 100;
 }
 
+// « 1 350 € » et non « 1350 € » : espace fine entre les milliers, et espace
+// insécable avant € pour que le montant ne soit jamais coupé en fin de ligne.
 export function formatEuro(amount: number): string {
-  return Number.isInteger(amount)
-    ? `${amount} €`
-    : `${amount.toFixed(2).replace(".", ",")} €`;
+  const [int, dec] = (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F");
+  return `${dec ? `${grouped},${dec}` : grouped}\u00A0€`;
 }
 
 export const PLAN_CATALOG: Record<
@@ -198,7 +200,7 @@ export const PLAN_CATALOG: Record<
       "Les points faibles de chaque concurrent, relevés dans les avis publics",
       "Suivi dans le temps : ton plan s'ajuste à tes résultats, chaque version est gardée",
       "Actus chaque jour",
-      "Spark avec Claude Opus 5.5, le modèle le plus puissant, en plus de Haiku et Sonnet",
+      "Spark avec Claude Opus 5.5, notre modèle le plus puissant, en plus de Haiku et Sonnet",
       "Accès prioritaire aux nouvelles fonctionnalités",
     ],
   },
@@ -271,13 +273,13 @@ export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
       "Spark handles it: pick an action, Spark prepares everything (emails, listings, grant requests, comparisons)",
       "Full business plan: scenarios, recommended legal status, paperwork in order, and the best price found for every purchase, updated every week",
       "6 grants to check for your project",
-      "Spark's analysis of your project with the most powerful model (Claude Opus 5.5)",
+      "Spark's analysis of your project with our most powerful model (Claude Opus 5.5)",
       "“What's new for your project” alerts at the top of your space: competitors checked every 2 weeks, rules and grants every day",
       "Spark knows the official notices about your competitors",
       "Each competitor's weak points, taken from public reviews",
       "Tracking over time: your plan adjusts to your results, every version is kept",
       "Daily news",
-      "Spark with Claude Opus 5.5, the most powerful model, on top of Haiku and Sonnet",
+      "Spark with Claude Opus 5.5, our most powerful model, on top of Haiku and Sonnet",
       "Priority access to new features",
     ],
   },

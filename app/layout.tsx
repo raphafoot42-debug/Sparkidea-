@@ -7,19 +7,43 @@ import { Footer } from "@/components/Footer";
 import { ScrollFab } from "@/components/ScrollFab";
 import { LangProvider } from "@/components/LangProvider";
 import { SITE_LANG_COOKIE, toSiteLang } from "@/lib/site-lang";
+import { LEGAL_INFO } from "@/lib/legal-info";
 
-// Titre de l'onglet dans la langue choisie (bouton FR / EN).
+// Adresse du site pour les liens absolus de l'aperçu. Filet de sécurité : si
+// la variable d'environnement est mal écrite (sans https://), on garde
+// l'adresse connue au lieu de faire planter toutes les pages.
+function siteBase(): URL {
+  try {
+    return new URL(LEGAL_INFO.siteUrl);
+  } catch {
+    return new URL("https://spark-idea-two.vercel.app");
+  }
+}
+
+// Titre de l'onglet dans la langue choisie (bouton FR / EN), et l'aperçu
+// affiché quand on partage un lien du site (WhatsApp, SMS, réseaux) :
+// titre, phrase et logo (24/12 : avant, aucun aperçu).
 export async function generateMetadata(): Promise<Metadata> {
   const en = toSiteLang(cookies().get(SITE_LANG_COOKIE)?.value) === "en";
-  return en
-    ? {
-        title: "Spark Idea — Your idea, your future",
-        description: "Describe your business idea and get a precise plan to launch it in France.",
-      }
-    : {
-        title: "Spark Idea — Ton idée, ta destinée",
-        description: "Décris ton idée de projet, obtiens un plan précis pour la lancer.",
-      };
+  const title = en ? "Spark Idea — Your idea, your future" : "Spark Idea — Ton idée, ta destinée";
+  const description = en
+    ? "Describe your business idea and get a precise plan to launch it in France."
+    : "Décris ton idée de projet, obtiens un plan précis pour la lancer.";
+  const image = { url: "/brand/logo-dark.jpg", width: 512, height: 512, alt: "Spark Idea" };
+  return {
+    metadataBase: siteBase(),
+    title,
+    description,
+    openGraph: {
+      type: "website",
+      siteName: "Spark Idea",
+      locale: en ? "en_US" : "fr_FR",
+      title,
+      description,
+      images: [image],
+    },
+    twitter: { card: "summary", title, description, images: [image.url] },
+  };
 }
 
 export default async function RootLayout({
@@ -47,10 +71,11 @@ export default async function RootLayout({
   return (
     <html lang={lang} data-theme={theme}>
       <head>
-        {/* Police d'icônes Tabler — utilisée sur les nœuds du schéma (MindMap.tsx) */}
+        {/* Police d'icônes Tabler — utilisée sur les nœuds du schéma (MindMap.tsx).
+            Version figée (24/12) : « latest » pouvait changer les icônes du jour au lendemain. */}
         <link
           rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css"
+          href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.61.0/dist/tabler-icons.min.css"
         />
       </head>
       <body>

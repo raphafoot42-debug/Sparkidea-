@@ -366,7 +366,7 @@ export function QuestChatClient({
   }, [activeConversationId]);
 
   // Reçoit une demande venant du bouton "Demander à l'IA" d'une action
-  // (AllQuestsClient) — ouvre l'assistant et envoie le prompt tout de
+  // (ActionsClient) — ouvre l'assistant et envoie le prompt tout de
   // suite, sans navigation ni copier-coller manuel. Avant, ce bouton
   // renvoyait vers une page séparée (/dashboard/ai) qui ignorait
   // complètement l'action concernée — un assistant vide, sans rapport

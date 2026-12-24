@@ -6,13 +6,16 @@ export async function trackAffitorSignup(data: {
   email: string;
   clickId?: string;
 }) {
-  const programId = process.env.AFFITOR_PROGRAM_ID || "MON_PROGRAM_ID_AFFITOR"; 
+  // Inscrit venu sans lien d'affiliation : rien à attribuer, donc RIEN n'est
+  // envoyé à Affitor (24/12 : avant, l'email de chaque inscrit partait chez
+  // Affitor, et sans clé il était écrit en clair dans les logs).
+  if (!data.clickId) return;
+
+  const programId = process.env.AFFITOR_PROGRAM_ID;
   const apiKey = process.env.AFFITOR_API_KEY;
 
-  if (!apiKey) {
-    console.log(
-      `[Affitor] Tracking inscription pour user=${data.customerKey} (${data.email}), clickId=${data.clickId || "aucun"}`
-    );
+  if (!apiKey || !programId) {
+    console.log(`[Affitor] Inscription via un lien affilié (user=${data.customerKey}) : clés Affitor absentes, rien n'est envoyé.`);
     return;
   }
 
@@ -27,8 +30,11 @@ export async function trackAffitorSignup(data: {
         program_id: programId,
         affitor_customer_key: data.customerKey,
         email: data.email,
-        affitor_click_id: data.clickId || undefined,
+        affitor_click_id: data.clickId,
       }),
+      // L'inscription attend cet appel : si Affitor ne répond pas, on
+      // abandonne au bout de 5 secondes au lieu de bloquer le nouveau client.
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!res.ok) {
