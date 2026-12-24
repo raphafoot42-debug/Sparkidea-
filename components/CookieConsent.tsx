@@ -16,7 +16,7 @@ const T = {
   fr: {
     title: "Spark Idea respecte ta vie privée",
     intro:
-      "Pour fonctionner, créer ton compte et te contacter si besoin (connexion, sécurité, factures), Spark Idea a besoin de tes coordonnées. Les analyses et plans que Spark te donne sont une aide à la décision : ils ne garantissent jamais la réussite de ton projet.",
+      "Pour fonctionner, créer ton compte et te contacter si besoin (connexion, sécurité, factures), Spark Idea a besoin de tes coordonnées. Les analyses et plans que Spark te donne t'aident vraiment à prendre les bonnes décisions pour réussir — la suite, elle, t'appartient.",
     cookiesIntro: "Côté cookies : seuls ceux indispensables au fonctionnement du site sont toujours actifs. Un seul autre cookie existe, optionnel, détaillé ci-dessous.",
     acceptAll: "Tout accepter",
     manage: "Gérer mes choix",
@@ -35,7 +35,7 @@ const T = {
   en: {
     title: "Spark Idea respects your privacy",
     intro:
-      "To work, create your account and contact you if needed (sign-in, security, invoices), Spark Idea needs your contact details. The analyses and plans Spark gives you are a decision aid: they never guarantee your project will succeed.",
+      "To work, create your account and contact you if needed (sign-in, security, invoices), Spark Idea needs your contact details. The analyses and plans Spark gives you really help you make the right calls to succeed — what happens next is up to you.",
     cookiesIntro: "On cookies: only the ones needed for the site to work are always on. One other, optional cookie exists, detailed below.",
     acceptAll: "Accept all",
     manage: "Manage my choices",
