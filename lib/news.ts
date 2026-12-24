@@ -134,14 +134,19 @@ Règles : n'utilise QUE les numéros de la liste ; n'invente aucune règle, aucu
 // officiel (gratuit) et ne relance la sélection par l'IA QUE si
 // l'administration a publié quelque chose depuis la dernière fois. Sinon,
 // aucun coût. Les actus nouvelles pour ce projet sont repérées dans newLinks.
+//
+// force (24/12) : le client a changé son projet (empreinte différente, voir
+// app/api/news/refresh) — on retrie alors tout de suite avec la nouvelle
+// description, même si l'administration n'a rien publié de neuf.
 export async function refreshProjectNews(
   previous: NewsFeed | null,
   projectText: string,
-  options: { count: number; explain: boolean }
+  options: { count: number; explain: boolean },
+  force = false
 ): Promise<NewsFeed | null> {
   const candidates = await fetchOfficialNews();
   if (candidates.length === 0) return null;
-  if (previous) {
+  if (previous && !force) {
     const since = previous.fetchedAt;
     const published = candidates.some((c) => c.date > since);
     if (!published) return { ...previous, fetchedAt: new Date().toISOString() };

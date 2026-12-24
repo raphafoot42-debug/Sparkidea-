@@ -6,12 +6,19 @@ import { db } from "@/lib/db";
 import { hasDashboardAccess, trialLockedText } from "@/lib/trial";
 import { refreshProjectNews } from "@/lib/news";
 import { NEWS_RIGHTS, tierLevelFor } from "@/lib/plan-rights";
+import { schemaHashOf } from "@/lib/ai/analysis-generator";
 import type { NewsFeed } from "@/lib/news-types";
+import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 // « Actus & règles » : sélectionne, dans le flux officiel, les actualités qui
 // concernent ce projet. Plus le forfait est élevé, plus l'actualisation est
 // fréquente (lib/plan-rights.ts). Le résultat est rangé dans le schéma du
 // projet, comme la concurrence.
+//
+// Appelée automatiquement par la page (aucun bouton, comme l'Analyse,
+// 24/12) : si le projet a changé depuis le dernier tri (empreinte
+// différente), on retrie tout de suite, même avant l'heure habituelle. Sinon,
+// la limite habituelle (rights.refreshEveryHours) s'applique.
 export const maxDuration = 60;
 
 const BodySchema = z.object({ ideaId: z.string().min(1) });
@@ -48,7 +55,12 @@ export async function POST(req: NextRequest) {
 
   const rights = NEWS_RIGHTS[tierLevelFor(user)];
   const previous = (schema.news as NewsFeed | undefined) ?? null;
-  if (previous) {
+  // Même empreinte que l'Analyse (titre, note, critères, étapes, idée de
+  // départ) : si elle diffère de celle du dernier tri, le projet a changé.
+  const hash = schemaHashOf(schema as SchemaResult, idea.rawInput);
+  const hashChanged = !previous || previous.newsHash !== hash;
+
+  if (previous && !hashChanged) {
     const next = new Date(new Date(previous.fetchedAt).getTime() + rights.refreshEveryHours * 3600 * 1000);
     if (next.getTime() > Date.now()) {
       return NextResponse.json(
@@ -59,11 +71,13 @@ export async function POST(req: NextRequest) {
   }
 
   const projectText = `${typeof schema.projectTitle === "string" ? schema.projectTitle : idea.title}\n${idea.rawInput}`;
-  // Ne repasse par l'IA que si l'administration a publié du nouveau.
-  const news = await refreshProjectNews(previous, projectText, { count: rights.items, explain: rights.explain });
+  // Ne repasse par l'IA que si l'administration a publié du nouveau — sauf si
+  // le projet lui-même a changé : là, on retrie tout de suite.
+  const news = await refreshProjectNews(previous, projectText, { count: rights.items, explain: rights.explain }, hashChanged);
   if (!news) {
     return NextResponse.json({ error: "Les actualités officielles sont indisponibles pour le moment, réessaie plus tard." }, { status: 503 });
   }
+  news.newsHash = hash;
 
   // Relecture juste avant d'écrire : ne pas écraser une modification faite
   // entre-temps (veille concurrence lancée en même temps, par exemple).

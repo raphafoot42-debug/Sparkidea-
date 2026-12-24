@@ -46,8 +46,8 @@ export type NewsRights = {
 };
 
 export const NEWS_RIGHTS: Record<TierLevel, NewsRights> = {
-  0: { refreshEveryHours: 24 * 30, items: 3, explain: false, label: "chaque mois" },
-  1: { refreshEveryHours: 24 * 7, items: 5, explain: true, label: "chaque semaine" },
+  0: { refreshEveryHours: 24 * 30, items: 4, explain: false, label: "chaque mois" },
+  1: { refreshEveryHours: 24 * 7, items: 6, explain: true, label: "chaque semaine" },
   2: { refreshEveryHours: 24, items: 8, explain: true, label: "chaque jour" },
   3: { refreshEveryHours: 1, items: 10, explain: true, label: "en continu, dès la publication" },
 };

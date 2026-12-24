@@ -18,6 +18,10 @@ export type NewsFeed = {
   newSeen?: boolean;
   // Actus déjà annoncées par e-mail (jamais deux fois).
   emailedLinks?: string[];
+  // Empreinte du projet au moment du tri (lib/ai/analysis-generator.ts,
+  // schemaHashOf) : si le client a changé son plan depuis, l'empreinte ne
+  // correspond plus et Spark retrie automatiquement (24/12).
+  newsHash?: string;
 };
 
 export type WithNews = { news?: NewsFeed };
