@@ -3,6 +3,7 @@ import "./globals.css";
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { AffitorTracker } from "@/components/AffitorTracker";
+import { CookieConsent } from "@/components/CookieConsent";
 import { Footer } from "@/components/Footer";
 import { ScrollFab } from "@/components/ScrollFab";
 import { LangProvider } from "@/components/LangProvider";
@@ -84,6 +85,7 @@ export default async function RootLayout({
           {children}
           <Footer />
           <ScrollFab />
+          <CookieConsent />
         </LangProvider>
       </body>
     </html>

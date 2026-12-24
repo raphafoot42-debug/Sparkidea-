@@ -56,6 +56,13 @@ export function Footer() {
               {en ? link.en : link.label}
             </Link>
           ))}
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event("spark:open-cookies"))}
+            style={{ fontSize: 12.5, color: "var(--muted)", background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit" }}
+          >
+            {en ? "Manage cookies" : "Gérer les cookies"}
+          </button>
         </nav>
       </div>
     </footer>
