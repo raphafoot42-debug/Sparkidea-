@@ -106,6 +106,12 @@ export async function POST(req: NextRequest) {
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      // Intégré (26/12, décidé avec Raphaël) : le client reste visuellement
+      // sur Spark Idea du début à la fin, Stripe ne fait que le paiement en
+      // coulisses — voir app/checkout/page.tsx, qui affiche ce formulaire
+      // avec @stripe/react-stripe-js. Plus de redirection vers
+      // checkout.stripe.com.
+      ui_mode: "embedded",
       // Carte uniquement : paiement confirmé tout de suite, jamais de
       // prélèvement différé qui laisserait le compte inactif.
       payment_method_types: ["card"],
@@ -123,8 +129,9 @@ export async function POST(req: NextRequest) {
           },
         },
       ],
-      success_url: `${baseUrl}/dashboard?payment=success`,
-      cancel_url: `${baseUrl}/pricing?payment=canceled`,
+      // Pas de cancel_url en mode intégré : un seul retour, une fois le
+      // paiement traité (succès ou échec géré dans le formulaire lui-même).
+      return_url: `${baseUrl}/dashboard?payment=success`,
       metadata: {
         userId: user.id,
         // Preuve de l'accord exprès (CGV + renonciation à la rétractation).
@@ -145,7 +152,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ url: session.url });
+    return NextResponse.json({ clientSecret: session.client_secret });
   } catch (err) {
     console.error("[stripe/checkout] Erreur Stripe :", err);
     return NextResponse.json(

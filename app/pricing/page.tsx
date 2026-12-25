@@ -87,7 +87,7 @@ export default function PricingPage() {
         }),
       });
 
-      let data: { url?: string; error?: string } = {};
+      let data: { clientSecret?: string; error?: string } = {};
       try {
         data = await res.json();
       } catch {
@@ -115,7 +115,7 @@ export default function PricingPage() {
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (!res.ok || !data.url) {
+      if (!res.ok || !data.clientSecret) {
         setError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
         // Le message s'affiche en haut de la page : sur téléphone, sans ce
         // défilement, on ne le voyait pas (le bouton semblait ne rien faire).
@@ -130,7 +130,14 @@ export default function PricingPage() {
       } catch {
         // Stockage indisponible.
       }
-      window.location.href = data.url;
+      // Paiement intégré (26/12) : on garde le secret le temps de la
+      // navigation vers /checkout, qui affiche le formulaire Stripe.
+      try {
+        sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+      } catch {
+        // Stockage indisponible.
+      }
+      window.location.href = "/checkout";
     } catch {
       setError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
       window.scrollTo({ top: 0, behavior: "smooth" });
