@@ -98,6 +98,8 @@ export async function POST(req: NextRequest) {
       // Carte uniquement : paiement confirmé tout de suite, jamais de
       // prélèvement différé qui laisserait le compte inactif.
       payment_method_types: ["card"],
+      // Champ "Code promo" natif de Stripe (26/12) : seulement à l'année.
+      allow_promotion_codes: interval === "yearly",
       customer: stripeCustomerId,
       line_items: [
         {

@@ -136,6 +136,7 @@ export default function PricingPage() {
       // navigation vers /checkout, qui affiche le formulaire Stripe.
       try {
         sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+        sessionStorage.setItem("spark_checkout_interval", interval);
       } catch {
         // Stockage indisponible.
       }
@@ -209,6 +210,7 @@ export default function PricingPage() {
       }
       try {
         sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+        sessionStorage.setItem("spark_checkout_interval", interval);
       } catch {
         // Stockage indisponible.
       }
