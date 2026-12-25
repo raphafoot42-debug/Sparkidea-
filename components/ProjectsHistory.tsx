@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { levelColors } from "@/lib/level-colors";
 import { ProjectLockDialog, type LockMode } from "./ProjectLockDialog";
+import { useSiteLang } from "./LangProvider";
 
 // Cartes de la page « Historique ». Au clic sur un projet :
 //   - protégé par un code PIN pas encore saisi sur cet appareil → on le demande ;
@@ -51,6 +52,7 @@ function markOfferShown(id: string) {
 }
 
 export function ProjectsHistory({ projects, maxIdeas, locksReady, unlockId, nextPath }: Props) {
+  const en = useSiteLang() === "en";
   const router = useRouter();
   const [dialog, setDialog] = useState<{ id: string; mode: LockMode; next?: string } | null>(null);
 
@@ -157,12 +159,12 @@ export function ProjectsHistory({ projects, maxIdeas, locksReady, unlockId, next
                   overflow: "hidden",
                 }}
               >
-                {p.hidden ? "Protégé par un code PIN." : p.excerpt}
+                {p.hidden ? (en ? "Protected by a PIN code." : "Protégé par un code PIN.") : p.excerpt}
               </div>
 
               <div style={{ marginTop: "auto", paddingTop: 12, width: "100%" }}>
                 {p.hidden ? (
-                  <span style={{ fontSize: 12, color: "var(--line)", fontWeight: 600 }}>Saisir le code PIN →</span>
+                  <span style={{ fontSize: 12, color: "var(--line)", fontWeight: 600 }}>{en ? "Enter the PIN code →" : "Saisir le code PIN →"}</span>
                 ) : (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
@@ -177,7 +179,7 @@ export function ProjectsHistory({ projects, maxIdeas, locksReady, unlockId, next
                           opacity: 0.9,
                         }}
                       >
-                        Palier {p.level + 1}
+                        {en ? `Level ${p.level + 1}` : `Palier ${p.level + 1}`}
                       </span>
                       <span style={{ fontSize: 10.5, fontWeight: 700, color: c2 }}>{total}%</span>
                     </div>
@@ -223,7 +225,7 @@ export function ProjectsHistory({ projects, maxIdeas, locksReady, unlockId, next
               borderStyle: "dashed",
             }}
           >
-            + Nouveau projet
+            {en ? "+ New project" : "+ Nouveau projet"}
           </Link>
         )}
       </div>

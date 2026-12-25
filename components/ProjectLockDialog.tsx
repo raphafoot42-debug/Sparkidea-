@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { EmailCodeInput, Notice, PinInput, callPin, errMsg } from "./PinFields";
+import { useSiteLang } from "./LangProvider";
 
 // Fenêtre de l'Historique :
 //   unlock : saisir le code PIN pour entrer (avec « Code PIN oublié »)
@@ -22,6 +23,7 @@ type Props = {
 type Step = "pin" | "forgot-send" | "forgot-code";
 
 export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnlocked, onAccept, onLater }: Props) {
+  const en = useSiteLang() === "en";
   const [step, setStep] = useState<Step>("pin");
   const [pin, setPin] = useState("");
   const [code, setCode] = useState("");
@@ -52,7 +54,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
 
   function submitPin(e: FormEvent) {
     e.preventDefault();
-    if (pin.length !== 6) return setError("Le code PIN fait 6 chiffres.");
+    if (pin.length !== 6) return setError(en ? "The PIN code is 6 digits." : "Le code PIN fait 6 chiffres.");
     run(async () => {
       try {
         await callPin({ action: "unlock", ideaId, pin });
@@ -66,16 +68,16 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
   function sendForgot() {
     run(async () => {
       const r = await callPin({ action: "forgot-start", ideaId });
-      setSentTo(r.sentTo ?? "ton e-mail");
+      setSentTo(r.sentTo ?? (en ? "your email" : "ton e-mail"));
       setStep("forgot-code");
     });
   }
 
   function submitForgot(e: FormEvent) {
     e.preventDefault();
-    if (code.length !== 6) return setError("Saisis le code à 6 chiffres reçu par e-mail.");
-    if (newPin.length !== 6) return setError("Le nouveau code PIN doit faire 6 chiffres.");
-    if (newPin !== newPin2) return setError("Les deux codes PIN ne correspondent pas.");
+    if (code.length !== 6) return setError(en ? "Enter the 6-digit code you received by email." : "Saisis le code à 6 chiffres reçu par e-mail.");
+    if (newPin.length !== 6) return setError(en ? "The new PIN code must be 6 digits." : "Le nouveau code PIN doit faire 6 chiffres.");
+    if (newPin !== newPin2) return setError(en ? "The two PIN codes don't match." : "Les deux codes PIN ne correspondent pas.");
     run(async () => {
       await callPin({ action: "forgot-confirm", ideaId, code, newPin });
       onUnlocked();
@@ -83,7 +85,17 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
   }
 
   const title =
-    mode === "offer" ? "Protéger ce projet" : step === "pin" ? "Code PIN" : "Code oublié";
+    mode === "offer"
+      ? en
+        ? "Protect this project"
+        : "Protéger ce projet"
+      : step === "pin"
+        ? en
+          ? "PIN code"
+          : "Code PIN"
+        : en
+          ? "Forgotten code"
+          : "Code oublié";
 
   return (
     <div className="goal-modal-backdrop" onClick={onClose} role="presentation">
@@ -95,7 +107,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
         aria-labelledby="pin-title"
         style={{ maxWidth: 380, width: "100%", padding: "26px 22px" }}
       >
-        <button className="goal-modal-close" onClick={onClose} aria-label="Fermer">
+        <button className="goal-modal-close" onClick={onClose} aria-label={en ? "Close" : "Fermer"}>
           ×
         </button>
         <h2 id="pin-title" style={{ fontSize: 17, fontWeight: 700, textAlign: "center", marginBottom: 6 }}>
@@ -105,15 +117,24 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
         {mode === "offer" && (
           <>
             <p style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "center", marginBottom: 18, lineHeight: 1.6 }}>
-              Ajoute un code PIN pour que toi seul puisses ouvrir{" "}
-              <strong style={{ color: "var(--text)" }}>{projectTitle}</strong>.
+              {en ? (
+                <>
+                  Add a PIN code so only you can open{" "}
+                  <strong style={{ color: "var(--text)" }}>{projectTitle}</strong>.
+                </>
+              ) : (
+                <>
+                  Ajoute un code PIN pour que toi seul puisses ouvrir{" "}
+                  <strong style={{ color: "var(--text)" }}>{projectTitle}</strong>.
+                </>
+              )}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <button className="btn-primary" onClick={onAccept}>
-                Activer le code PIN
+                {en ? "Turn on the PIN code" : "Activer le code PIN"}
               </button>
               <button className="btn-secondary" onClick={onLater}>
-                Plus tard
+                {en ? "Later" : "Plus tard"}
               </button>
             </div>
           </>
@@ -127,7 +148,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
             <PinInput value={pin} onChange={setPin} autoFocus />
             {error && <Notice kind="error">{error}</Notice>}
             <button type="submit" className="btn-primary" disabled={busy}>
-              {busy ? "…" : "Continuer"}
+              {busy ? "…" : en ? "Continue" : "Continuer"}
             </button>
             <button
               type="button"
@@ -137,7 +158,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
               }}
               style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 12, cursor: "pointer" }}
             >
-              Code oublié ?
+              {en ? "Forgot the code?" : "Code oublié ?"}
             </button>
           </form>
         )}
@@ -145,14 +166,14 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
         {mode === "unlock" && step === "forgot-send" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <p style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "center", marginBottom: 8, lineHeight: 1.6 }}>
-              Un code sera envoyé à l&apos;e-mail de récupération du projet.
+              {en ? "A code will be sent to the project's recovery email." : "Un code sera envoyé à l'e-mail de récupération du projet."}
             </p>
             {error && <Notice kind="error">{error}</Notice>}
             <button className="btn-primary" onClick={sendForgot} disabled={busy}>
-              {busy ? "…" : "Envoyer le code"}
+              {busy ? "…" : en ? "Send the code" : "Envoyer le code"}
             </button>
             <button className="btn-secondary" onClick={() => setStep("pin")}>
-              Retour
+              {en ? "Back" : "Retour"}
             </button>
           </div>
         )}
@@ -160,17 +181,17 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
         {mode === "unlock" && step === "forgot-code" && (
           <form onSubmit={submitForgot} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <p style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "center", marginBottom: 8, lineHeight: 1.6 }}>
-              Code envoyé à <strong style={{ color: "var(--text)" }}>{sentTo}</strong>.
+              {en ? "Code sent to" : "Code envoyé à"} <strong style={{ color: "var(--text)" }}>{sentTo}</strong>.
             </p>
             <EmailCodeInput value={code} onChange={setCode} />
-            <PinInput value={newPin} onChange={setNewPin} placeholder="Nouveau code PIN" />
-            <PinInput value={newPin2} onChange={setNewPin2} placeholder="Confirme le code PIN" />
+            <PinInput value={newPin} onChange={setNewPin} placeholder={en ? "New PIN code" : "Nouveau code PIN"} />
+            <PinInput value={newPin2} onChange={setNewPin2} placeholder={en ? "Confirm the PIN code" : "Confirme le code PIN"} />
             {error && <Notice kind="error">{error}</Notice>}
             <button type="submit" className="btn-primary" disabled={busy}>
-              {busy ? "…" : "Enregistrer et ouvrir"}
+              {busy ? "…" : en ? "Save and open" : "Enregistrer et ouvrir"}
             </button>
             <button type="button" onClick={sendForgot} disabled={busy} style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 12, cursor: "pointer" }}>
-              Renvoyer un code
+              {en ? "Resend a code" : "Renvoyer un code"}
             </button>
           </form>
         )}
