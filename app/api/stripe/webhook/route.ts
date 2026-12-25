@@ -3,9 +3,11 @@ import Stripe from "stripe";
 import { stripe, replacePreviousSubscription } from "@/lib/stripe";
 import { maxIdeasFor } from "@/lib/entitlements";
 import { db } from "@/lib/db";
-import { toPlanKey } from "@/lib/plan-limits";
+import { PLAN_CATALOG, PLAN_PRICES, toPlanKey } from "@/lib/plan-limits";
 import { cancelTokenPackByPaymentIntent, fulfillTokenSession } from "@/lib/token-packs";
 import { applyCardFromSession } from "@/lib/billing";
+import { buildPaymentConfirmationEmail } from "@/lib/email/payment-confirmation";
+import { sendEmail } from "@/lib/email/send";
 
 // C'est ICI, et seulement ici, que les données deviennent permanentes —
 // comme décidé : jamais au clic "payer" côté client (falsifiable), toujours
@@ -88,6 +90,26 @@ export async function POST(req: NextRequest) {
           customMonthlyAmount: Number.isFinite(customCents) && customCents > 0 ? customCents : null,
         },
       });
+
+      // Confirmation par e-mail (26/12) : le client sait tout de suite que
+      // son paiement est passé et son abonnement actif, sans avoir à se
+      // demander si ça a marché. N'empêche jamais l'activation si l'envoi
+      // échoue (déjà actif en base à ce stade).
+      {
+        const billedInterval = interval === "yearly" ? "yearly" : "monthly";
+        const amountEuros = Number.isFinite(customCents) && customCents > 0
+          ? customCents / 100
+          : PLAN_PRICES[validPlan][billedInterval];
+        const { subject, html } = buildPaymentConfirmationEmail({
+          email: updatedUser.email,
+          planName: PLAN_CATALOG[validPlan].name,
+          interval: billedInterval,
+          amountEuros,
+        });
+        sendEmail({ to: updatedUser.email, subject, html }).catch((err) => {
+          console.error("[stripe/webhook] Email de confirmation de paiement non envoyé :", err);
+        });
+      }
 
       // Maintenant, et seulement maintenant, on sauvegarde l'idée en attente.
       if (pendingCheckoutToken) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { stripe } from "@/lib/stripe";
 import { db } from "@/lib/db";
-import { computeRefundCents } from "@/lib/refund";
+import { ANNUAL_REFUND_WINDOW_DAYS, computeRefundCents } from "@/lib/refund";
 import { maskEmail, securityCodesReady, sendSecurityAlert, sendSecurityCode, verifySecurityCode } from "@/lib/security-codes";
 
 export async function POST(req: NextRequest) {
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
   let refund: { chargeId: string; cents: number; invoiceId: string } | null = null;
   let alreadyCanceled = false;
   let isYearly = false;
+  let withinRefundWindow = false;
   let periodEndMs = 0;
   try {
     const sub = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["latest_invoice"] });
@@ -61,10 +62,15 @@ export async function POST(req: NextRequest) {
 
     isYearly = sub.items.data[0]?.price?.recurring?.interval === "year";
     periodEndMs = sub.current_period_end * 1000;
+    // 26/12 : au-delà des ANNUAL_REFUND_WINDOW_DAYS premiers jours, un
+    // abonnement annuel n'est plus remboursable à la résiliation (voir
+    // lib/refund.ts) — il se comporte alors comme un mensuel : accès
+    // conservé jusqu'à la fin de l'année déjà payée, puis arrêt.
+    withinRefundWindow = Date.now() - sub.current_period_start * 1000 <= ANNUAL_REFUND_WINDOW_DAYS * 24 * 3600 * 1000;
     const invoice = typeof sub.latest_invoice === "object" ? sub.latest_invoice : null;
     const chargeId = invoice ? (typeof invoice.charge === "string" ? invoice.charge : invoice.charge?.id) : null;
 
-    if (!alreadyCanceled && isYearly && invoice && chargeId && invoice.amount_paid > 0) {
+    if (!alreadyCanceled && isYearly && withinRefundWindow && invoice && chargeId && invoice.amount_paid > 0) {
       const wantedCents = computeRefundCents({
         paidCents: invoice.amount_paid,
         periodStartMs: sub.current_period_start * 1000,
@@ -87,11 +93,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 2a) Forfait MENSUEL (décidé avec Raphaël le 16/12) : pas de
-  //     remboursement, donc le client garde l'accès jusqu'à la fin du mois
-  //     qu'il a payé. Stripe arrête l'abonnement à cette date et envoie
-  //     customer.subscription.deleted : c'est le webhook qui coupe l'accès.
-  if (!alreadyCanceled && !isYearly) {
+  // 2a) Forfait MENSUEL (décidé avec Raphaël le 16/12), ou ANNUEL résilié
+  //     après les ANNUAL_REFUND_WINDOW_DAYS premiers jours (26/12) : pas de
+  //     remboursement, donc le client garde l'accès jusqu'à la fin de la
+  //     période déjà payée. Stripe arrête l'abonnement à cette date et
+  //     envoie customer.subscription.deleted : c'est le webhook qui coupe
+  //     l'accès.
+  if (!alreadyCanceled && (!isYearly || !withinRefundWindow)) {
     try {
       await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: true });
     } catch (err) {
@@ -104,9 +112,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, scheduled: true, endsAt: periodEndMs, refundedCents: 0, refundFailed: false });
   }
 
-  // 2b) Forfait ANNUEL : résiliation immédiate, sans facture de
-  //     régularisation automatique ; le temps non utilisé est remboursé
-  //     (moins un mois) à l'étape 3, donc l'accès s'arrête tout de suite.
+  // 2b) Forfait ANNUEL résilié dans les ANNUAL_REFUND_WINDOW_DAYS premiers
+  //     jours : résiliation immédiate, sans facture de régularisation
+  //     automatique ; le temps non utilisé est remboursé (moins un mois) à
+  //     l'étape 3, donc l'accès s'arrête tout de suite.
   if (!alreadyCanceled) {
     try {
       await stripe.subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false });

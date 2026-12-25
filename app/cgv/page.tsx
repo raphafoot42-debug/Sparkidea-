@@ -3,6 +3,7 @@ import { LegalLayout } from "@/components/LegalLayout";
 import { LEGAL_INFO, contactLine } from "@/lib/legal-info";
 import { MAX_IDEAS, PLAN_CATALOG, PLAN_PRICES, AI_TOKEN_LIMITS, formatEuro, tokensPerMonthLabel, type PlanKey } from "@/lib/plan-limits";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
+import { ANNUAL_REFUND_WINDOW_DAYS } from "@/lib/refund";
 import {
   CUSTOM_ANNUAL_PAID_MONTHS,
   CUSTOM_MAX_EUROS,
@@ -67,7 +68,8 @@ export default function CgvPage() {
           paragraphs: [
             "Les abonnements sont sans engagement et peuvent être résiliés à tout moment depuis la page Paramètres du tableau de bord.",
             "Abonnement mensuel : la résiliation prend effet à la fin de la période mensuelle déjà payée. L'abonné conserve l'accès à toutes les fonctionnalités de son forfait jusqu'à cette date, puis aucun nouveau prélèvement n'a lieu. Jusqu'à cette date, il peut annuler la résiliation depuis la page Paramètres.",
-            "Abonnement annuel : la résiliation prend effet immédiatement, l'accès aux fonctionnalités payantes est coupé dès sa confirmation et le temps non utilisé est remboursé selon l'article 6.",
+            `Abonnement annuel, résilié dans les ${ANNUAL_REFUND_WINDOW_DAYS} jours suivant la souscription : la résiliation prend effet immédiatement, l'accès est coupé dès sa confirmation et le temps non utilisé est remboursé selon l'article 6.`,
+            `Abonnement annuel, résilié après ces ${ANNUAL_REFUND_WINDOW_DAYS} jours : la résiliation empêche seulement le renouvellement l'année suivante. L'abonné conserve l'accès jusqu'à la fin de l'année déjà payée, puis aucun nouveau prélèvement n'a lieu. Aucun remboursement n'est dû pour le temps restant.`,
             "Changement de forfait : un abonné mensuel peut souscrire un autre forfait à tout moment ; l'ancien abonnement est alors arrêté automatiquement dès le paiement du nouveau, sans double prélèvement (le reste du mois en cours de l'ancien forfait n'est pas remboursé). Ce changement n'est pas possible pendant une résiliation programmée : l'abonné peut alors annuler la résiliation, ou attendre la fin du mois payé. Un abonné annuel résilie d'abord son abonnement en cours (remboursé selon l'article 6), puis choisit le nouveau.",
           ],
         },
@@ -75,7 +77,8 @@ export default function CgvPage() {
           title: "6. Remboursement",
           paragraphs: [
             "Abonnement mensuel : le mois en cours n'est pas remboursé ; en contrepartie, l'accès est conservé jusqu'à la fin de ce mois.",
-            "Abonnement annuel : en cas de résiliation, le montant payé est remboursé, déduction faite du plus élevé de ces deux montants : un douzième du montant payé (un mois), ou la part correspondant au temps réellement écoulé depuis le paiement. Le remboursement est effectué sur la carte utilisée, via Stripe.",
+            `Abonnement annuel, résilié dans les ${ANNUAL_REFUND_WINDOW_DAYS} jours suivant la souscription : le montant payé est remboursé, déduction faite du plus élevé de ces deux montants : un douzième du montant payé (un mois), ou la part correspondant au temps réellement écoulé depuis le paiement. Le remboursement est effectué sur la carte utilisée, via Stripe.`,
+            `Abonnement annuel, résilié après ces ${ANNUAL_REFUND_WINDOW_DAYS} jours : aucun remboursement, en contrepartie de l'accès conservé jusqu'à la fin de l'année payée (voir article 5).`,
           ],
         },
         {

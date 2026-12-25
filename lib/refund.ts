@@ -21,8 +21,16 @@
 // Les mensuels ne sont pas remboursés (un mois payé = un mois conservé).
 //
 // Pour changer la règle : modifier REFUND_KEEP_MONTHS ou cette fonction.
+//
+// 26/12 (décidé avec Raphaël) : ce remboursement ne s'applique plus que dans
+// les ANNUAL_REFUND_WINDOW_DAYS premiers jours de la souscription annuelle —
+// sinon, payer à l'année puis résilier dès le 2e mois revenait, de fait, à
+// payer au mois au tarif annuel (moins cher). Passé ce délai, la résiliation
+// d'un abonnement annuel n'ouvre plus droit à remboursement : elle empêche
+// seulement le renouvellement l'année suivante (voir app/api/stripe/cancel).
 // ---------------------------------------------------------------------------
 export const REFUND_KEEP_MONTHS = 1;
+export const ANNUAL_REFUND_WINDOW_DAYS = 7;
 
 export function computeRefundCents(params: {
   paidCents: number;

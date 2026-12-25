@@ -83,16 +83,22 @@ export function canExportPdf(user: { plan: string | null | undefined; subscripti
 // Source unique pour la page /pricing ET la page d'accueil. Les montants
 // ci-dessous sont ceux AFFICHÉS : le vrai montant débité vient du Price ID
 // Stripe correspondant (lib/stripe.ts) — les deux doivent rester alignés.
-// Annuel = facturé en une seule fois par an, à un tarif réduit (prix réels
-// créés dans Stripe : 12,99 / 29,99 / 69,99 € par mois, soit 155,88 / 359,88 /
-// 839,88 € par an).
+// Annuel = facturé en une seule fois par an. Remise de 15 % décidée avec
+// Raphaël le 26/12 (avant : une remise différente par forfait, 28 à 39 %,
+// jugée trop généreuse) — le prix est calculé à la création du paiement
+// (app/api/stripe/checkout), donc changer les chiffres ci-dessous suffit,
+// aucune fiche tarifaire à recréer chez Stripe.
 // ---------------------------------------------------------------------------
 export type BillingInterval = "monthly" | "yearly";
+const YEARLY_DISCOUNT = 0.15;
+function yearlyPriceFor(monthly: number): number {
+  return Math.round(monthly * 12 * (1 - YEARLY_DISCOUNT) * 100) / 100;
+}
 
 export const PLAN_PRICES: Record<PlanKey, { monthly: number; yearly: number }> = {
-  STARTER: { monthly: 19, yearly: 155.88 },
-  PRO: { monthly: 49, yearly: 359.88 },
-  STUDIO: { monthly: 97, yearly: 839.88 },
+  STARTER: { monthly: 19, yearly: yearlyPriceFor(19) },
+  PRO: { monthly: 49, yearly: yearlyPriceFor(49) },
+  STUDIO: { monthly: 97, yearly: yearlyPriceFor(97) },
 };
 
 // Plus forte réduction annuelle parmi les forfaits, en % (pour l'étiquette du
