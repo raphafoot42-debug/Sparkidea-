@@ -96,6 +96,7 @@ export default async function SettingsPage({
       const sub = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
       billing = {
         yearly: sub.items.data[0]?.price?.recurring?.interval === "year",
+        periodStartMs: sub.current_period_start * 1000,
         periodEndMs: sub.current_period_end * 1000,
         cancelScheduled: sub.cancel_at_period_end,
       };

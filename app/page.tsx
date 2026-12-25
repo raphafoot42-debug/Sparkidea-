@@ -7,6 +7,10 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { PricingPlans } from "@/components/PricingPlans";
+import type { BillingInterval, PlanKey } from "@/lib/plan-limits";
+import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
+import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
+import { TermsConsent, TERMS_REQUIRED_MESSAGE, TERMS_REQUIRED_MESSAGE_EN } from "@/components/TermsConsent";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { LangSwitch, useSiteLang } from "@/components/LangProvider";
 import { homeDict, type HomeDict } from "@/lib/i18n-home";
@@ -23,6 +27,137 @@ export default function HomePage() {
   const [heroImageUrl, setHeroImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Achat direct depuis la section tarifs de l'accueil (26/12, décidé avec
+  // Raphaël) : même logique que app/pricing/page.tsx (un visiteur qui choisit
+  // un forfait ici ne doit pas recliquer "Choisir" une deuxième fois sur
+  // /pricing — s'il n'a pas de compte, il va directement à l'inscription,
+  // qui reprend le paiement toute seule au retour).
+  const en = siteLang === "en";
+  const pcTermsMessage = en ? TERMS_REQUIRED_MESSAGE_EN : TERMS_REQUIRED_MESSAGE;
+  const [pcAcceptTerms, setPcAcceptTerms] = useState(false);
+  const [pcTermsHighlight, setPcTermsHighlight] = useState(false);
+  const [pcError, setPcError] = useState<string | null>(null);
+  const [pcLoadingPlan, setPcLoadingPlan] = useState<PlanKey | null>(null);
+  const [pcLoadingCustomEuros, setPcLoadingCustomEuros] = useState<number | null>(null);
+
+  async function handleChoosePricing(plan: PlanKey, interval: BillingInterval) {
+    if (!pcAcceptTerms) {
+      setPcTermsHighlight(true);
+      setPcError(pcTermsMessage);
+      return;
+    }
+    setPcLoadingPlan(plan);
+    setPcError(null);
+    try {
+      const raw = sessionStorage.getItem("spark_pending_schema");
+      const pending = raw ? JSON.parse(raw) : null;
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          plan,
+          interval,
+          acceptTerms: true,
+          ...(pending ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
+        }),
+      });
+      let data: { clientSecret?: string; error?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        // Réponse non-JSON : traité comme une erreur propre.
+      }
+      if (res.status === 401) {
+        try {
+          localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ plan, interval, terms: true, at: Date.now() }));
+        } catch {
+          // Stockage indisponible : il rechoisira son forfait après l'inscription.
+        }
+        window.location.href = "/signup";
+        return;
+      }
+      if (res.status === 503 && (data as { paymentsSoon?: boolean }).paymentsSoon) {
+        setPcError(en ? "Subscriptions aren't available yet." : "Les abonnements ne sont pas encore disponibles.");
+        return;
+      }
+      if (!res.ok || !data.clientSecret) {
+        setPcError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
+        return;
+      }
+      try {
+        sessionStorage.removeItem("spark_pending_schema");
+        sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+        sessionStorage.setItem("spark_checkout_interval", interval);
+      } catch {
+        // Stockage indisponible.
+      }
+      window.location.href = "/checkout";
+    } catch {
+      setPcError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+    } finally {
+      setPcLoadingPlan(null);
+    }
+  }
+
+  async function handleChooseCustomPricing(euros: number, interval: BillingInterval) {
+    if (!pcAcceptTerms) {
+      setPcTermsHighlight(true);
+      setPcError(pcTermsMessage);
+      return;
+    }
+    setPcLoadingCustomEuros(euros);
+    setPcError(null);
+    try {
+      const raw = sessionStorage.getItem("spark_pending_schema");
+      const pending = raw ? JSON.parse(raw) : null;
+      const res = await fetch("/api/stripe/checkout-custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: euros,
+          interval,
+          acceptTerms: true,
+          ...(pending ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
+        }),
+      });
+      let data: { clientSecret?: string; error?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        // Réponse non-JSON : traité comme une erreur propre.
+      }
+      if (res.status === 401) {
+        try {
+          localStorage.setItem(PENDING_CUSTOM_KEY, JSON.stringify({ amount: euros, interval, terms: true }));
+        } catch {
+          // Stockage indisponible : il rechoisira son montant après l'inscription.
+        }
+        window.location.href = "/signup";
+        return;
+      }
+      if (res.status === 503 && (data as { paymentsSoon?: boolean }).paymentsSoon) {
+        setPcError(en ? "Subscriptions aren't available yet." : "Les abonnements ne sont pas encore disponibles.");
+        return;
+      }
+      if (!res.ok || !data.clientSecret) {
+        setPcError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
+        return;
+      }
+      try {
+        sessionStorage.removeItem("spark_pending_schema");
+        sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+        sessionStorage.setItem("spark_checkout_interval", interval);
+      } catch {
+        // Stockage indisponible.
+      }
+      window.location.href = "/checkout";
+    } catch {
+      setPcError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+    } finally {
+      setPcLoadingCustomEuros(null);
+    }
+  }
 
   // Mode "questions" : une fois l'idée soumise, l'IA pose ses questions de
   // clarification une par une avant de générer le schéma final (décidé avec
@@ -863,16 +998,45 @@ export default function HomePage() {
         <h2 style={{ textAlign: "center", fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, marginBottom: 28 }}>
           {t.pricingTitle}
         </h2>
+        {pcError && (
+          <div
+            style={{
+              maxWidth: 560,
+              margin: "0 auto 18px",
+              padding: "10px 14px",
+              borderRadius: 10,
+              border: "1px solid rgba(var(--danger-rgb), 0.6)",
+              color: "var(--text)",
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            {pcError}
+          </div>
+        )}
+        <div style={{ maxWidth: 560, margin: "0 auto 22px" }}>
+          <TermsConsent
+            lang={en ? "en" : "fr"}
+            checked={pcAcceptTerms}
+            highlight={pcTermsHighlight}
+            onChange={(v) => {
+              setPcAcceptTerms(v);
+              if (v && pcError === pcTermsMessage) setPcError(null);
+            }}
+          />
+        </div>
         <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-          {/* 26/12, décidé avec Raphaël : un bouton "Choisir" sur chaque
-              forfait, même ici. Il mène vers /pricing (où se trouve la case
-              CGV, obligatoire avant de payer) plutôt que de dupliquer ici
-              toute la logique de paiement déjà écrite et testée sur cette
-              page — un seul endroit qui sait payer, pas deux à maintenir. */}
+          {/* 26/12, décidé avec Raphaël : achat direct depuis l'accueil (pas
+              de redirection vers /pricing qui obligerait à recliquer
+              "Choisir" une deuxième fois) — handleChoosePricing /
+              handleChooseCustomPricing ci-dessus font exactement ce que fait
+              /pricing (même API, même reprise après inscription). */}
           <PricingPlans
             mode="buy"
-            onChoose={(plan) => router.push(`/pricing?plan=${plan}`)}
-            onChooseCustom={() => router.push("/pricing")}
+            onChoose={(plan, interval) => handleChoosePricing(plan, interval)}
+            loadingPlan={pcLoadingPlan}
+            onChooseCustom={(euros, interval) => handleChooseCustomPricing(euros, interval)}
+            loadingCustomEuros={pcLoadingCustomEuros}
           />
         </div>
       </div>

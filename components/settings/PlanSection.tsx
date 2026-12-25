@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { getSettingsDict } from "@/lib/i18n";
 import { NEWS_RIGHTS, SPARK_CHAT_MODES } from "@/lib/plan-rights";
 import { CodeField, GroupTitle, Icon, RowButton, dateText, errorOf, eur, num, postJson, useEscape, type SettingsData, type T } from "./shared";
+import { ANNUAL_REFUND_WINDOW_DAYS } from "@/lib/refund";
 
 // Paramètres → Abonnement : le forfait, la carte, les factures et la
-// résiliation. La résiliation garde exactement la logique d'avant
-// (/api/stripe/cancel : code par e-mail, mensuel programmé, annuel remboursé).
+// résiliation (/api/stripe/cancel : code par e-mail, mensuel programmé,
+// annuel remboursé seulement dans les ANNUAL_REFUND_WINDOW_DAYS premiers
+// jours — voir lib/refund.ts — sinon même principe que le mensuel).
 
 type Card = { brand: string; last4: string; expMonth: number; expYear: number };
 type Invoice = { id: string; date: string; amountCents: number; label: string; pdf: string | null };
@@ -344,7 +346,9 @@ export function PlanSection({ data, t }: { data: SettingsData; t: T }) {
             <div className="st-pad" style={{ display: "grid", gap: 10 }}>
               <p className="st-note">
                 {data.billing?.yearly
-                  ? dict.cancelConfirmText
+                  ? Date.now() - data.billing.periodStartMs <= ANNUAL_REFUND_WINDOW_DAYS * 24 * 3600 * 1000
+                    ? dict.cancelConfirmText
+                    : dict.cancelConfirmYearlyLate.replace("{date}", dateText(data.billing.periodEndMs, lang, { year: true }))
                   : data.billing
                     ? dict.cancelConfirmMonthly.replace("{date}", dateText(data.billing.periodEndMs, lang, { year: true }))
                     : dict.cancelConfirmGeneric}

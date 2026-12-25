@@ -61,7 +61,7 @@ export type SettingsData = {
   monthlyTokens: number;
   maxProjects: number;
   yearlySavings: number | null;
-  billing: { yearly: boolean; periodEndMs: number; cancelScheduled: boolean } | null;
+  billing: { yearly: boolean; periodStartMs: number; periodEndMs: number; cancelScheduled: boolean } | null;
   hasSubscription: boolean;
   usage: { used: number; base: number; extra: number; resetsAt: string; monthEnd: string };
   packs: { list: PackPurchase[]; spentCents: number; ready: boolean };

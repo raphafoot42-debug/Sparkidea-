@@ -44,7 +44,9 @@ export const settingsDict = {
     cancelConfirmText:
       "Confirme la résiliation. Forfait annuel : tu es remboursé du temps non utilisé, moins un mois de forfait, et l'accès s'arrête maintenant.",
     cancelConfirmGeneric:
-      "Confirme la résiliation. Forfait mensuel : tu gardes ton forfait jusqu'à la fin du mois payé. Forfait annuel : l'accès s'arrête et tu es remboursé du temps non utilisé, moins un mois.",
+      "Confirme la résiliation. Forfait mensuel : tu gardes ton forfait jusqu'à la fin du mois payé. Forfait annuel : remboursé (moins un mois) dans les 7 premiers jours ; passé ce délai, l'accès continue jusqu'à la fin de l'année payée, sans remboursement.",
+    cancelConfirmYearlyLate:
+      "Confirme la résiliation. Le délai de remboursement de 7 jours est passé : aucun remboursement, mais tu gardes l'accès jusqu'au {date}, la fin de l'année déjà payée. Ensuite, plus aucun prélèvement.",
     cancelConfirmMonthly:
       "Confirme la résiliation. Tu gardes tout ton forfait jusqu'au {date}, la fin du mois déjà payé. Ensuite, plus aucun prélèvement.",
     scheduledTitle: "Résiliation programmée",
@@ -99,7 +101,9 @@ export const settingsDict = {
     cancelConfirmText:
       "Confirm cancellation. Annual plan: you're refunded for the unused time, minus one month of the plan, and access stops now.",
     cancelConfirmGeneric:
-      "Confirm cancellation. Monthly plan: you keep your plan until the end of the paid month. Annual plan: access ends and you're refunded for the unused time, minus one month.",
+      "Confirm cancellation. Monthly plan: you keep your plan until the end of the paid month. Annual plan: refunded (minus one month) within the first 7 days; after that, access continues until the end of the paid year, with no refund.",
+    cancelConfirmYearlyLate:
+      "Confirm cancellation. The 7-day refund window has passed: no refund, but you keep access until {date}, the end of the year you've already paid for. No further payments after that.",
     cancelConfirmMonthly:
       "Confirm cancellation. You keep your full plan until {date}, the end of the month you've already paid for. No further payments after that.",
     scheduledTitle: "Cancellation scheduled",
@@ -154,7 +158,9 @@ export const settingsDict = {
     cancelConfirmText:
       "解約を確認：年額プランは未使用期間分から1か月分を差し引いて返金され、アクセスは今すぐ終了します。",
     cancelConfirmGeneric:
-      "解約を確認：月額プランは支払い済みの月の終わりまで使えます。年額プランはアクセスが終了し、未使用期間分から1か月分を差し引いて返金されます。",
+      "解約を確認：月額プランは支払い済みの月の終わりまで使えます。年額プランは、申し込みから7日以内なら返金（1か月分を差し引く）、それを過ぎるとアクセスは支払い済みの年の終わりまで続き、返金はありません。",
+    cancelConfirmYearlyLate:
+      "解約を確認：7日間の返金期間は過ぎています。返金はありませんが、支払い済みの年の終わり（{date}）までアクセスできます。その後の請求はありません。",
     cancelConfirmMonthly:
       "解約を確認：支払い済みの月の終わり（{date}）まですべての機能を使えます。その後の請求はありません。",
     scheduledTitle: "解約予定",
@@ -209,7 +215,9 @@ export const settingsDict = {
     cancelConfirmText:
       "Подтверди отмену. Годовой тариф: возвращается неиспользованное время за вычетом одного месяца, доступ прекращается сразу.",
     cancelConfirmGeneric:
-      "Подтверди отмену. Месячный тариф: доступ сохраняется до конца оплаченного месяца. Годовой тариф: доступ прекращается, неиспользованное время возвращается за вычетом одного месяца.",
+      "Подтверди отмену. Месячный тариф: доступ сохраняется до конца оплаченного месяца. Годовой тариф: в первые 7 дней — возврат (за вычетом одного месяца), после — доступ сохраняется до конца оплаченного года, без возврата средств.",
+    cancelConfirmYearlyLate:
+      "Подтверди отмену. 7-дневный срок возврата истёк: возврата не будет, но доступ сохранится до {date} — конца уже оплаченного года. После этого списаний не будет.",
     cancelConfirmMonthly:
       "Подтверди отмену. Весь тариф остаётся у тебя до {date} — конца уже оплаченного месяца. После этого списаний не будет.",
     scheduledTitle: "Отмена запланирована",
