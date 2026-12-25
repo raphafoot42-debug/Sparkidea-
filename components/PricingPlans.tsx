@@ -15,6 +15,7 @@ import {
 } from "@/lib/plan-limits";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { persoPlansFor } from "@/lib/perso-plans";
+import { ANNUAL_REFUND_WINDOW_DAYS } from "@/lib/refund";
 
 // Une ligne qui finit par « : » (« Tout le forfait Pro, plus : ») est un
 // intitulé, pas un avantage : affichée sans coche.
@@ -193,9 +194,16 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                     ? `i.e. ${formatEuro(yearlyPerMonth(key))} / month · ${formatEuro(yearlySavings(key))} saved`
                     : `soit ${formatEuro(yearlyPerMonth(key))} / mois · ${formatEuro(yearlySavings(key))} économisés`
                   : en
-                    ? "No commitment, cancel anytime"
-                    : "Sans engagement, résiliable à tout moment"}
+                    ? "Billed monthly"
+                    : "Facturé chaque mois"}
               </div>
+              {yearly && (
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                  {en
+                    ? `Refundable within the first ${ANNUAL_REFUND_WINDOW_DAYS} days`
+                    : `Remboursable les ${ANNUAL_REFUND_WINDOW_DAYS} premiers jours`}
+                </div>
+              )}
 
               <ul
                 style={{
@@ -294,9 +302,16 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                     ? `i.e. ${formatEuro(plan.yearlyEuros / 12)} / month · ${formatEuro(plan.euros * 12 - plan.yearlyEuros)} saved`
                     : `soit ${formatEuro(plan.yearlyEuros / 12)} / mois · ${formatEuro(plan.euros * 12 - plan.yearlyEuros)} économisés`
                   : en
-                    ? "No commitment, cancel anytime"
-                    : "Sans engagement, résiliable à tout moment"}
+                    ? "Billed monthly"
+                    : "Facturé chaque mois"}
               </div>
+              {yearly && (
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                  {en
+                    ? `Refundable within the first ${ANNUAL_REFUND_WINDOW_DAYS} days`
+                    : `Remboursable les ${ANNUAL_REFUND_WINDOW_DAYS} premiers jours`}
+                </div>
+              )}
               <ul style={{ listStyle: "none", margin: "20px 0 22px", display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
                 {plan.features.map((f) => (
                   <Feature key={f} text={f} />
