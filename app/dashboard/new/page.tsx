@@ -16,7 +16,7 @@ export default async function NewIdeaPage() {
       <DrawerNav />
 
       <div style={{ position: "relative", zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", padding: "80px 20px 40px" }}>
-        <NewIdeaClient />
+        <NewIdeaClient language={user.language} />
       </div>
     </div>
   );

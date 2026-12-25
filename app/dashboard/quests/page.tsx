@@ -135,6 +135,7 @@ export default async function QuestsPage({
           foundDue={due}
           trial={isTrial}
           nextLocked={nextLocked}
+          language={user.language}
           actions={quests.map((q) => ({
             id: q.id,
             title: q.title,

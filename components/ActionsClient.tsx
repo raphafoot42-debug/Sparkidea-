@@ -38,17 +38,19 @@ type Props = {
   // suivantes apparaissent floutées, avec un forfait.
   trial?: boolean;
   nextLocked?: { title: string; track: "marketing" | "technique" }[];
+  language?: string | null;
 };
 
 const EMPTY: ActionData = { v: 2, why: "", minutes: 0, steps: [], links: [], ok: "", spark: "", effort: "medium", label: "", result: null };
 
 const TRACK: Record<string, string> = { marketing: "Marketing", technique: "Technique" };
 const FOUND_WHEN: Record<number, string> = { 2: "ce mois-ci", 3: "ces 2 semaines", 4: "cette semaine" };
+const FOUND_WHEN_EN: Record<number, string> = { 2: "this month", 3: "these 2 weeks", 4: "this week" };
 
-function askSpark(a: ActionItem) {
+function askSpark(a: ActionItem, en: boolean) {
   const marker = "PROMPT À UTILISER AVEC TON IA :";
   const i = a.detail.indexOf(marker);
-  const text = i === -1 ? `Aide-moi à faire cette action : « ${a.title} ».` : a.detail.slice(i + marker.length).trim().replace(/^"|"$/g, "");
+  const text = i === -1 ? (en ? `Help me do this action: "${a.title}".` : `Aide-moi à faire cette action : « ${a.title} ».`) : a.detail.slice(i + marker.length).trim().replace(/^"|"$/g, "");
   window.dispatchEvent(new CustomEvent("spark:ask-ai", { detail: text }));
 }
 
@@ -59,14 +61,14 @@ function guideParas(detail: string): string[] {
   return body.split(/\n+/).map((p) => p.trim()).filter(Boolean);
 }
 
-function whenDone(iso: string | null): string {
+function whenDone(iso: string | null, en: boolean): string {
   if (!iso) return "";
   const d = new Date(iso);
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  if (days <= 0) return "aujourd'hui";
-  if (days === 1) return "hier";
-  if (days < 7) return `il y a ${days} jours`;
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  if (days <= 0) return en ? "today" : "aujourd'hui";
+  if (days === 1) return en ? "yesterday" : "hier";
+  if (days < 7) return en ? `${days} days ago` : `il y a ${days} jours`;
+  return d.toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "short" });
 }
 
 const Spark = () => (
@@ -85,7 +87,8 @@ const Ext = () => (
   </svg>
 );
 
-export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, actions: initial, trial = false, nextLocked = [] }: Props) {
+export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, actions: initial, trial = false, nextLocked = [], language }: Props) {
+  const en = language === "en";
   const router = useRouter();
   const [actions, setActions] = useState(initial);
   const [filter, setFilter] = useState<"all" | "marketing" | "technique">("all");
@@ -143,7 +146,7 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
   async function post(url: string, body: object) {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || "Une erreur est survenue.");
+    if (!res.ok) throw new Error(json?.error || (en ? "Something went wrong." : "Une erreur est survenue."));
     return json;
   }
 
@@ -153,7 +156,7 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
       await post("/api/quests/complete", { questId: a.id });
       patch(a.id, (x) => ({ ...x, status: "DONE", completedAt: new Date().toISOString() }));
       setOpenId(null);
-      setToast("Action terminée");
+      setToast(en ? "Action completed" : "Action terminée");
       router.refresh();
     } catch (e) {
       setToast((e as Error).message);
@@ -190,7 +193,7 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
           status: x.status === "FOUND" ? "PENDING" : x.status,
           data: { ...(x.data ?? EMPTY), result },
         }));
-        setToast("Spark a terminé");
+        setToast(en ? "Spark is done" : "Spark a terminé");
       }
     } catch (e) {
       setToast((e as Error).message);
@@ -209,7 +212,7 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
       <button key={a.id} className="ac-tile" onClick={() => openSheet(a.id)}>
         <span className="ac-pill">
           {isFound ? <Spark /> : <span className="ac-dot" />}
-          {isFound ? d?.label || "Occasion" : TRACK[a.track]}
+          {isFound ? d?.label || (en ? "Opportunity" : "Occasion") : TRACK[a.track]}
         </span>
         <span className="ac-tt">{a.title}</span>
         <span className="ac-meta">
@@ -217,10 +220,10 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
           {running.has(a.id) ? (
             <span className="ac-pill">
               <span className="ac-spin sm" />
-              Spark travaille
+              {en ? "Spark is working" : "Spark travaille"}
             </span>
           ) : d?.result ? (
-            <span className="ac-pill">Fait par Spark</span>
+            <span className="ac-pill">{en ? "Done by Spark" : "Fait par Spark"}</span>
           ) : a.id === giftId && gift ? (
             <span className="ac-pill">
               <Spark />
@@ -239,27 +242,33 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
     <div className="ac">
       <style>{CSS}</style>
       <div className="ac-eyebrow">{projectTitle}</div>
-      <h1 className="ac-h1">Tes actions</h1>
+      <h1 className="ac-h1">{en ? "Your actions" : "Tes actions"}</h1>
       <p className="ac-lead">
         {trial
-          ? "3 actions tirées de ton plan, pour démarrer."
+          ? en
+            ? "3 actions from your plan, to get started."
+            : "3 actions tirées de ton plan, pour démarrer."
           : canSpark
-            ? "Spark te propose des actions. Il peut en faire certaines pour toi."
-            : "De nouvelles actions, chaque jour."}
+            ? en
+              ? "Spark suggests actions. It can do some of them for you."
+              : "Spark te propose des actions. Il peut en faire certaines pour toi."
+            : en
+              ? "New actions, every day."
+              : "De nouvelles actions, chaque jour."}
       </p>
 
       <div className="ac-stats">
-        <div className="ac-stat"><span>Faites</span><b>{done.length}</b></div>
-        <div className="ac-stat"><span>Du jour</span><b>{today.length}</b></div>
-        {canSpark && <div className="ac-stat"><span>Par Spark</span><b>{bySpark}</b></div>}
+        <div className="ac-stat"><span>{en ? "Done" : "Faites"}</span><b>{done.length}</b></div>
+        <div className="ac-stat"><span>{en ? "Today" : "Du jour"}</span><b>{today.length}</b></div>
+        {canSpark && <div className="ac-stat"><span>{en ? "By Spark" : "Par Spark"}</span><b>{bySpark}</b></div>}
       </div>
 
       <div className="ac-h2">
-        <b>Tes actions du jour</b>
+        <b>{en ? "Today's actions" : "Tes actions du jour"}</b>
         <div className="ac-seg">
           {(["all", "marketing", "technique"] as const).map((f) => (
             <button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
-              {f === "all" ? "Tout" : TRACK[f]}
+              {f === "all" ? (en ? "All" : "Tout") : TRACK[f]}
             </button>
           ))}
         </div>
@@ -280,7 +289,7 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
                     {n.title}
                   </span>
                   <span className="ac-meta">
-                    <span>Demain, avec Starter</span>
+                    <span>{en ? "Tomorrow, with Starter" : "Demain, avec Starter"}</span>
                   </span>
                 </a>
               ))}
@@ -288,16 +297,20 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
       ) : (
         <p className="ac-empty">
           {trial
-            ? "Tu as fait les actions de ton essai. Avec un forfait, de nouvelles actions chaque jour."
-            : "Tout est fait pour aujourd'hui. De nouvelles actions arrivent."}
+            ? en
+              ? "You've done your trial actions. With a plan, new actions every day."
+              : "Tu as fait les actions de ton essai. Avec un forfait, de nouvelles actions chaque jour."
+            : en
+              ? "Everything's done for today. New actions are coming."
+              : "Tout est fait pour aujourd'hui. De nouvelles actions arrivent."}
         </p>
       )}
 
       {canSpark && found.length > 0 && (
         <>
           <div className="ac-h2">
-            <b>Spark a trouvé pour toi</b>
-            <small>{FOUND_WHEN[level] ?? ""}</small>
+            <b>{en ? "Spark found this for you" : "Spark a trouvé pour toi"}</b>
+            <small>{(en ? FOUND_WHEN_EN : FOUND_WHEN)[level] ?? ""}</small>
           </div>
           <div className="ac-grid">{found.map((a) => tile(a, true))}</div>
         </>
@@ -306,20 +319,20 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
       {done.length > 0 && (
         <>
           <div className="ac-h2">
-            <b>Faites</b>
-            <small>{done.length} action{done.length > 1 ? "s" : ""}</small>
+            <b>{en ? "Done" : "Faites"}</b>
+            <small>{done.length} {en ? (done.length > 1 ? "actions" : "action") : `action${done.length > 1 ? "s" : ""}`}</small>
           </div>
           <div className="ac-list">
             {shownDone.map((a) => (
               <button key={a.id} className="ac-row" onClick={() => openSheet(a.id)}>
                 <span className="ac-ck"><Check /></span>
                 <span className="ac-rt">{a.title}</span>
-                <span className="ac-rd">{whenDone(a.completedAt)}</span>
+                <span className="ac-rd">{whenDone(a.completedAt, en)}</span>
               </button>
             ))}
             {done.length > 4 && (
               <button className="ac-more" onClick={() => setShowAllDone((v) => !v)}>
-                {showAllDone ? "Réduire" : `Voir les ${done.length - 4} autres`}
+                {showAllDone ? (en ? "Collapse" : "Réduire") : en ? `See ${done.length - 4} more` : `Voir les ${done.length - 4} autres`}
               </button>
             )}
           </div>
@@ -340,15 +353,16 @@ export function ActionsClient({ ideaId, projectTitle, level, gift, foundDue, act
               running={running.has(open.id)}
               busy={busy === open.id}
               showGuide={showGuide}
+              en={en}
               onGuide={() => setShowGuide((v) => !v)}
               onSpark={() => letSpark(open)}
               onDone={() => complete(open)}
-              onTake={() => setStatus(open, "PENDING", "Ajoutée à tes actions du jour")}
-              onUndo={() => setStatus(open, "PENDING", "Remise dans tes actions")}
-              onSkip={() => setStatus(open, "DISMISSED", open.status === "FOUND" ? "C'est noté" : "Spark te propose autre chose")}
+              onTake={() => setStatus(open, "PENDING", en ? "Added to your actions today" : "Ajoutée à tes actions du jour")}
+              onUndo={() => setStatus(open, "PENDING", en ? "Put back in your actions" : "Remise dans tes actions")}
+              onSkip={() => setStatus(open, "DISMISSED", open.status === "FOUND" ? (en ? "Got it" : "C'est noté") : en ? "Spark suggests something else" : "Spark te propose autre chose")}
               onAsk={() => {
                 setOpenId(null);
-                askSpark(open);
+                askSpark(open, en);
               }}
             />
           </div>
@@ -369,6 +383,7 @@ function Sheet(p: {
   running: boolean;
   busy: boolean;
   showGuide: boolean;
+  en: boolean;
   onGuide: () => void;
   onSpark: () => void;
   onDone: () => void;
@@ -377,7 +392,7 @@ function Sheet(p: {
   onSkip: () => void;
   onAsk: () => void;
 }) {
-  const { a, level } = p;
+  const { a, level, en } = p;
   const d = a.data;
   const isFound = a.status === "FOUND";
   const isDone = a.status === "DONE";
@@ -391,7 +406,7 @@ function Sheet(p: {
         <div className="ac-k">
           <span className="ac-pill">
             {isFound ? <Spark /> : <span className="ac-dot" />}
-            {isFound ? d?.label || "Occasion" : TRACK[a.track]}
+            {isFound ? d?.label || (en ? "Opportunity" : "Occasion") : TRACK[a.track]}
           </span>
           {d?.minutes ? <span>{minutesLabel(d.minutes)}</span> : null}
         </div>
@@ -402,7 +417,7 @@ function Sheet(p: {
       <div className="ac-body">
         {result && (
           <section>
-            <h4>Fait par Spark</h4>
+            <h4>{en ? "Done by Spark" : "Fait par Spark"}</h4>
             {result.summary && <p className="ac-sum">{result.summary}</p>}
             {result.items.length > 0 && (
               <div className="ac-res">
@@ -414,7 +429,7 @@ function Sheet(p: {
                         {it.sub && <span>{it.sub}</span>}
                       </span>
                       {it.status ? (
-                        <span className={`ac-st ${it.status}`}>{it.status === "yes" ? "Oui" : "Non"}</span>
+                        <span className={`ac-st ${it.status}`}>{it.status === "yes" ? (en ? "Yes" : "Oui") : en ? "No" : "Non"}</span>
                       ) : it.url ? (
                         <i>{domainOfUrl(it.url)} <Ext /></i>
                       ) : null}
@@ -431,14 +446,14 @@ function Sheet(p: {
             {result.next && <p className="ac-sum">{result.next}</p>}
             <div className="ac-note">
               <Spark />
-              <span>Ajouté à ton analyse.</span>
-              <a href={`/dashboard/analyse?idea=${p.ideaId}`}>Voir</a>
+              <span>{en ? "Added to your analysis." : "Ajouté à ton analyse."}</span>
+              <a href={`/dashboard/analyse?idea=${p.ideaId}`}>{en ? "View" : "Voir"}</a>
             </div>
           </section>
         )}
 
         <section>
-          <h4>Comment faire</h4>
+          <h4>{en ? "How to do it" : "Comment faire"}</h4>
           {d && d.steps.length > 0 ? (
             <>
               <ol className="ac-steps">
@@ -456,7 +471,7 @@ function Sheet(p: {
                     </div>
                   )}
                   <button className="ac-toggle" onClick={p.onGuide}>
-                    {p.showGuide ? "Réduire" : "Voir le guide complet"}
+                    {p.showGuide ? (en ? "Collapse" : "Réduire") : en ? "See the full guide" : "Voir le guide complet"}
                   </button>
                 </>
               )}
@@ -472,7 +487,7 @@ function Sheet(p: {
 
         {d && d.links.length > 0 && (
           <section>
-            <h4>Où aller</h4>
+            <h4>{en ? "Where to go" : "Où aller"}</h4>
             {d.links.map((l, i) => (
               <a key={i} className="ac-link" href={l.url} target="_blank" rel="noopener noreferrer">
                 <span>
@@ -487,7 +502,7 @@ function Sheet(p: {
 
         {d?.ok && (
           <section>
-            <h4>C&apos;est fait quand</h4>
+            <h4>{en ? "It's done when" : "C'est fait quand"}</h4>
             <div className="ac-box">{d.ok}</div>
           </section>
         )}
@@ -498,37 +513,41 @@ function Sheet(p: {
           <>
             <div className="ac-b wait">
               <span className="ac-spin" />
-              Spark s&apos;en occupe…
+              {en ? "Spark is on it…" : "Spark s'en occupe…"}
             </div>
-            <div className="ac-cost">Environ 1 minute. Tu peux fermer, il continue.</div>
+            <div className="ac-cost">{en ? "About 1 minute. You can close this, it keeps going." : "Environ 1 minute. Tu peux fermer, il continue."}</div>
           </>
         ) : isDone ? (
           <div className="ac-btns">
-            <button className="ac-b" disabled={p.busy} onClick={p.onUndo}>Remettre à faire</button>
-            <button className="ac-b" onClick={p.onAsk}>Demander à Spark</button>
+            <button className="ac-b" disabled={p.busy} onClick={p.onUndo}>{en ? "Put back as to-do" : "Remettre à faire"}</button>
+            <button className="ac-b" onClick={p.onAsk}>{en ? "Ask Spark" : "Demander à Spark"}</button>
           </div>
         ) : (
           <>
             <div className="ac-btns">
               {sparkAllowed && (
-                <button className="ac-b main" onClick={p.onSpark}>Laisser Spark faire</button>
+                <button className="ac-b main" onClick={p.onSpark}>{en ? "Let Spark do it" : "Laisser Spark faire"}</button>
               )}
               {isFound ? (
-                <button className={`ac-b${sparkAllowed ? "" : " main"}`} disabled={p.busy} onClick={p.onTake}>Je m&apos;en occupe</button>
+                <button className={`ac-b${sparkAllowed ? "" : " main"}`} disabled={p.busy} onClick={p.onTake}>{en ? "I'll take it" : "Je m'en occupe"}</button>
               ) : (
-                <button className={`ac-b${sparkAllowed ? "" : " main"}`} disabled={p.busy} onClick={p.onDone}>C&apos;est fait</button>
+                <button className={`ac-b${sparkAllowed ? "" : " main"}`} disabled={p.busy} onClick={p.onDone}>{en ? "Done" : "C'est fait"}</button>
               )}
-              <button className="ac-b" onClick={p.onAsk}>Demander à Spark</button>
+              <button className="ac-b" onClick={p.onAsk}>{en ? "Ask Spark" : "Demander à Spark"}</button>
             </div>
             {sparkAllowed && (
               <div className="ac-cost">
                 {p.isGift
-                  ? `${p.giftLabel} · ne compte pas dans tes tokens`
-                  : `${d?.spark || "Spark fait cette action pour toi"} · environ ${formatTokens(EFFORT_TOKENS[d?.effort ?? "medium"])} tokens`}
+                  ? en
+                    ? `${p.giftLabel} · doesn't count toward your tokens`
+                    : `${p.giftLabel} · ne compte pas dans tes tokens`
+                  : en
+                    ? `${d?.spark || "Spark does this action for you"} · about ${formatTokens(EFFORT_TOKENS[d?.effort ?? "medium"])} tokens`
+                    : `${d?.spark || "Spark fait cette action pour toi"} · environ ${formatTokens(EFFORT_TOKENS[d?.effort ?? "medium"])} tokens`}
               </div>
             )}
             <button className="ac-skip" disabled={p.busy} onClick={p.onSkip}>
-              {isFound ? "Pas intéressé" : "Pas pour moi, propose autre chose"}
+              {isFound ? (en ? "Not interested" : "Pas intéressé") : en ? "Not for me, suggest something else" : "Pas pour moi, propose autre chose"}
             </button>
           </>
         )}
