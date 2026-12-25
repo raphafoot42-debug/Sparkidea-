@@ -6,6 +6,7 @@ import { PricingPlans } from "@/components/PricingPlans";
 import type { BillingInterval, PlanKey } from "@/lib/plan-limits";
 import { TRIAL_REFUSED_MESSAGE } from "@/lib/trial-guard-messages";
 import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
+import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
 import { TRIAL_DURATION_DAYS } from "@/lib/trial";
 import { TermsConsent, TERMS_REQUIRED_MESSAGE, TERMS_REQUIRED_MESSAGE_EN } from "@/components/TermsConsent";
 import { useSiteLang } from "@/components/LangProvider";
@@ -14,6 +15,7 @@ export default function PricingPage() {
   const en = useSiteLang() === "en";
   const termsMessage = en ? TERMS_REQUIRED_MESSAGE_EN : TERMS_REQUIRED_MESSAGE;
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
+  const [loadingCustomEuros, setLoadingCustomEuros] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [trialUsed, setTrialUsed] = useState(false);
   const [refundNotice, setRefundNotice] = useState<string | null>(null);
@@ -146,6 +148,78 @@ export default function PricingPage() {
     }
   }
 
+  // Achat direct des formules perso Veille/VIP (26/12), au montant préréglé
+  // de la carte — même logique que handleChoose, mais vers checkout-custom.
+  async function handleChooseCustom(euros: number, interval: BillingInterval) {
+    if (!acceptTerms) {
+      setTermsHighlight(true);
+      setError(termsMessage);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setLoadingCustomEuros(euros);
+    setError(null);
+
+    try {
+      const raw = sessionStorage.getItem("spark_pending_schema");
+      const pending = raw ? JSON.parse(raw) : null;
+
+      const res = await fetch("/api/stripe/checkout-custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: euros,
+          interval,
+          acceptTerms: true,
+          ...(pending ? { pendingIdea: { rawInput: pending.rawInput, schemaData: pending.schema, sealed: pending.sealed ?? null } } : {}),
+        }),
+      });
+
+      let data: { clientSecret?: string; error?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        // Réponse non-JSON (page d'erreur générique) : traité comme une erreur propre.
+      }
+      if (res.status === 401) {
+        try {
+          localStorage.setItem(PENDING_CUSTOM_KEY, JSON.stringify({ amount: euros, interval, terms: true }));
+        } catch {
+          // Stockage indisponible : il rechoisira son montant après l'inscription.
+        }
+        window.location.href = "/signup";
+        return;
+      }
+      if (res.status === 503 && (data as { paymentsSoon?: boolean }).paymentsSoon) {
+        setPaymentsSoon(true);
+        setError(null);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (!res.ok || !data.clientSecret) {
+        setError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      try {
+        sessionStorage.removeItem("spark_pending_schema");
+      } catch {
+        // Stockage indisponible.
+      }
+      try {
+        sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+      } catch {
+        // Stockage indisponible.
+      }
+      window.location.href = "/checkout";
+    } catch {
+      setError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setLoadingCustomEuros(null);
+    }
+  }
 
   // Reprise du paiement après inscription ou connexion (?resume=1).
   useEffect(() => {
@@ -159,6 +233,18 @@ export default function PricingPage() {
       const fresh = typeof pending.at === "number" && Date.now() - pending.at < 2 * 60 * 60 * 1000;
       if (pending.terms) setAcceptTerms(true);
       if (pending.plan && pending.interval && fresh) handleChoose(pending.plan, pending.interval, !!pending.terms);
+    } catch {
+      // Rien à reprendre.
+    }
+    // Reprise d'un achat direct Veille/VIP (26/12) : même principe, pour
+    // PENDING_CUSTOM_KEY (posé par handleChooseCustom ci-dessus).
+    try {
+      const rawCustom = localStorage.getItem(PENDING_CUSTOM_KEY);
+      localStorage.removeItem(PENDING_CUSTOM_KEY);
+      if (!rawCustom) return;
+      const pendingCustom = JSON.parse(rawCustom) as { amount?: number; interval?: BillingInterval; terms?: boolean };
+      if (pendingCustom.terms) setAcceptTerms(true);
+      if (pendingCustom.amount && pendingCustom.interval) handleChooseCustom(pendingCustom.amount, pendingCustom.interval);
     } catch {
       // Rien à reprendre.
     }
@@ -292,7 +378,13 @@ export default function PricingPage() {
       </div>
 
       <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 1000 }}>
-        <PricingPlans mode="buy" onChoose={(p, i) => handleChoose(p, i)} loadingPlan={loadingPlan} />
+        <PricingPlans
+          mode="buy"
+          onChoose={(p, i) => handleChoose(p, i)}
+          loadingPlan={loadingPlan}
+          onChooseCustom={(euros, i) => handleChooseCustom(euros, i)}
+          loadingCustomEuros={loadingCustomEuros}
+        />
       </div>
 
     </div>

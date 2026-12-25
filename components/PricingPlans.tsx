@@ -45,6 +45,12 @@ type Props = {
   mode: "buy" | "display";
   onChoose?: (plan: PlanKey, interval: BillingInterval) => void;
   loadingPlan?: PlanKey | null;
+  // Achat direct des formules perso (Veille, VIP), au montant préréglé de la
+  // carte — sans passer par le composeur de /sur-mesure (26/12, décidé avec
+  // Raphaël : les 5 formules doivent toutes acheter directement ; composer
+  // son propre montant reste possible via le lien tout en bas de la page).
+  onChooseCustom?: (euros: number, interval: BillingInterval) => void;
+  loadingCustomEuros?: number | null;
 };
 
 const ORDER: PlanKey[] = ["STARTER", "PRO", "STUDIO"];
@@ -52,7 +58,7 @@ const ORDER: PlanKey[] = ["STARTER", "PRO", "STUDIO"];
 // Les prix, limites et listes de fonctionnalités viennent tous de
 // lib/plan-limits.ts : ce composant n'a aucun chiffre en dur, donc la page
 // d'accueil et /pricing ne peuvent plus diverger l'une de l'autre.
-export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
+export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCustom, loadingCustomEuros = null }: Props) {
   const [billing, setBilling] = useState<BillingInterval>("monthly");
   // « Passer à l'annuel » depuis Paramètres (26/12) : /pricing?billing=yearly.
   useEffect(() => {
@@ -296,9 +302,20 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null }: Props) {
                   <Feature key={f} text={f} />
                 ))}
               </ul>
-              <Link href={`/sur-mesure?euros=${plan.euros}`} className="btn-secondary" style={{ display: "block", width: "100%", textAlign: "center" }}>
-                {en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
-              </Link>
+              {mode === "buy" && onChooseCustom ? (
+                <button
+                  onClick={() => onChooseCustom(plan.euros, billing)}
+                  disabled={loadingCustomEuros !== null}
+                  className="btn-secondary"
+                  style={{ width: "100%" }}
+                >
+                  {loadingCustomEuros === plan.euros ? "..." : en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
+                </button>
+              ) : (
+                <Link href={`/sur-mesure?euros=${plan.euros}`} className="btn-secondary" style={{ display: "block", width: "100%", textAlign: "center" }}>
+                  {en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
+                </Link>
+              )}
             </div>
           );
         })}

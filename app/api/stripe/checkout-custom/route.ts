@@ -91,6 +91,10 @@ export async function POST(req: NextRequest) {
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      // Intégré (26/12) : même principe que app/api/stripe/checkout, le
+      // client reste sur Spark Idea (app/checkout/page.tsx), jamais redirigé
+      // vers checkout.stripe.com.
+      ui_mode: "embedded",
       // Carte uniquement : paiement confirmé tout de suite, jamais de
       // prélèvement différé qui laisserait le compte inactif.
       payment_method_types: ["card"],
@@ -109,8 +113,7 @@ export async function POST(req: NextRequest) {
           },
         },
       ],
-      success_url: `${baseUrl}/dashboard?payment=success`,
-      cancel_url: `${baseUrl}/sur-mesure?payment=canceled`,
+      return_url: `${baseUrl}/dashboard?payment=success`,
       metadata: {
         userId: user.id,
         // Preuve de l'accord exprès (CGV + renonciation à la rétractation).
@@ -132,7 +135,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ url: session.url });
+    return NextResponse.json({ clientSecret: session.client_secret });
   } catch (err) {
     console.error("[stripe/checkout-custom] Erreur Stripe :", err);
     return NextResponse.json({ error: "Le paiement n'a pas pu démarrer, réessaie dans un instant." }, { status: 500 });

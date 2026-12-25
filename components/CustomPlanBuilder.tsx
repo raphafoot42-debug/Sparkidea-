@@ -116,7 +116,7 @@ export function CustomPlanBuilder() {
         return;
       }
 
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string; paymentsSoon?: boolean };
+      const data = (await res.json().catch(() => ({}))) as { clientSecret?: string; error?: string; paymentsSoon?: boolean };
       if (data.paymentsSoon) {
         try {
           localStorage.removeItem(PENDING_CUSTOM_KEY);
@@ -124,7 +124,7 @@ export function CustomPlanBuilder() {
           // Stockage indisponible.
         }
       }
-      if (!res.ok || !data.url) {
+      if (!res.ok || !data.clientSecret) {
         setError(data.error ?? "Impossible de démarrer le paiement, réessaie dans un instant.");
         return;
       }
@@ -134,7 +134,14 @@ export function CustomPlanBuilder() {
       } catch {
         // Stockage indisponible.
       }
-      window.location.href = data.url;
+      // Paiement intégré (26/12) : on garde le secret le temps de la
+      // navigation vers /checkout, qui affiche le formulaire Stripe.
+      try {
+        sessionStorage.setItem("spark_checkout_secret", data.clientSecret);
+      } catch {
+        // Stockage indisponible.
+      }
+      window.location.href = "/checkout";
     } catch {
       setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
     } finally {
