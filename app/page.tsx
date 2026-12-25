@@ -41,10 +41,18 @@ export default function HomePage() {
   const [pcLoadingPlan, setPcLoadingPlan] = useState<PlanKey | null>(null);
   const [pcLoadingCustomEuros, setPcLoadingCustomEuros] = useState<number | null>(null);
 
+  // 26/12 : l'erreur s'affiche en haut de la SECTION tarifs (#tarifs), pas en
+  // haut de la page — sans ce scroll, un visiteur déjà loin dans la liste
+  // des forfaits ne la voyait jamais et croyait le bouton mort.
+  function scrollToPricingSection() {
+    document.getElementById("tarifs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function handleChoosePricing(plan: PlanKey, interval: BillingInterval) {
     if (!pcAcceptTerms) {
       setPcTermsHighlight(true);
       setPcError(pcTermsMessage);
+      scrollToPricingSection();
       return;
     }
     setPcLoadingPlan(plan);
@@ -79,10 +87,12 @@ export default function HomePage() {
       }
       if (res.status === 503 && (data as { paymentsSoon?: boolean }).paymentsSoon) {
         setPcError(en ? "Subscriptions aren't available yet." : "Les abonnements ne sont pas encore disponibles.");
+        scrollToPricingSection();
         return;
       }
       if (!res.ok || !data.clientSecret) {
         setPcError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
+        scrollToPricingSection();
         return;
       }
       try {
@@ -95,6 +105,7 @@ export default function HomePage() {
       window.location.href = "/checkout";
     } catch {
       setPcError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      scrollToPricingSection();
     } finally {
       setPcLoadingPlan(null);
     }
@@ -104,6 +115,7 @@ export default function HomePage() {
     if (!pcAcceptTerms) {
       setPcTermsHighlight(true);
       setPcError(pcTermsMessage);
+      scrollToPricingSection();
       return;
     }
     setPcLoadingCustomEuros(euros);
@@ -138,10 +150,12 @@ export default function HomePage() {
       }
       if (res.status === 503 && (data as { paymentsSoon?: boolean }).paymentsSoon) {
         setPcError(en ? "Subscriptions aren't available yet." : "Les abonnements ne sont pas encore disponibles.");
+        scrollToPricingSection();
         return;
       }
       if (!res.ok || !data.clientSecret) {
         setPcError(data.error ?? (en ? "Couldn't start the payment, please try again in a moment." : "Impossible de démarrer le paiement, réessaie dans un instant."));
+        scrollToPricingSection();
         return;
       }
       try {
@@ -154,6 +168,7 @@ export default function HomePage() {
       window.location.href = "/checkout";
     } catch {
       setPcError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      scrollToPricingSection();
     } finally {
       setPcLoadingCustomEuros(null);
     }
