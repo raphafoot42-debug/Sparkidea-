@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSiteLang } from "./LangProvider";
 
 // Petit bouton flottant ↑ / ↓ (en bas à droite) pour monter ou descendre
 // d'un écran sans molette. Il n'apparaît que si la page défile, quand on
 // fait défiler ou qu'on approche la souris du bord droit, puis s'efface.
 export function ScrollFab() {
+  const en = useSiteLang() === "en";
   const [visible, setVisible] = useState(false);
   const [scrollable, setScrollable] = useState(false);
 
@@ -40,13 +42,13 @@ export function ScrollFab() {
 
   return (
     <div className={`sfab${visible ? " on" : ""}`} onMouseEnter={() => setVisible(true)}>
-      <button type="button" aria-label="Remonter" onClick={() => step(-1)}>
+      <button type="button" aria-label={en ? "Scroll up" : "Remonter"} onClick={() => step(-1)}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 15l6-6 6 6" />
         </svg>
       </button>
       <span />
-      <button type="button" aria-label="Descendre" onClick={() => step(1)}>
+      <button type="button" aria-label={en ? "Scroll down" : "Descendre"} onClick={() => step(1)}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 9l6 6 6-6" />
         </svg>

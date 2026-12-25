@@ -1284,7 +1284,7 @@ export function SparkWorkspace({
             )}
           </div>
           {canScrollList && (
-            <button className="sw-scrolldown" title="Descendre" onClick={() => listRef.current?.scrollBy({ top: 320, behavior: "smooth" })}>
+            <button className="sw-scrolldown" title={tr("Descendre", "Scroll down")} onClick={() => listRef.current?.scrollBy({ top: 320, behavior: "smooth" })}>
               <Icon d={I.chevD} size={14} />
             </button>
           )}
