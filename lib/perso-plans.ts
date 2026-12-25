@@ -1,5 +1,6 @@
 import { customMaxIdeas, customTokensPerMonth, CUSTOM_ANNUAL_PAID_MONTHS } from "./custom-plan";
 import { tokensPerMonthLabel, tokensPerMonthLabelEn } from "./plan-limits";
+import { SPARK_DAILY } from "./action-types";
 
 // ---------------------------------------------------------------------------
 // Formules perso (23/12, Raphaël) : Veille et VIP, affichées à côté des 3
@@ -35,6 +36,7 @@ function plans(lang: "fr" | "en"): PersoPlan[] {
       features: en
         ? [
             "Everything in Élite, plus:",
+            `Spark can do your quests for you, up to ${SPARK_DAILY[3]} a day (vs ${SPARK_DAILY[2]} on Élite) — if you let it, you barely have to lift a finger`,
             "Automatic weekly watch of your competition, from the official business register",
             "Email alerts, even if you don't log in: new competitor nearby, new rule, new grant or obligation that concerns you",
             "Business plan with local and regional grants, and planned versus actual compared",
@@ -45,6 +47,7 @@ function plans(lang: "fr" | "en"): PersoPlan[] {
           ]
         : [
             "Tout le forfait Élite, plus :",
+            `Spark peut faire tes quêtes à ta place, jusqu'à ${SPARK_DAILY[3]} par jour (contre ${SPARK_DAILY[2]} en Élite) : si tu le laisses faire, tu n'as presque plus rien à faire toi-même`,
             "Veille de ta concurrence chaque semaine, automatique, depuis l'annuaire officiel des entreprises",
             "Alertes par e-mail, même sans te connecter : nouveau concurrent près de chez toi, nouvelle règle, nouvelle aide ou obligation qui te concerne",
             "Business plan avec les aides locales et régionales, et ton prévu comparé à ton réel",
