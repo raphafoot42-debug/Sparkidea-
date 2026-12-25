@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/LegalLayout";
-import { LEGAL_INFO, contactLine } from "@/lib/legal-info";
+import { LEGAL_INFO, contactLine, responsiblePartyLine } from "@/lib/legal-info";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité — Spark Idea",
@@ -14,7 +14,7 @@ export default function ConfidentialitePage() {
       sections={[
         {
           title: "Responsable du traitement",
-          paragraphs: [`${LEGAL_INFO.editorName}, ${LEGAL_INFO.address}. Contact : ${contactLine()}.`],
+          paragraphs: [`${responsiblePartyLine()}. Contact : ${contactLine()}.`],
         },
         {
           title: "Données collectées",
@@ -43,7 +43,7 @@ export default function ConfidentialitePage() {
         {
           title: "Prestataires (sous-traitants)",
           paragraphs: [
-            "Vercel (hébergement du site), Supabase (base de données), Stripe (paiement), Anthropic (génération des analyses et réponses de Spark), ainsi que le prestataire d'envoi d'emails.",
+            "Vercel (hébergement du site), Supabase (base de données), Stripe (paiement), Resend (envoi d'emails), Anthropic (génération des analyses et réponses de Spark).",
             "Certains de ces prestataires sont situés aux États-Unis. Les transferts sont encadrés par les garanties prévues par le RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis).",
             "Le contenu de ton projet est transmis à Anthropic uniquement pour générer tes analyses et réponses.",
           ],

@@ -12,7 +12,7 @@ const PENDING = "en cours d'enregistrement";
 export const LEGAL_INFO = {
   siteName: "Spark Idea",
   siteUrl: process.env.NEXT_PUBLIC_BASE_URL || "https://spark-idea-two.vercel.app",
-  editorName: "Spark Idea (éditeur individuel, immatriculation " + PENDING + ")",
+  editorName: "Spark Idea",
   legalStatus: PENDING,
   siret: PENDING,
   address: PENDING,
@@ -38,4 +38,10 @@ export function contactLine(): string {
   return LEGAL_INFO.contactEmail
     ? LEGAL_INFO.contactEmail
     : "via la page Contact du site";
+}
+
+// N'affiche l'adresse que si l'immatriculation est faite : tant qu'elle est
+// en cours, on ne montre rien plutôt qu'une mention "en cours" visible.
+export function responsiblePartyLine(): string {
+  return isLegalIdentityPending() ? LEGAL_INFO.editorName : `${LEGAL_INFO.editorName}, ${LEGAL_INFO.address}`;
 }

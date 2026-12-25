@@ -16,10 +16,6 @@ export default function MentionsLegalesPage() {
           title: "Éditeur du site",
           paragraphs: [
             `${LEGAL_INFO.siteName} (${LEGAL_INFO.siteUrl}) est édité par : ${LEGAL_INFO.editorName}.`,
-            `Statut : ${LEGAL_INFO.legalStatus}.`,
-            `SIRET : ${LEGAL_INFO.siret}.`,
-            `Adresse : ${LEGAL_INFO.address}.`,
-            `TVA : ${LEGAL_INFO.vatNumber}.`,
             `Contact : ${contactLine()}.`,
           ],
         },
