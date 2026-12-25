@@ -14,6 +14,7 @@ import { EVENT_LABELS, readFigures } from "@/lib/market-types";
 import type { MarketRights } from "@/lib/market-watch";
 import {
   THREAT_LABEL,
+  THREAT_LABEL_EN,
   initialsOf,
   kmLabel,
   rankCompetitors,
@@ -24,6 +25,7 @@ import {
   type Threat,
 } from "@/lib/market-threat";
 import { CompetitorMap, type MapPoint } from "@/components/CompetitorMap";
+import { useSiteLang } from "./LangProvider";
 
 // ---------------------------------------------------------------------------
 // Espace « Concurrence » : qui est installé autour du projet, à quelle
@@ -40,14 +42,20 @@ const SHORT_EVENT: Record<string, string> = {
   vente: "Fonds vendu ou racheté",
   radiation: "Radiée",
 };
+const SHORT_EVENT_EN: Record<string, string> = {
+  collective: "In difficulty",
+  conciliation: "In difficulty",
+  vente: "Business sold",
+  radiation: "Deregistered",
+};
 type Chip = "menace" | "proches" | "nouvelles" | "annonce";
 const PLAN_NAMES = ["Starter", "Pro", "Élite", "Veille", "VIP"];
 
-function fr(n: number): string {
-  return n.toLocaleString("fr-FR");
+function fr(n: number, en?: boolean): string {
+  return n.toLocaleString(en ? "en-GB" : "fr-FR");
 }
-function dateFr(iso: string): string {
-  return new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+function dateFr(iso: string, en?: boolean): string {
+  return new Date(iso).toLocaleDateString(en ? "en-GB" : "fr-FR", { timeZone: "Europe/Paris" });
 }
 function officialUrl(siret: string): string {
   return `https://annuaire-entreprises.data.gouv.fr/etablissement/${siret}`;
@@ -68,13 +76,13 @@ function photoUrl(name: string): string {
   return `/api/market/photo?n=${encodeURIComponent(name)}`;
 }
 
-async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
+async function post<T>(url: string, body: unknown, en?: boolean): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     return { ok: res.ok, status: res.status, data };
   } catch {
-    return { ok: false, status: 0, data: { error: "Connexion impossible. Réessaie dans un instant." } as T & { error?: string } };
+    return { ok: false, status: 0, data: { error: en ? "Can't connect. Try again in a moment." : "Connexion impossible. Réessaie dans un instant." } as T & { error?: string } };
   }
 }
 
@@ -109,26 +117,28 @@ function Icon({ d, size = 16 }: { d: string; size?: number }) {
 }
 
 function Stars({ rating, count }: { rating: number; count: number | null }) {
+  const en = useSiteLang() === "en";
   const pct = Math.max(0, Math.min(100, (rating / 5) * 100));
   return (
-    <span className="cs-stars" title={`${rating.toLocaleString("fr-FR")} sur 5`}>
-      <b>{rating.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>
+    <span className="cs-stars" title={en ? `${rating.toLocaleString("en-GB")} out of 5` : `${rating.toLocaleString("fr-FR")} sur 5`}>
+      <b>{rating.toLocaleString(en ? "en-GB" : "fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>
       <span className="cs-st">
         <span className="cs-st-bg">★★★★★</span>
         <span className="cs-st-fg" style={{ width: `${pct}%` }}>
           ★★★★★
         </span>
       </span>
-      {count !== null && <span className="cs-cnt">({fr(count)})</span>}
+      {count !== null && <span className="cs-cnt">({fr(count, en)})</span>}
     </span>
   );
 }
 
 function ThreatDot({ t }: { t: Threat }) {
+  const en = useSiteLang() === "en";
   return (
     <span className="cs-threat">
       <i style={{ background: THREAT_COLOR[t] }} />
-      {THREAT_LABEL[t]}
+      {en ? THREAT_LABEL_EN[t] : THREAT_LABEL[t]}
     </span>
   );
 }
@@ -167,6 +177,7 @@ export function CompetitionSpace({
   // Essai : nombre réel de concurrents à moins de 1 km (seuls 3 sont envoyés).
   trialNear?: number | null;
 }) {
+  const en = useSiteLang() === "en";
   const [market, setMarket] = useState<MarketScan | null>(initialMarket);
   const [nextAt, setNextAt] = useState<string | null>(initialNextRefreshAt);
   const [loading, setLoading] = useState(false);
@@ -181,17 +192,17 @@ export function CompetitionSpace({
 
   const ranked = useMemo(() => rankCompetitors(market), [market]);
   const ref = useMemo(() => referencePoint(market), [market]);
-  const refLabel = market?.home ? "Ton local" : market ? `Centre de ${market.city}` : "";
+  const refLabel = market?.home ? (en ? "Your location" : "Ton local") : market ? (en ? `Center of ${market.city}` : `Centre de ${market.city}`) : "";
 
   // --- recherche / veille -------------------------------------------------
   const refresh = useCallback(
     async (auto: boolean) => {
       setLoading(true);
       if (!auto) setMessage(null);
-      const { ok, data } = await post<{ market?: MarketScan; nextRefreshAt?: string }>("/api/market/refresh", { ideaId });
+      const { ok, data } = await post<{ market?: MarketScan; nextRefreshAt?: string }>("/api/market/refresh", { ideaId }, en);
       setLoading(false);
       if (!ok || !data.market) {
-        if (!auto) setMessage(data.error ?? "La recherche a échoué, réessaie dans un instant.");
+        if (!auto) setMessage(data.error ?? (en ? "The search failed, try again in a moment." : "La recherche a échoué, réessaie dans un instant."));
         if (data.nextRefreshAt) setNextAt(data.nextRefreshAt);
         return;
       }
@@ -201,13 +212,17 @@ export function CompetitionSpace({
       const n = data.market.newSirets?.length ?? 0;
       if (data.market.previousFetchedAt) {
         setMessage(
-          n > 0
-            ? `${n} nouvelle${n > 1 ? "s" : ""} entreprise${n > 1 ? "s" : ""} depuis le ${dateFr(data.market.previousFetchedAt)}.`
-            : `Liste à jour : aucune nouvelle ouverture depuis le ${dateFr(data.market.previousFetchedAt)}.`
+          en
+            ? n > 0
+              ? `${n} new business${n > 1 ? "es" : ""} since ${dateFr(data.market.previousFetchedAt, true)}.`
+              : `List up to date: no new opening since ${dateFr(data.market.previousFetchedAt, true)}.`
+            : n > 0
+              ? `${n} nouvelle${n > 1 ? "s" : ""} entreprise${n > 1 ? "s" : ""} depuis le ${dateFr(data.market.previousFetchedAt)}.`
+              : `Liste à jour : aucune nouvelle ouverture depuis le ${dateFr(data.market.previousFetchedAt)}.`
         );
       }
     },
-    [ideaId, rights.refreshEveryDays]
+    [ideaId, rights.refreshEveryDays, en]
   );
 
   // Première recherche, ou mise à jour quand c'est le moment : toute seule.
@@ -268,9 +283,11 @@ export function CompetitionSpace({
   const eventCount = level >= 1 ? market?.events?.length ?? 0 : lockedEvents;
 
   const watchLine = isTrial
-    ? "Essai gratuit : la liste de départ, sans mise à jour automatique."
+    ? en
+      ? "Free trial: the starting list, with no automatic update."
+      : "Essai gratuit : la liste de départ, sans mise à jour automatique."
     : rights.label
-      ? `${rights.label}${nextAt ? ` · prochaine le ${dateFr(nextAt)}` : ""}`
+      ? `${rights.label}${nextAt ? (en ? ` · next on ${dateFr(nextAt, true)}` : ` · prochaine le ${dateFr(nextAt)}`) : ""}`
       : null;
 
   const mapPoints: MapPoint[] = useMemo(
@@ -286,16 +303,18 @@ export function CompetitionSpace({
     return (
       <div className="cs">
         <div className="cs-head">
-          <div className="cs-kicker">Concurrence réelle · {projectTitle}</div>
-          <h1>Concurrents autour de toi</h1>
+          <div className="cs-kicker">{en ? "Real competition" : "Concurrence réelle"} · {projectTitle}</div>
+          <h1>{en ? "Competitors around you" : "Concurrents autour de toi"}</h1>
           <p className="cs-sub">
             {loading
-              ? "Recherche dans l'annuaire officiel des entreprises… (quelques secondes)"
-              : message ?? "Aucune recherche pour l'instant."}
+              ? en
+                ? "Searching the official business register… (a few seconds)"
+                : "Recherche dans l'annuaire officiel des entreprises… (quelques secondes)"
+              : message ?? (en ? "No search yet." : "Aucune recherche pour l'instant.")}
           </p>
           {!loading && (
             <button className="btn-primary" onClick={() => void refresh(false)}>
-              Lancer la recherche
+              {en ? "Start the search" : "Lancer la recherche"}
             </button>
           )}
         </div>
@@ -308,15 +327,17 @@ export function CompetitionSpace({
     <div className="cs">
       {/* En-tête */}
       <div className="cs-head">
-        <div className="cs-kicker">Concurrence réelle · {projectTitle}</div>
-        <h1>Concurrents autour de toi</h1>
+        <div className="cs-kicker">{en ? "Real competition" : "Concurrence réelle"} · {projectTitle}</div>
+        <h1>{en ? "Competitors around you" : "Concurrents autour de toi"}</h1>
         <p className="cs-sub">
-          Les entreprises de ton activité déclarées à {market.city}, classées de la plus menaçante à la moins menaçante pour ton projet.
+          {en
+            ? `Businesses in your field registered in ${market.city}, ranked from most to least threatening for your project.`
+            : `Les entreprises de ton activité déclarées à ${market.city}, classées de la plus menaçante à la moins menaçante pour ton projet.`}
         </p>
         {(watchLine || loading) && (
           <div className="cs-watch">
             <i className={loading ? "spin" : ""} />
-            {loading ? "Mise à jour de la liste…" : watchLine}
+            {loading ? (en ? "Updating the list…" : "Mise à jour de la liste…") : watchLine}
           </div>
         )}
         {message && <div className="cs-msg">{message}</div>}
@@ -325,37 +346,45 @@ export function CompetitionSpace({
       {/* Chiffres */}
       <div className="cs-figs">
         <div className="cs-fig">
-          <span>Concurrents</span>
-          <b>{fr(cityTotal)}</b>
-          <small>déclarés à {market.city}</small>
+          <span>{en ? "Competitors" : "Concurrents"}</span>
+          <b>{fr(cityTotal, en)}</b>
+          <small>{en ? `registered in ${market.city}` : `déclarés à ${market.city}`}</small>
         </div>
         <div className="cs-fig">
-          <span>Densité</span>
-          <b>{reading.cityPerBusiness ? `1 / ${fr(reading.cityPerBusiness)} hab.` : "—"}</b>
-          <small>{reading.deptPerBusiness ? `contre 1 / ${fr(reading.deptPerBusiness)} dans le département` : "chiffres INSEE indisponibles"}</small>
+          <span>{en ? "Density" : "Densité"}</span>
+          <b>{reading.cityPerBusiness ? (en ? `1 / ${fr(reading.cityPerBusiness, true)} people` : `1 / ${fr(reading.cityPerBusiness)} hab.`) : "—"}</b>
+          <small>{reading.deptPerBusiness ? (en ? `vs 1 / ${fr(reading.deptPerBusiness, true)} in the département` : `contre 1 / ${fr(reading.deptPerBusiness)} dans le département`) : en ? "INSEE figures unavailable" : "chiffres INSEE indisponibles"}</small>
         </div>
         <div className="cs-fig">
-          <span>À moins de 1 km</span>
-          <b>{ref ? fr(isTrial && trialNear !== null ? trialNear : counts.near) : "—"}</b>
-          <small>{market.home ? "de ton local" : `du centre de ${market.city}`}</small>
+          <span>{en ? "Within 1 km" : "À moins de 1 km"}</span>
+          <b>{ref ? fr(isTrial && trialNear !== null ? trialNear : counts.near, en) : "—"}</b>
+          <small>{market.home ? (en ? "of your location" : "de ton local") : en ? `of the center of ${market.city}` : `du centre de ${market.city}`}</small>
         </div>
         <div className="cs-fig">
-          <span>Annonces officielles</span>
-          <b>{fr(eventCount)}</b>
-          <small>{level >= 1 ? "ventes, difficultés, fermetures (12 mois)" : "visibles dès le forfait Pro"}</small>
+          <span>{en ? "Official notices" : "Annonces officielles"}</span>
+          <b>{fr(eventCount, en)}</b>
+          <small>{level >= 1 ? (en ? "sales, difficulties, closures (12 months)" : "ventes, difficultés, fermetures (12 mois)") : en ? "visible from the Pro plan" : "visibles dès le forfait Pro"}</small>
         </div>
       </div>
       {reading.verdict && (
         <div className="cs-verdict">
           <b>
-            {reading.verdict === "less"
-              ? "Moins de concurrence que la moyenne du département."
-              : reading.verdict === "more"
-                ? "Plus de concurrence que la moyenne du département."
-                : "Concurrence dans la moyenne du département."}
+            {en
+              ? reading.verdict === "less"
+                ? "Less competition than the département average."
+                : reading.verdict === "more"
+                  ? "More competition than the département average."
+                  : "Competition in line with the département average."
+              : reading.verdict === "less"
+                ? "Moins de concurrence que la moyenne du département."
+                : reading.verdict === "more"
+                  ? "Plus de concurrence que la moyenne du département."
+                  : "Concurrence dans la moyenne du département."}
           </b>{" "}
           {ref && counts.near > 0
-            ? `${counts.near} à moins de 1 km ${market.home ? "de ton local" : "du centre"} : c'est là que tout se joue.`
+            ? en
+              ? `${counts.near} within 1 km ${market.home ? "of your location" : "of the center"}: that's where it's decided.`
+              : `${counts.near} à moins de 1 km ${market.home ? "de ton local" : "du centre"} : c'est là que tout se joue.`
             : ""}
         </div>
       )}
@@ -364,18 +393,25 @@ export function CompetitionSpace({
       <div className="cs-grid">
         <section className="cs-card">
           <div className="cs-card-h">
-            <h2>Les entreprises autour de toi</h2>
-            <p>Clique sur une ligne pour ouvrir sa fiche.</p>
+            <h2>{en ? "Businesses around you" : "Les entreprises autour de toi"}</h2>
+            <p>{en ? "Click a row to open its card." : "Clique sur une ligne pour ouvrir sa fiche."}</p>
           </div>
           <div className="cs-tools">
             <div className="cs-chips">
               {(
-                [
-                  ["menace", "Plus menaçantes", null],
-                  ["proches", "Plus proches", null],
-                  ["nouvelles", "Nouvelles", counts.nouvelles],
-                  ["annonce", "Avec une annonce", counts.annonce],
-                ] as [Chip, string, number | null][]
+                en
+                  ? ([
+                      ["menace", "Most threatening", null],
+                      ["proches", "Closest", null],
+                      ["nouvelles", "New", counts.nouvelles],
+                      ["annonce", "With a notice", counts.annonce],
+                    ] as [Chip, string, number | null][])
+                  : ([
+                      ["menace", "Plus menaçantes", null],
+                      ["proches", "Plus proches", null],
+                      ["nouvelles", "Nouvelles", counts.nouvelles],
+                      ["annonce", "Avec une annonce", counts.annonce],
+                    ] as [Chip, string, number | null][])
               ).filter(([k]) => k !== "annonce" || level >= 1).map(([k, label, n]) => (
                 <button key={k} className={`cs-chip${chip === k ? " on" : ""}`} onClick={() => { setChip(k); setShown(20); }}>
                   {label}
@@ -385,23 +421,29 @@ export function CompetitionSpace({
             </div>
             <label className="cs-search">
               <Icon d={I.search} size={14} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, rue…" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={en ? "Name, street…" : "Nom, rue…"} />
             </label>
           </div>
           <div className="cs-table-wrap">
             <table className="cs-table">
               <thead>
                 <tr>
-                  <th>Entreprise</th>
-                  <th>Menace</th>
-                  {photosEnabled && <th>Avis</th>}
-                  <th className="r">Distance</th>
+                  <th>{en ? "Business" : "Entreprise"}</th>
+                  <th>{en ? "Threat" : "Menace"}</th>
+                  {photosEnabled && <th>{en ? "Reviews" : "Avis"}</th>}
+                  <th className="r">{en ? "Distance" : "Distance"}</th>
                 </tr>
               </thead>
               <tbody>
                 {list.slice(0, shown).map((b) => {
                   const pl = places[b.siret];
-                  const tag = b.isNew ? "Nouvelle" : b.event ? SHORT_EVENT[b.event.kind] : b.recent && b.created ? `Ouverte en ${b.created.slice(0, 4)}` : null;
+                  const tag = b.isNew
+                    ? en ? "New" : "Nouvelle"
+                    : b.event
+                      ? (en ? SHORT_EVENT_EN : SHORT_EVENT)[b.event.kind]
+                      : b.recent && b.created
+                        ? en ? `Opened in ${b.created.slice(0, 4)}` : `Ouverte en ${b.created.slice(0, 4)}`
+                        : null;
                   return (
                     <tr key={b.siret} onClick={() => { setOpenSiret(b.siret); void loadPlace(b.siret); }} className={openSiret === b.siret ? "sel" : ""}>
                       <td>
@@ -418,7 +460,7 @@ export function CompetitionSpace({
                       </td>
                       <td><ThreatDot t={b.threat} /></td>
                       {photosEnabled && <td>{pl?.rating ? <Stars rating={pl.rating} count={pl.count} /> : <span className="cs-mut">—</span>}</td>}
-                      <td className="r">{kmLabel(b.dist)}</td>
+                      <td className="r">{kmLabel(b.dist, en)}</td>
                     </tr>
                   );
                 })}
@@ -430,19 +472,19 @@ export function CompetitionSpace({
                         <div className="cs-ent">
                           <span className="cs-av">··</span>
                           <span>
-                            <b>Entreprise déjà trouvée</b>
-                            <small>Adresse dans ta ville</small>
+                            <b>{en ? "Business already found" : "Entreprise déjà trouvée"}</b>
+                            <small>{en ? "Address in your city" : "Adresse dans ta ville"}</small>
                           </span>
                         </div>
                       </td>
-                      <td>Moyenne</td>
+                      <td>{en ? "Medium" : "Moyenne"}</td>
                       {photosEnabled && <td>—</td>}
-                      <td className="r">0,0 km</td>
+                      <td className="r">0.0 km</td>
                     </tr>
                   ))}
                 {list.length === 0 && (
                   <tr className="empty">
-                    <td colSpan={photosEnabled ? 4 : 3}>Aucune entreprise ne correspond.</td>
+                    <td colSpan={photosEnabled ? 4 : 3}>{en ? "No business matches." : "Aucune entreprise ne correspond."}</td>
                   </tr>
                 )}
               </tbody>
@@ -451,21 +493,29 @@ export function CompetitionSpace({
           {isTrial ? (
             <div className="cs-foot">
               <span>
-                {fr(ranked.length)} affichées sur {fr(cityTotal)} · les {fr(Math.max(0, cityTotal - ranked.length))} autres sont déjà trouvées
+                {en
+                  ? `${fr(ranked.length, true)} shown out of ${fr(cityTotal, true)} · the other ${fr(Math.max(0, cityTotal - ranked.length), true)} are already found`
+                  : `${fr(ranked.length)} affichées sur ${fr(cityTotal)} · les ${fr(Math.max(0, cityTotal - ranked.length))} autres sont déjà trouvées`}
               </span>
               <a href="/pricing" className="btn-secondary cs-sm" style={{ textDecoration: "none" }}>
-                Voir les {fr(cityTotal)} · Starter
+                {en ? `See all ${fr(cityTotal, true)} · Starter` : `Voir les ${fr(cityTotal)} · Starter`}
               </a>
             </div>
           ) : (
           <div className="cs-foot">
             <span>
-              {Math.min(shown, list.length)} affichées sur {fr(list.length)}
-              {cityTotal > ranked.length && chip === "menace" && !needle ? ` (échantillon de l'annuaire : ${fr(cityTotal)} au total)` : ""}
+              {en
+                ? `${fr(Math.min(shown, list.length), true)} shown out of ${fr(list.length, true)}`
+                : `${Math.min(shown, list.length)} affichées sur ${fr(list.length)}`}
+              {cityTotal > ranked.length && chip === "menace" && !needle
+                ? en
+                  ? ` (sample of the register: ${fr(cityTotal, true)} total)`
+                  : ` (échantillon de l'annuaire : ${fr(cityTotal)} au total)`
+                : ""}
             </span>
             {shown < list.length && (
               <button className="btn-secondary cs-sm" onClick={() => setShown((s) => s + 20)}>
-                Afficher 20 de plus
+                {en ? "Show 20 more" : "Afficher 20 de plus"}
               </button>
             )}
           </div>
@@ -474,8 +524,8 @@ export function CompetitionSpace({
 
         <section className="cs-card cs-mapcard">
           <div className="cs-card-h">
-            <h2>Sur la carte</h2>
-            <p>{market.home ? "Ton local et les entreprises autour." : `Centre de ${market.city} et les entreprises autour.`}</p>
+            <h2>{en ? "On the map" : "Sur la carte"}</h2>
+            <p>{market.home ? (en ? "Your location and the businesses around it." : "Ton local et les entreprises autour.") : en ? `Center of ${market.city} and the businesses around it.` : `Centre de ${market.city} et les entreprises autour.`}</p>
           </div>
           {mapPoints.length > 0 ? (
             <div
@@ -487,15 +537,15 @@ export function CompetitionSpace({
             >
               {!mapOpen && <CompetitorMap points={mapPoints} reference={ref} referenceLabel={refLabel} interactive={false} height={300} />}
               <span className="cs-mini-btn">
-                <Icon d={I.expand} size={14} /> {isTrial ? "Ouvrir la carte de la ville · Starter" : "Ouvrir la carte"}
+                <Icon d={I.expand} size={14} /> {isTrial ? (en ? "Open the city map · Starter" : "Ouvrir la carte de la ville · Starter") : en ? "Open the map" : "Ouvrir la carte"}
               </span>
             </div>
           ) : (
-            <div className="cs-nomap">Positions GPS pas encore disponibles pour cette recherche.</div>
+            <div className="cs-nomap">{en ? "GPS positions not yet available for this search." : "Positions GPS pas encore disponibles pour cette recherche."}</div>
           )}
           <div className="cs-legend">
-            <span><i className="me" />{market.home ? "Ton local" : "Centre-ville"}</span>
-            <span><i className="pin" />Concurrent</span>
+            <span><i className="me" />{market.home ? (en ? "Your location" : "Ton local") : en ? "City center" : "Centre-ville"}</span>
+            <span><i className="pin" />{en ? "Competitor" : "Concurrent"}</span>
           </div>
         </section>
       </div>
@@ -505,8 +555,17 @@ export function CompetitionSpace({
       {isTrial ? <TrialUpsell page="concurrence" /> : <PlansStrip level={level} />}
 
       <p className="cs-src">
-        Données issues de l&apos;annuaire officiel des entreprises, de l&apos;INSEE et du BODACC
-        {photosEnabled ? ", photos, notes et horaires de Google" : ""}. L&apos;offre de chaque concurrent est tirée de ses pages publiques.
+        {en ? (
+          <>
+            Data from the official business register, INSEE and BODACC
+            {photosEnabled ? ", photos, ratings and hours from Google" : ""}. Each competitor&apos;s offer is drawn from its public pages.
+          </>
+        ) : (
+          <>
+            Données issues de l&apos;annuaire officiel des entreprises, de l&apos;INSEE et du BODACC
+            {photosEnabled ? ", photos, notes et horaires de Google" : ""}. L&apos;offre de chaque concurrent est tirée de ses pages publiques.
+          </>
+        )}
       </p>
 
       {open && (
@@ -568,6 +627,7 @@ function CompetitorDrawer({
   events: { kind: string; date: string; url: string }[];
   onClose: () => void;
 }) {
+  const en = useSiteLang() === "en";
   const [profile, setProfile] = useState<Partial<CompetitorProfile> | null>(null);
   const [incomplete, setIncomplete] = useState(false);
   const [state, setState] = useState<"idle" | "checking" | "running" | "error">(level >= 1 ? "checking" : "idle");
@@ -590,9 +650,9 @@ function CompetitorDrawer({
   async function run() {
     setState("running");
     setErr(null);
-    const { ok, data } = await post<{ profile?: Partial<CompetitorProfile> | null }>("/api/market/profile", { ideaId, siret: b.siret, run: true });
+    const { ok, data } = await post<{ profile?: Partial<CompetitorProfile> | null }>("/api/market/profile", { ideaId, siret: b.siret, run: true }, en);
     if (!ok || !data.profile) {
-      setErr(data.error ?? "Spark n'a pas pu lire ses pages pour l'instant.");
+      setErr(data.error ?? (en ? "Spark couldn't read its pages right now." : "Spark n'a pas pu lire ses pages pour l'instant."));
       setState("error");
       return;
     }
@@ -602,12 +662,12 @@ function CompetitorDrawer({
   }
 
   const site = place?.website ?? profile?.website ?? null;
-  const walk = walkLabel(b.dist);
-  const from = home ? "de ton local" : "du centre";
+  const walk = walkLabel(b.dist, en);
+  const from = en ? (home ? "your location" : "the center") : home ? "de ton local" : "du centre";
 
   return (
     <div className="cs-dr-bg" onClick={onClose}>
-      <aside className="cs-dr" onClick={(e) => e.stopPropagation()} aria-label={`Fiche de ${b.name}`}>
+      <aside className="cs-dr" onClick={(e) => e.stopPropagation()} aria-label={en ? `${b.name} profile` : `Fiche de ${b.name}`}>
         <div className="cs-dr-top">
           <span className="cs-av lg">{initialsOf(b.name)}</span>
           <div className="cs-dr-t">
@@ -615,10 +675,10 @@ function CompetitorDrawer({
             <div className="cs-dr-meta">
               {place?.rating ? <Stars rating={place.rating} count={place.count} /> : null}
               <ThreatDot t={b.threat} />
-              {b.dist !== null && <span className="cs-mut">{kmLabel(b.dist)} {from}</span>}
+              {b.dist !== null && <span className="cs-mut">{kmLabel(b.dist, en)} {from}</span>}
             </div>
           </div>
-          <button className="cs-x" onClick={onClose} aria-label="Fermer">
+          <button className="cs-x" onClick={onClose} aria-label={en ? "Close" : "Fermer"}>
             <Icon d={I.close} />
           </button>
         </div>
@@ -627,7 +687,7 @@ function CompetitorDrawer({
           <div className="cs-pics">
             {place.photos.slice(0, 3).map((p) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={p} src={photoUrl(p)} alt={`Photo de ${b.name}`} loading="lazy" />
+              <img key={p} src={photoUrl(p)} alt={en ? `Photo of ${b.name}` : `Photo de ${b.name}`} loading="lazy" />
             ))}
           </div>
         )}
@@ -637,82 +697,86 @@ function CompetitorDrawer({
             <Icon d={I.pin} /> Google Maps
           </a>
           <a href={site ?? webSearch(b)} target="_blank" rel="noopener noreferrer">
-            <Icon d={I.globe} /> {site ? "Son site" : "Chercher son site"}
+            <Icon d={I.globe} /> {site ? (en ? "Their site" : "Son site") : en ? "Search their site" : "Chercher son site"}
           </a>
           <a href={officialUrl(b.siret)} target="_blank" rel="noopener noreferrer">
-            <Icon d={I.doc} /> Registre officiel
+            <Icon d={I.doc} /> {en ? "Official register" : "Registre officiel"}
           </a>
         </div>
 
         <div className="cs-dr-body">
           <section>
-            <h4>En bref</h4>
+            <h4>{en ? "At a glance" : "En bref"}</h4>
             <ul className="cs-facts">
               <li><Icon d={I.pin} size={14} /> {streetOf(b.address)} · {b.address.replace(/^.*?(\d{5})\s/, "$1 ")}</li>
               {b.dist !== null && (
-                <li><Icon d={I.route} size={14} /> À {kmLabel(b.dist)} {from}{walk ? ` · ${walk}` : ""}</li>
+                <li><Icon d={I.route} size={14} /> {en ? `${kmLabel(b.dist, true)} ${from}${walk ? ` · ${walk}` : ""}` : `À ${kmLabel(b.dist)} ${from}${walk ? ` · ${walk}` : ""}`}</li>
               )}
               {place && place.openNow !== null && (
-                <li><Icon d={I.clock} size={14} /> {place.openNow ? "Ouvert en ce moment" : "Fermé en ce moment"}</li>
+                <li><Icon d={I.clock} size={14} /> {place.openNow ? (en ? "Open now" : "Ouvert en ce moment") : en ? "Closed now" : "Fermé en ce moment"}</li>
               )}
-              {b.created && <li><Icon d={I.check} size={14} /> Ouverte en {b.created.slice(0, 4)}{b.isNew ? " · nouvelle depuis la dernière veille" : ""}</li>}
+              {b.created && <li><Icon d={I.check} size={14} /> {en ? `Opened in ${b.created.slice(0, 4)}` : `Ouverte en ${b.created.slice(0, 4)}`}{b.isNew ? (en ? " · new since the last watch" : " · nouvelle depuis la dernière veille") : ""}</li>}
             </ul>
             {place && place.hours.length > 0 && (
               <details className="cs-hours">
-                <summary>Horaires</summary>
+                <summary>{en ? "Hours" : "Horaires"}</summary>
                 <ul>{place.hours.map((h) => <li key={h}>{h}</li>)}</ul>
               </details>
             )}
-            {!photosEnabled && <p className="cs-hint">Photos, avis et horaires : bouton Google Maps ci-dessus.</p>}
+            {!photosEnabled && <p className="cs-hint">{en ? "Photos, reviews and hours: Google Maps button above." : "Photos, avis et horaires : bouton Google Maps ci-dessus."}</p>}
           </section>
 
           {level >= 1 ? (
             <section>
-              <h4>Ce que Spark a lu sur elle</h4>
-              {state === "checking" && <p className="cs-mut">Chargement…</p>}
+              <h4>{en ? "What Spark read about it" : "Ce que Spark a lu sur elle"}</h4>
+              {state === "checking" && <p className="cs-mut">{en ? "Loading…" : "Chargement…"}</p>}
               {state !== "checking" && !profile && (
                 <div className="cs-run">
-                  <p>Spark lit ses pages publiques (site, avis, réseaux) et te résume ce qu&apos;elle propose{level >= 2 ? ", ses points faibles" : ""}{level >= 4 ? " et comment la battre" : ""}.</p>
+                  <p>
+                    {en
+                      ? `Spark reads its public pages (site, reviews, social media) and sums up what it offers${level >= 2 ? ", its weaknesses" : ""}${level >= 4 ? " and how to beat it" : ""}.`
+                      : `Spark lit ses pages publiques (site, avis, réseaux) et te résume ce qu'elle propose${level >= 2 ? ", ses points faibles" : ""}${level >= 4 ? " et comment la battre" : ""}.`}
+                  </p>
                   <button className="btn-primary cs-sm" onClick={run} disabled={state === "running"}>
-                    {state === "running" ? "Spark lit ses pages… (30 s environ)" : "Lire sa fiche"}
+                    {state === "running" ? (en ? "Spark is reading its pages… (about 30 s)" : "Spark lit ses pages… (30 s environ)") : en ? "Read its profile" : "Lire sa fiche"}
                   </button>
                   {err && <p className="cs-err">{err}</p>}
                 </div>
               )}
-              {profile && profile.noInfo && <p className="cs-mut">Spark n&apos;a rien trouvé de fiable en ligne sur cet établissement. Va voir sur place ou sur Google Maps.</p>}
+              {profile && profile.noInfo && <p className="cs-mut">{en ? "Spark found nothing reliable online about this business. Check in person or on Google Maps." : "Spark n'a rien trouvé de fiable en ligne sur cet établissement. Va voir sur place ou sur Google Maps."}</p>}
               {profile && !profile.noInfo && (
                 <>
-                  {profile.offer && (<><h5>Ce qu&apos;elle propose aux clients</h5><p>{profile.offer}</p></>)}
-                  {profile.distinct && (<><h5>Ce qui la distingue</h5><p>{profile.distinct}</p></>)}
+                  {profile.offer && (<><h5>{en ? "What it offers customers" : "Ce qu'elle propose aux clients"}</h5><p>{profile.offer}</p></>)}
+                  {profile.distinct && (<><h5>{en ? "What sets it apart" : "Ce qui la distingue"}</h5><p>{profile.distinct}</p></>)}
                   {level >= 2 ? (
                     profile.weak && profile.weak.length > 0 && (
                       <>
-                        <h5>Ses points faibles</h5>
+                        <h5>{en ? "Its weaknesses" : "Ses points faibles"}</h5>
                         <ul className="cs-weak">{profile.weak.map((w) => <li key={w}>{w}</li>)}</ul>
                       </>
                     )
                   ) : (
-                    <Locked text="Ses points faibles, relevés dans les avis" plan="dès Élite" />
+                    <Locked text={en ? "Its weaknesses, found in reviews" : "Ses points faibles, relevés dans les avis"} plan={en ? "from Élite" : "dès Élite"} />
                   )}
                   {level >= 4 ? (
                     profile.beat && (
                       <div className="cs-beat">
-                        <h5>Comment la battre</h5>
+                        <h5>{en ? "How to beat it" : "Comment la battre"}</h5>
                         <p>{profile.beat}</p>
                       </div>
                     )
                   ) : (
-                    <Locked text="Comment la battre : la stratégie de Spark pour toi" plan="VIP" />
+                    <Locked text={en ? "How to beat it: Spark's strategy for you" : "Comment la battre : la stratégie de Spark pour toi"} plan="VIP" />
                   )}
                   {incomplete && (
                     <button className="btn-secondary cs-sm" onClick={run} disabled={state === "running"}>
-                      {state === "running" ? "Spark complète la fiche…" : "Compléter avec ton forfait"}
+                      {state === "running" ? (en ? "Spark is completing the profile…" : "Spark complète la fiche…") : en ? "Complete with your plan" : "Compléter avec ton forfait"}
                     </button>
                   )}
                   {err && <p className="cs-err">{err}</p>}
                   {profile.sources && profile.sources.length > 0 && (
                     <p className="cs-srcs">
-                      Lu sur :{" "}
+                      {en ? "Read on:" : "Lu sur :"}{" "}
                       {profile.sources.slice(0, 3).map((u, i) => (
                         <a key={u} href={u} target="_blank" rel="noopener noreferrer">
                           {(() => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "source"; } })()}
@@ -726,31 +790,31 @@ function CompetitorDrawer({
             </section>
           ) : (
             <section>
-              <h4>Ce que Spark peut lire sur elle</h4>
-              <Locked text="Ce qu'elle propose et ce qui la distingue" plan="dès Pro" />
-              <Locked text="Ses points faibles, relevés dans les avis" plan="dès Élite" />
-              <Locked text="Comment la battre" plan="VIP" />
+              <h4>{en ? "What Spark can read about it" : "Ce que Spark peut lire sur elle"}</h4>
+              <Locked text={en ? "What it offers and what sets it apart" : "Ce qu'elle propose et ce qui la distingue"} plan={en ? "from Pro" : "dès Pro"} />
+              <Locked text={en ? "Its weaknesses, found in reviews" : "Ses points faibles, relevés dans les avis"} plan={en ? "from Élite" : "dès Élite"} />
+              <Locked text={en ? "How to beat it" : "Comment la battre"} plan="VIP" />
             </section>
           )}
 
           <section>
-            <h4>Fiche officielle</h4>
+            <h4>{en ? "Official profile" : "Fiche officielle"}</h4>
             <dl className="cs-dl">
               <dt>SIRET</dt><dd>{b.siret}</dd>
-              <dt>Adresse</dt><dd>{b.address}</dd>
-              {b.naf && (<><dt>Code d&apos;activité</dt><dd>{b.naf}</dd></>)}
-              {b.created && (<><dt>Création</dt><dd>{dateFr(b.created)}</dd></>)}
+              <dt>{en ? "Address" : "Adresse"}</dt><dd>{b.address}</dd>
+              {b.naf && (<><dt>{en ? "Activity code" : "Code d'activité"}</dt><dd>{b.naf}</dd></>)}
+              {b.created && (<><dt>{en ? "Created" : "Création"}</dt><dd>{dateFr(b.created, en)}</dd></>)}
             </dl>
           </section>
 
           {level >= 1 ? (
             events.length > 0 && (
               <section>
-                <h4>Annonces officielles (12 mois)</h4>
+                <h4>{en ? "Official notices (12 months)" : "Annonces officielles (12 mois)"}</h4>
                 <ul className="cs-evs">
                   {events.map((e) => (
                     <li key={e.url + e.date}>
-                      <span>{dateFr(e.date)}</span>
+                      <span>{dateFr(e.date, en)}</span>
                       <a href={e.url} target="_blank" rel="noopener noreferrer">{EVENT_LABELS[e.kind as keyof typeof EVENT_LABELS] ?? e.kind}</a>
                     </li>
                   ))}
@@ -758,12 +822,12 @@ function CompetitorDrawer({
               </section>
             )
           ) : (
-            <Locked text="Annonces officielles : ventes, difficultés, fermetures" plan="dès Pro" />
+            <Locked text={en ? "Official notices: sales, difficulties, closures" : "Annonces officielles : ventes, difficultés, fermetures"} plan={en ? "from Pro" : "dès Pro"} />
           )}
         </div>
 
-        <Link className="cs-dr-spark" href={sparkLink(ideaId, `Comment me démarquer de ${b.name} (${streetOf(b.address)}), à ${kmLabel(b.dist)} de mon projet ?`)}>
-          <Icon d={I.chat} size={15} /> Comment me démarquer de {b.name}
+        <Link className="cs-dr-spark" href={sparkLink(ideaId, en ? `How can I stand out from ${b.name} (${streetOf(b.address)}), ${kmLabel(b.dist, true)} from my project?` : `Comment me démarquer de ${b.name} (${streetOf(b.address)}), à ${kmLabel(b.dist)} de mon projet ?`)}>
+          <Icon d={I.chat} size={15} /> {en ? `How can I stand out from ${b.name}` : `Comment me démarquer de ${b.name}`}
         </Link>
       </aside>
     </div>
@@ -797,6 +861,7 @@ function BigMap({
   onOpenCard: (siret: string) => void;
   onHome: (home: MarketScan["home"] | null) => void;
 }) {
+  const en = useSiteLang() === "en";
   const [sel, setSel] = useState<string | null>(null);
   const [n, setN] = useState(12);
   const [q, setQ] = useState("");
@@ -826,10 +891,10 @@ function BigMap({
   async function saveHome(clear: boolean) {
     setAddrBusy(true);
     setAddrErr(null);
-    const { ok, data } = await post<{ home?: MarketScan["home"] | null }>("/api/market/home", clear ? { ideaId, clear: true } : { ideaId, address: addr });
+    const { ok, data } = await post<{ home?: MarketScan["home"] | null }>("/api/market/home", clear ? { ideaId, clear: true } : { ideaId, address: addr }, en);
     setAddrBusy(false);
     if (!ok) {
-      setAddrErr(data.error ?? "Adresse introuvable.");
+      setAddrErr(data.error ?? (en ? "Address not found." : "Adresse introuvable."));
       return;
     }
     onHome(data.home ?? null);
@@ -838,30 +903,30 @@ function BigMap({
   }
 
   return (
-    <div className="cs-gm" role="dialog" aria-label="Carte des concurrents">
+    <div className="cs-gm" role="dialog" aria-label={en ? "Competitors map" : "Carte des concurrents"}>
       <aside className="cs-gm-l">
         <div className="cs-gm-top">
-          <button className="cs-x" onClick={onClose} aria-label="Fermer la carte">
+          <button className="cs-x" onClick={onClose} aria-label={en ? "Close the map" : "Fermer la carte"}>
             <Icon d={I.back} />
           </button>
-          <b>Concurrents autour de toi</b>
-          <span className="cs-mut">{points.length} sur la carte</span>
+          <b>{en ? "Competitors around you" : "Concurrents autour de toi"}</b>
+          <span className="cs-mut">{en ? `${points.length} on the map` : `${points.length} sur la carte`}</span>
         </div>
         <label className="cs-search wide">
           <Icon d={I.search} size={14} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher sur la carte" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={en ? "Search the map" : "Rechercher sur la carte"} />
         </label>
         <div className="cs-gm-home">
           <span className="dot" />
           {market.home ? (
             <span>
-              Ton local : {market.home.label}{" "}
-              <button className="cs-link" onClick={() => setAddrOpen((o) => !o)}>Modifier</button>
+              {en ? "Your location:" : "Ton local :"} {market.home.label}{" "}
+              <button className="cs-link" onClick={() => setAddrOpen((o) => !o)}>{en ? "Edit" : "Modifier"}</button>
             </span>
           ) : (
             <span>
-              Point bleu : centre de {market.city}.{" "}
-              <button className="cs-link" onClick={() => setAddrOpen((o) => !o)}>Indiquer l&apos;adresse de mon local</button>
+              {en ? `Blue dot: center of ${market.city}.` : `Point bleu : centre de ${market.city}.`}{" "}
+              <button className="cs-link" onClick={() => setAddrOpen((o) => !o)}>{en ? "Enter my location's address" : "Indiquer l'adresse de mon local"}</button>
             </span>
           )}
         </div>
@@ -870,7 +935,7 @@ function BigMap({
             <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="12 rue de Strasbourg, Nantes" autoFocus />
             <button className="btn-primary cs-sm" disabled={addrBusy || addr.trim().length < 5}>OK</button>
             {market.home && (
-              <button type="button" className="cs-link" onClick={() => void saveHome(true)} disabled={addrBusy}>Revenir au centre</button>
+              <button type="button" className="cs-link" onClick={() => void saveHome(true)} disabled={addrBusy}>{en ? "Back to center" : "Revenir au centre"}</button>
             )}
             {addrErr && <p className="cs-err">{addrErr}</p>}
           </form>
@@ -883,8 +948,8 @@ function BigMap({
                 <span>
                   <b>{x.name}</b>
                   {p?.rating ? <Stars rating={p.rating} count={p.count} /> : null}
-                  <small>{streetOf(x.address)} · {kmLabel(x.dist)}</small>
-                  {p && p.openNow !== null && <small className={p.openNow ? "open" : "shut"}>{p.openNow ? "Ouvert" : "Fermé"}</small>}
+                  <small>{streetOf(x.address)} · {kmLabel(x.dist, en)}</small>
+                  {p && p.openNow !== null && <small className={p.openNow ? "open" : "shut"}>{p.openNow ? (en ? "Open" : "Ouvert") : en ? "Closed" : "Fermé"}</small>}
                 </span>
                 {p && p.photos[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -897,7 +962,7 @@ function BigMap({
           })}
           {n < near.length && (
             <button className="cs-more" onClick={() => setN((v) => v + 12)}>
-              Charger plus ({near.length - n} autres)
+              {en ? `Load more (${near.length - n} more)` : `Charger plus (${near.length - n} autres)`}
             </button>
           )}
         </div>
@@ -915,7 +980,7 @@ function BigMap({
         />
         {b && (
           <div className="cs-gm-card">
-            <button className="cs-x sm" onClick={() => setSel(null)} aria-label="Fermer">
+            <button className="cs-x sm" onClick={() => setSel(null)} aria-label={en ? "Close" : "Fermer"}>
               <Icon d={I.close} size={14} />
             </button>
             <div className="cs-gm-card-h">
@@ -932,14 +997,14 @@ function BigMap({
             )}
             <ul className="cs-facts">
               <li><Icon d={I.pin} size={14} /> {b.address}</li>
-              {pl && pl.openNow !== null && <li><Icon d={I.clock} size={14} /> {pl.openNow ? "Ouvert en ce moment" : "Fermé en ce moment"}</li>}
-              {b.dist !== null && <li><Icon d={I.route} size={14} /> À {kmLabel(b.dist)} {market.home ? "de ton local" : "du centre"}{walkLabel(b.dist) ? ` · ${walkLabel(b.dist)}` : ""}</li>}
+              {pl && pl.openNow !== null && <li><Icon d={I.clock} size={14} /> {pl.openNow ? (en ? "Open now" : "Ouvert en ce moment") : en ? "Closed now" : "Fermé en ce moment"}</li>}
+              {b.dist !== null && <li><Icon d={I.route} size={14} /> {en ? `${kmLabel(b.dist, true)} ${market.home ? "of your location" : "of the center"}${walkLabel(b.dist, true) ? ` · ${walkLabel(b.dist, true)}` : ""}` : `À ${kmLabel(b.dist)} ${market.home ? "de ton local" : "du centre"}${walkLabel(b.dist) ? ` · ${walkLabel(b.dist)}` : ""}`}</li>}
             </ul>
             <div className="cs-gm-acts">
-              <a href={mapsRoute(b)} target="_blank" rel="noopener noreferrer"><Icon d={I.route} size={14} />Itinéraire</a>
-              <a href={pl?.website ?? webSearch(b)} target="_blank" rel="noopener noreferrer"><Icon d={I.globe} size={14} />Site</a>
+              <a href={mapsRoute(b)} target="_blank" rel="noopener noreferrer"><Icon d={I.route} size={14} />{en ? "Directions" : "Itinéraire"}</a>
+              <a href={pl?.website ?? webSearch(b)} target="_blank" rel="noopener noreferrer"><Icon d={I.globe} size={14} />{en ? "Site" : "Site"}</a>
               <a href={pl?.mapsUrl ?? mapsSearch(b)} target="_blank" rel="noopener noreferrer"><Icon d={I.pin} size={14} />Google Maps</a>
-              <button onClick={() => onOpenCard(b.siret)}><Icon d={I.doc} size={14} />Fiche</button>
+              <button onClick={() => onOpenCard(b.siret)}><Icon d={I.doc} size={14} />{en ? "Profile" : "Fiche"}</button>
             </div>
           </div>
         )}
@@ -951,6 +1016,7 @@ function BigMap({
 // --- « Ce qui te rendra unique » ------------------------------------------
 
 function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: string; market: MarketScan; initialDifferentiators: Differentiator[] }) {
+  const en = useSiteLang() === "en";
   const [ideas, setIdeas] = useState<UniqueIdea[]>(market.ideas ?? []);
   const [kept, setKept] = useState<string[]>(market.keptIdeas ?? []);
   const [diffs, setDiffs] = useState<Differentiator[]>(initialDifferentiators);
@@ -985,7 +1051,7 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
         if (data.differentiators) setDiffs(data.differentiators);
         initSlots(data.ideas, data.keptIdeas ?? []);
       }
-      if (!ok) setErr(data.error ?? "Spark n'a pas pu préparer les idées.");
+      if (!ok) setErr(data.error ?? (en ? "Spark couldn't prepare the ideas." : "Spark n'a pas pu préparer les idées."));
     });
     return () => {
       alive = false;
@@ -1019,14 +1085,14 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
       });
       setBusy(false);
       if (!ok || !data.ideas) {
-        setErr(data.error ?? "Plus d'autre idée pour l'instant.");
+        setErr(data.error ?? (en ? "No other idea available right now." : "Plus d'autre idée pour l'instant."));
         return;
       }
       const fresh = data.ideas.filter((i) => !byId.has(i.id));
       setIdeas((prev) => [...prev, ...fresh]);
       next = fresh.find((i) => !used.has(i.id));
       if (!next) {
-        setErr("Plus d'autre idée pour l'instant.");
+        setErr(en ? "No other idea available right now." : "Plus d'autre idée pour l'instant.");
         return;
       }
     }
@@ -1055,7 +1121,7 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
     if (ok && data.keptIdeas) setKept(data.keptIdeas);
     else {
       setKept(before);
-      setErr(data.error ?? "Impossible d'enregistrer pour l'instant.");
+      setErr(data.error ?? (en ? "Can't save right now." : "Impossible d'enregistrer pour l'instant."));
     }
   }
 
@@ -1066,7 +1132,7 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
     const { ok, data } = await post<{ differentiators?: Differentiator[] }>("/api/market/ideas", { ideaId, action: inPlan ? "unplan" : "plan", id });
     setPlanBusy(false);
     if (!ok) {
-      setErr(data.error ?? "Impossible pour l'instant.");
+      setErr(data.error ?? (en ? "Not possible right now." : "Impossible pour l'instant."));
       return;
     }
     if (data.differentiators) setDiffs(data.differentiators);
@@ -1078,20 +1144,20 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
   return (
     <section className="cs-card cs-ideas">
       <div className="cs-card-h">
-        <h2>Ce qui te rendra unique</h2>
-        <p>Des idées que tes concurrents n&apos;ont pas encore. Garde celles qui te plaisent, ajoute la meilleure à ton plan.</p>
+        <h2>{en ? "What will make you unique" : "Ce qui te rendra unique"}</h2>
+        <p>{en ? "Ideas your competitors don't have yet. Keep the ones you like, add the best to your plan." : "Des idées que tes concurrents n'ont pas encore. Garde celles qui te plaisent, ajoute la meilleure à ton plan."}</p>
       </div>
-      {busy && ideas.length === 0 && <p className="cs-mut cs-pad">Spark prépare des idées pour ton projet…</p>}
+      {busy && ideas.length === 0 && <p className="cs-mut cs-pad">{en ? "Spark is preparing ideas for your project…" : "Spark prépare des idées pour ton projet…"}</p>}
       {rows.length > 0 && (
         <div className="cs-table-wrap">
           <table className="cs-table cs-itable">
             <thead>
               <tr>
-                <th>Idée</th>
-                <th>Type</th>
-                <th>Coût</th>
-                <th>Effet attendu</th>
-                <th>Difficulté</th>
+                <th>{en ? "Idea" : "Idée"}</th>
+                <th>{en ? "Type" : "Type"}</th>
+                <th>{en ? "Cost" : "Coût"}</th>
+                <th>{en ? "Expected effect" : "Effet attendu"}</th>
+                <th>{en ? "Difficulty" : "Difficulté"}</th>
                 <th />
               </tr>
             </thead>
@@ -1105,32 +1171,32 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
                     <td>
                       <b className="cs-it">
                         {i.title}
-                        {inPlan ? <em className="cs-tag plan">Dans ton plan</em> : isKept ? <em className="cs-tag">Gardée</em> : null}
+                        {inPlan ? <em className="cs-tag plan">{en ? "In your plan" : "Dans ton plan"}</em> : isKept ? <em className="cs-tag">{en ? "Kept" : "Gardée"}</em> : null}
                       </b>
                       <small className="cs-is">{i.summary}</small>
                     </td>
                     <td>{i.type}</td>
                     <td className="cs-cost">{"€".repeat(i.cost)}<span>{"€".repeat(3 - i.cost)}</span></td>
                     <td>
-                      <span className="cs-gauge" aria-label={`${i.effect} sur 5`}>
+                      <span className="cs-gauge" aria-label={en ? `${i.effect} out of 5` : `${i.effect} sur 5`}>
                         {[1, 2, 3, 4, 5].map((k) => <i key={k} className={k <= i.effect ? "on" : ""} />)}
                       </span>
                     </td>
                     <td>{i.difficulty}</td>
                     <td className="cs-acts" onClick={(e) => e.stopPropagation()}>
-                      <Link href={sparkLink(ideaId, `Aide-moi à mettre en place cette idée pour mon projet : « ${i.title} ». ${i.summary}`)} title="En parler avec Spark" className="cs-ib">
+                      <Link href={sparkLink(ideaId, en ? `Help me put this idea in place for my project: "${i.title}". ${i.summary}` : `Aide-moi à mettre en place cette idée pour mon projet : « ${i.title} ». ${i.summary}`)} title={en ? "Talk about it with Spark" : "En parler avec Spark"} className="cs-ib">
                         <Icon d={I.chat} size={15} />
                       </Link>
-                      <button className={`cs-ib${isKept ? " on" : ""}`} title={isKept ? "Ne plus garder" : "Garder cette idée"} onClick={() => void toggleKeep(i.id)}>
+                      <button className={`cs-ib${isKept ? " on" : ""}`} title={isKept ? (en ? "Stop keeping" : "Ne plus garder") : en ? "Keep this idea" : "Garder cette idée"} onClick={() => void toggleKeep(i.id)}>
                         <Icon d={I.mark} size={15} />
                       </button>
                       {canUndo && (
-                        <button className="cs-ib" title="Revenir à l'idée d'avant" onClick={() => undo(slot)}>
+                        <button className="cs-ib" title={en ? "Go back to the previous idea" : "Revenir à l'idée d'avant"} onClick={() => undo(slot)}>
                           <Icon d={I.undo} size={15} />
                         </button>
                       )}
                       {!isKept && !inPlan && (
-                        <button className="cs-ib" title="Autre idée" onClick={() => void swap(slot)} disabled={busy}>
+                        <button className="cs-ib" title={en ? "Another idea" : "Autre idée"} onClick={() => void swap(slot)} disabled={busy}>
                           <Icon d={I.swap} size={15} />
                         </button>
                       )}
@@ -1146,9 +1212,9 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
 
       {toast && (
         <div className="cs-toast">
-          Idée changée.
+          {en ? "Idea changed." : "Idée changée."}
           <button onClick={() => undo(toast.slot)}>
-            <Icon d={I.undo} size={14} /> Annuler
+            <Icon d={I.undo} size={14} /> {en ? "Undo" : "Annuler"}
           </button>
         </div>
       )}
@@ -1158,53 +1224,57 @@ function UniqueIdeas({ ideaId, market, initialDifferentiators }: { ideaId: strin
           <aside className="cs-dr cs-idea" onClick={(e) => e.stopPropagation()} aria-label={opened.title}>
             <div className="cs-dr-top">
               <div className="cs-dr-t">
-                <div className="cs-kicker">Idée pour te démarquer · {opened.type}</div>
+                <div className="cs-kicker">{en ? `Idea to stand out · ${opened.type}` : `Idée pour te démarquer · ${opened.type}`}</div>
                 <h3>{opened.title}</h3>
                 <p className="cs-mut">{opened.summary}</p>
               </div>
-              <button className="cs-x" onClick={() => setOpenId(null)} aria-label="Fermer">
+              <button className="cs-x" onClick={() => setOpenId(null)} aria-label={en ? "Close" : "Fermer"}>
                 <Icon d={I.close} />
               </button>
             </div>
             <div className="cs-ifacts">
-              <div><span>Coût</span><b>{"€".repeat(opened.cost)}</b></div>
-              <div><span>Effet attendu</span><b>{opened.effect} / 5</b></div>
-              <div><span>Difficulté</span><b>{opened.difficulty}</b></div>
+              <div><span>{en ? "Cost" : "Coût"}</span><b>{"€".repeat(opened.cost)}</b></div>
+              <div><span>{en ? "Expected effect" : "Effet attendu"}</span><b>{opened.effect} / 5</b></div>
+              <div><span>{en ? "Difficulty" : "Difficulté"}</span><b>{opened.difficulty}</b></div>
             </div>
             <div className="cs-dr-body">
-              {opened.why && (<section><h4>Pourquoi ça marche ici</h4><p>{opened.why}</p></section>)}
+              {opened.why && (<section><h4>{en ? "Why it works here" : "Pourquoi ça marche ici"}</h4><p>{opened.why}</p></section>)}
               {opened.steps.length > 0 && (
                 <section>
-                  <h4>Les étapes</h4>
+                  <h4>{en ? "The steps" : "Les étapes"}</h4>
                   <ol className="cs-steps">{opened.steps.map((s) => <li key={s}>{s}</li>)}</ol>
                 </section>
               )}
               {opened.risks.length > 0 && (
                 <section>
-                  <h4>Ce qui peut coincer</h4>
+                  <h4>{en ? "What could go wrong" : "Ce qui peut coincer"}</h4>
                   <ul className="cs-weak">{opened.risks.map((s) => <li key={s}>{s}</li>)}</ul>
                 </section>
               )}
               {opened.conclusion && (
                 <section className="cs-beat">
-                  <h5>En résumé</h5>
+                  <h5>{en ? "Summary" : "En résumé"}</h5>
                   <p>{opened.conclusion}</p>
                 </section>
               )}
               <section>
                 <button className={diffs.some((d) => d.id === opened.id) ? "btn-secondary" : "btn-primary"} onClick={() => void togglePlan(opened.id)} disabled={planBusy}>
-                  {diffs.some((d) => d.id === opened.id) ? "Retirer de mon plan" : "Ajouter à mon plan et à mes actions"}
+                  {diffs.some((d) => d.id === opened.id) ? (en ? "Remove from my plan" : "Retirer de mon plan") : en ? "Add to my plan and my actions" : "Ajouter à mon plan et à mes actions"}
                 </button>
                 <p className="cs-hint">
-                  {diffs.some((d) => d.id === opened.id)
-                    ? "Cette idée est dans ton plan : tes prochaines actions et Spark en tiennent compte."
-                    : "Tes prochaines actions t'aideront à la mettre en place, et Spark en tiendra compte dans ses réponses."}
+                  {en
+                    ? diffs.some((d) => d.id === opened.id)
+                      ? "This idea is in your plan: your next actions and Spark take it into account."
+                      : "Your next actions will help you put it in place, and Spark will take it into account in its replies."
+                    : diffs.some((d) => d.id === opened.id)
+                      ? "Cette idée est dans ton plan : tes prochaines actions et Spark en tiennent compte."
+                      : "Tes prochaines actions t'aideront à la mettre en place, et Spark en tiendra compte dans ses réponses."}
                 </p>
                 {err && <p className="cs-err">{err}</p>}
               </section>
             </div>
-            <Link className="cs-dr-spark" href={sparkLink(ideaId, `Aide-moi à mettre en place cette idée pour mon projet : « ${opened.title} ». ${opened.summary}`)}>
-              <Icon d={I.chat} size={15} /> En parler avec Spark
+            <Link className="cs-dr-spark" href={sparkLink(ideaId, en ? `Help me put this idea in place for my project: "${opened.title}". ${opened.summary}` : `Aide-moi à mettre en place cette idée pour mon projet : « ${opened.title} ». ${opened.summary}`)}>
+              <Icon d={I.chat} size={15} /> {en ? "Talk about it with Spark" : "En parler avec Spark"}
             </Link>
           </aside>
         </div>
@@ -1223,19 +1293,29 @@ const PLAN_POINTS: string[][] = [
   ["Tout le département", "Comment battre chaque concurrent", "Spark connaît chacun par son nom"],
 ];
 
+const PLAN_POINTS_EN: string[][] = [
+  ["List updated every month", "Map and official profiles", "Ideas to stand out"],
+  ["Alert as soon as a competitor opens", "What they offer, what sets them apart", "Official notices"],
+  ["Watch every 2 weeks", "Their weaknesses", "Spark's most powerful mode"],
+  ["Watch every week", "Email alert", "Everything in Élite"],
+  ["The whole département", "How to beat each competitor", "Spark knows each one by name"],
+];
+
 function PlansStrip({ level }: { level: number }) {
+  const en = useSiteLang() === "en";
+  const points = en ? PLAN_POINTS_EN : PLAN_POINTS;
   return (
     <section className="cs-plans">
       <div className="cs-plans-h">
-        <h2>Ce que chaque forfait voit de ta concurrence</h2>
-        <Link href="/pricing" className="cs-link">Voir les forfaits →</Link>
+        <h2>{en ? "What each plan sees of your competition" : "Ce que chaque forfait voit de ta concurrence"}</h2>
+        <Link href="/pricing" className="cs-link">{en ? "See the plans →" : "Voir les forfaits →"}</Link>
       </div>
       <div className="cs-plans-g">
-        {PLAN_POINTS.map((pts, i) => (
+        {points.map((pts, i) => (
           <div key={PLAN_NAMES[i]} className={`cs-plan${i === level ? " cur" : ""}`}>
             <b>
               {PLAN_NAMES[i]}
-              {i === level && <em>Ton forfait</em>}
+              {i === level && <em>{en ? "Your plan" : "Ton forfait"}</em>}
             </b>
             <ul>{pts.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>

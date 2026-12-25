@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { SITE_LANG_COOKIE, toSiteLang } from "@/lib/site-lang";
 import { rankCompetitors } from "@/lib/market-threat";
 import { requireProjectOpen } from "@/lib/project-lock";
 import Link from "next/link";
@@ -22,6 +24,8 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
   if (!user) redirect("/login");
   if (!hasDashboardAccess(user)) redirect("/dashboard/settings?blocked=1");
 
+  const en = toSiteLang(cookies().get(SITE_LANG_COOKIE)?.value) === "en";
+
   const ideas = await db.idea.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
@@ -34,9 +38,9 @@ export default async function CompetitionPage({ searchParams }: { searchParams: 
         <AnimatedGrid intensity="discrete" />
         <DrawerNav />
         <div style={{ position: "relative", zIndex: 2, padding: "80px 40px", color: "var(--muted)" }}>
-          Aucun projet pour l&apos;instant.{" "}
+          {en ? "No project yet." : "Aucun projet pour l'instant."}{" "}
           <Link href="/dashboard/new" style={{ color: "var(--line)" }}>
-            Crée-en un →
+            {en ? "Create one →" : "Crée-en un →"}
           </Link>
         </div>
       </div>

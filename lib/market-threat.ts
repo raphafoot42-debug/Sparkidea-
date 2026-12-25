@@ -8,6 +8,7 @@ import { isRecent } from "./market-watch";
 export type Threat = 1 | 2 | 3; // 1 faible · 2 moyenne · 3 forte
 
 export const THREAT_LABEL: Record<Threat, string> = { 3: "Forte", 2: "Moyenne", 1: "Faible" };
+export const THREAT_LABEL_EN: Record<Threat, string> = { 3: "High", 2: "Medium", 1: "Low" };
 
 // Distance à vol d'oiseau, en km.
 export function distanceKm(a: GeoPoint, b: GeoPoint): number {
@@ -70,16 +71,16 @@ export function rankCompetitors(market: MarketScan | null | undefined): RankedBu
   return out.sort((a, b) => b.threat - a.threat || (a.dist ?? 99) - (b.dist ?? 99) || a.name.localeCompare(b.name));
 }
 
-export function kmLabel(d: number | null): string {
+export function kmLabel(d: number | null, en?: boolean): string {
   if (d === null) return "—";
-  return `${(Math.round(d * 10) / 10).toLocaleString("fr-FR")} km`;
+  return `${(Math.round(d * 10) / 10).toLocaleString(en ? "en-GB" : "fr-FR")} km`;
 }
 
 // Temps à pied (environ 5 km/h, et les rues ne sont pas droites : ×1,25).
-export function walkLabel(d: number | null): string | null {
+export function walkLabel(d: number | null, en?: boolean): string | null {
   if (d === null) return null;
   const min = Math.max(1, Math.round((d * 1.25 * 60) / 5));
-  return min < 60 ? `${min} min à pied` : null;
+  return min < 60 ? (en ? `${min} min on foot` : `${min} min à pied`) : null;
 }
 
 // « 12 RUE DE STRASBOURG 44000 NANTES » → « 12 rue de Strasbourg ».
