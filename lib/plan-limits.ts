@@ -11,14 +11,18 @@
 // Spark lit (ta question, ton projet, la conversation) et tout ce qu'il
 // écrit, exactement comme le facture Anthropic (lib/ai-usage.ts).
 //
-// Passé des messages aux tokens le 19/12 avec Raphaël, à bénéfice égal :
-// les anciennes limites (200 / 500 / 600 messages) coûtaient au plus environ
-// 5 / 13 / 36 $ d'IA par mois. Au prix d'Anthropic (Sonnet 4.6 : 3 $ / 15 $,
-// Opus 5.5 : 4 $ / 20 $ par million de tokens lus / écrits), ces budgets
-// donnent 1 / 2,5 / 4,9 millions de tokens. Sur mesure : 50 000 tokens par
-// euro (lib/custom-plan.ts), soit exactement ces trois paliers à 19, 49 et
-// 97 €. Le mode essai (TRIAL_TOKEN_LIMIT, lib/trial.ts) est à part.
-export const AI_TOKEN_LIMITS = { STARTER: 1_000_000, PRO: 2_500_000, STUDIO: 4_900_000 } as const;
+// Revu le 25/12 avec Raphaël : marge garantie d'au moins 45 % du prix,
+// même dans le pire cas absolu (tout le quota consommé au tarif le plus
+// cher du modèle accessible — Sonnet pour Starter/Pro, Opus pour Élite).
+// Starter : 700 000 tokens, pire cas 10,50 € sur 19 € → marge 8,50 €.
+// Pro : 1,8 million, pire cas 27 € sur 49 € → marge 22 €.
+// Élite : 2,65 millions, pire cas 53 € sur 97 € → marge 44 €.
+// Le mode essai (TRIAL_TOKEN_LIMIT, lib/trial.ts) est à part. L'abonnement
+// sur mesure (lib/custom-plan.ts) suit la même règle des 45 %, mais avec
+// un seul tarif par euro calé sur Opus/Fable (le pire cas aux montants
+// élevés) : en dessous de 97 €, la marge y est donc plus large qu'ici,
+// jamais plus courte.
+export const AI_TOKEN_LIMITS = { STARTER: 700_000, PRO: 1_800_000, STUDIO: 2_650_000 } as const;
 
 // « 1 million », « 2,5 millions », « 80 000 ».
 export function formatTokens(n: number, lang: "fr" | "en" = "fr"): string {

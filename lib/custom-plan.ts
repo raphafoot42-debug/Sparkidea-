@@ -4,12 +4,18 @@
 // appliquera. Le serveur recalcule toujours tout à partir du montant : on ne
 // fait jamais confiance à un prix ou à une limite envoyés par le navigateur.
 //
-// Règles décidées le 23/11/2026 (voir PLAN-SAMEDI.md, décisions D1 et D2) :
+// Règles décidées le 23/11/2026 (voir PLAN-SAMEDI.md, décisions D1 et D2),
+// tokens revus le 25/12 :
 // - montant M entier, entre 19 € et 500 € par mois ;
 // - niveau : M ≥ 97 → Élite, M ≥ 49 → Pro, sinon Starter ;
-// - tokens IA/mois (19/12, voir customTokensPerMonth) : (M + 1) × 50 000,
-//   soit 50 000 tokens de plus par euro, et exactement les forfaits fixes à
-//   19 € (1 million), 49 € (2,5 millions) et 97 € (4,9 millions) ;
+// - tokens IA/mois (25/12, voir customTokensPerMonth) : M × 27 500, un seul
+//   tarif par euro calé sur le pire cas Opus/Fable (marge garantie 45 % à
+//   97 € et au-delà, comme les forfaits fixes — voir lib/plan-limits.ts).
+//   En dessous de 97 €, le pire cas réel reste Sonnet (moins cher), donc la
+//   marge y est plus large que les 45 % ; pour un montant tout en bas de
+//   l'échelle (proche de 19 €), ça donne un peu moins de tokens que le
+//   forfait fixe Starter au même prix — un client dans ce cas a intérêt à
+//   prendre Starter plutôt que le sur mesure.
 // - projets = palier du niveau + 1 par tranche de 20 € au-dessus de 97 €,
 //   plafonné à 30 ;
 // - annuel : on paie 9 mois pour 12 (3 mois offerts), mêmes droits.
@@ -30,7 +36,7 @@ export const CUSTOM_MAX_EUROS = 500;
 export const CUSTOM_DEFAULT_EUROS = 39;
 export const CUSTOM_ANNUAL_PAID_MONTHS = 9;
 export const CUSTOM_ANNUAL_FREE_MONTHS = 12 - CUSTOM_ANNUAL_PAID_MONTHS;
-export const CUSTOM_TOKENS_PER_EURO = 50_000;
+export const CUSTOM_TOKENS_PER_EURO = 27_500;
 export const CUSTOM_MAX_IDEAS = 15; // 23/12 : 15 projets au plus, VIP compris
 
 const TIER_THRESHOLDS: { key: PlanKey; minEuros: number }[] = [
@@ -55,9 +61,9 @@ export function customLevel(euros: number): PlanKey {
 }
 
 export function customTokensPerMonth(euros: number): number {
-  // Chaque euro ajoute 50 000 tokens : payer 1 € de plus donne toujours plus,
-  // avec le même bénéfice que l'ancienne grille (voir lib/plan-limits.ts).
-  return (euros + 1) * CUSTOM_TOKENS_PER_EURO;
+  // Chaque euro ajoute 27 500 tokens : payer 1 € de plus donne toujours plus
+  // (marge garantie, voir lib/plan-limits.ts et le commentaire en haut de ce fichier).
+  return euros * CUSTOM_TOKENS_PER_EURO;
 }
 
 export function customMaxIdeas(euros: number): number {
