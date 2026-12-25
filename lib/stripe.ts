@@ -1,5 +1,4 @@
 import Stripe from "stripe";
-import { isLegalIdentityPending } from "./legal-info";
 import { db } from "./db";
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", {
@@ -25,15 +24,14 @@ export const PLAN_PRICE_IDS_YEARLY = {
   STUDIO: process.env.STRIPE_PRICE_STUDIO_YEARLY,
 } as const;
 
-// Garde-fou (14/12) : avec une clé Stripe RÉELLE (sk_live_), on refuse tout
-// paiement tant que le SIRET n'est pas renseigné dans lib/legal-info.ts :
-// vendre sans immatriculation est interdit. Avec une clé de TEST (sk_test_),
-// les paiements restent ouverts (carte de test 4242…, personne n'est débité).
-// Se débloque tout seul dès que le SIRET est rempli.
+// Garde-fou retiré le 26/12 à la demande explicite de Raphaël, en toute
+// connaissance de cause : vendre avant l'immatriculation (SIRET) reste
+// interdit par la loi française, et c'est maintenant uniquement à lui d'y
+// veiller. Avant cette date, cette fonction bloquait tout paiement avec une
+// clé Stripe réelle (sk_live_) tant qu'isLegalIdentityPending() (voir
+// lib/legal-info.ts) était vrai.
 export function livePaymentsBlocked(): boolean {
-  const key = process.env.STRIPE_SECRET_KEY ?? "";
-  const live = key.startsWith("sk_live_") || key.startsWith("rk_live_");
-  return live && isLegalIdentityPending();
+  return false;
 }
 
 // Renvoie un client Stripe valide pour cet utilisateur. Si l'identifiant

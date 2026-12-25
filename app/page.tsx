@@ -864,7 +864,16 @@ export default function HomePage() {
           {t.pricingTitle}
         </h2>
         <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-          <PricingPlans mode="display" />
+          {/* 26/12, décidé avec Raphaël : un bouton "Choisir" sur chaque
+              forfait, même ici. Il mène vers /pricing (où se trouve la case
+              CGV, obligatoire avant de payer) plutôt que de dupliquer ici
+              toute la logique de paiement déjà écrite et testée sur cette
+              page — un seul endroit qui sait payer, pas deux à maintenir. */}
+          <PricingPlans
+            mode="buy"
+            onChoose={(plan) => router.push(`/pricing?plan=${plan}`)}
+            onChooseCustom={() => router.push("/pricing")}
+          />
         </div>
       </div>
 
