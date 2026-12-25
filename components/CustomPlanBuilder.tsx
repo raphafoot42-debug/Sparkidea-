@@ -399,7 +399,7 @@ export function CustomPlanBuilder() {
           )}
 
           <p style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.55, marginTop: 14 }}>
-            Paiement sécurisé par Stripe. Sans engagement : tu peux résilier à tout moment depuis tes paramètres.
+            Paiement sécurisé par Stripe. Résiliation possible à tout moment depuis tes paramètres ; ses effets dépendent de la périodicité.
             {yearly
               ? " En annuel, une résiliation dans les 7 premiers jours est remboursée, sauf un mois (ou le temps déjà utilisé s'il est plus long) ; passé ce délai, l'accès continue jusqu'à la fin de l'année payée, sans remboursement."
               : " En mensuel, le mois en cours n'est pas remboursé."}{" "}

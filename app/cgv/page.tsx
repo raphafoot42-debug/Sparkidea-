@@ -66,7 +66,7 @@ export default function CgvPage() {
         {
           title: "5. Durée et résiliation",
           paragraphs: [
-            "Les abonnements sont sans engagement et peuvent être résiliés à tout moment depuis la page Paramètres du tableau de bord.",
+            "La résiliation se fait depuis la page Paramètres du tableau de bord, à tout moment. Ses effets (accès, remboursement) dépendent du forfait et, pour l'annuel, de la date de la demande :",
             "Abonnement mensuel : la résiliation prend effet à la fin de la période mensuelle déjà payée. L'abonné conserve l'accès à toutes les fonctionnalités de son forfait jusqu'à cette date, puis aucun nouveau prélèvement n'a lieu. Jusqu'à cette date, il peut annuler la résiliation depuis la page Paramètres.",
             `Abonnement annuel, résilié dans les ${ANNUAL_REFUND_WINDOW_DAYS} jours suivant la souscription : la résiliation prend effet immédiatement, l'accès est coupé dès sa confirmation et le temps non utilisé est remboursé selon l'article 6.`,
             `Abonnement annuel, résilié après ces ${ANNUAL_REFUND_WINDOW_DAYS} jours : la résiliation empêche seulement le renouvellement l'année suivante. L'abonné conserve l'accès jusqu'à la fin de l'année déjà payée, puis aucun nouveau prélèvement n'a lieu. Aucun remboursement n'est dû pour le temps restant.`,
