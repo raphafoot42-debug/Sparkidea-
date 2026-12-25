@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSiteLang } from "@/components/LangProvider";
 import { readConsent, writeConsent } from "@/lib/cookie-consent";
 
@@ -13,10 +14,17 @@ import { readConsent, writeConsent } from "@/lib/cookie-consent";
 // page ("Gérer les cookies", événement "spark:open-cookies") : une fois
 // acceptées, les conditions ne sont pas bloquantes une deuxième fois.
 //
+// Les pages des conditions elles-mêmes (EXEMPT_PATHS) ne sont jamais
+// bloquées : sinon, impossible de les lire avant d'accepter (26/12, bug
+// signalé). Dès qu'on revient sur une autre page sans avoir accepté, la
+// fenêtre réapparaît.
+//
 // Le seul cookie non indispensable aujourd'hui est le parrainage
 // (affitor_click_id) : accepter ici l'active, voir lib/cookie-consent.ts et
 // components/AffitorTracker.tsx. Les cookies indispensables (session,
 // sécurité) fonctionnent de toute façon, avec ou sans ce choix.
+
+const EXEMPT_PATHS = ["/cgv", "/confidentialite", "/cookies", "/mentions-legales"];
 
 const T = {
   fr: {
@@ -56,12 +64,19 @@ const T = {
 export function CookieConsent() {
   const lang = useSiteLang();
   const t = T[lang] ?? T.fr;
+  const pathname = usePathname() || "/";
+  const exempt = EXEMPT_PATHS.includes(pathname);
   const [open, setOpen] = useState(false);
   const [alreadyAccepted, setAlreadyAccepted] = useState(false);
   const [checked, setChecked] = useState(false);
 
+  // Se réévalue à chaque page : bloque partout sauf sur les pages des
+  // conditions elles-mêmes, qu'on doit pouvoir lire sans être bloqué.
   useEffect(() => {
-    if (!readConsent()) setOpen(true);
+    setOpen(!readConsent() && !exempt);
+  }, [pathname, exempt]);
+
+  useEffect(() => {
     const reopen = () => {
       setAlreadyAccepted(!!readConsent());
       setChecked(false);
@@ -162,7 +177,6 @@ function LegalLink({ href, label, inline }: { href: string; label: string; inlin
   return (
     <Link
       href={href}
-      target="_blank"
       style={inline ? { color: "var(--text)", textDecoration: "underline", fontWeight: 600 } : { ...outlineBtn, display: "inline-block", textDecoration: "none", fontSize: 12 }}
     >
       {label}
