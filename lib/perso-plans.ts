@@ -234,7 +234,7 @@ export function fullComparisonFor(lang: "fr" | "en"): FullComparisonCategory[] {
             PRO: text(en ? "Monthly" : "Chaque mois"),
             STUDIO: text(en ? "Monthly" : "Chaque mois"),
             VEILLE: text(en ? `Up to ${SPARK_DAILY[3]}/day` : `Jusqu'à ${SPARK_DAILY[3]}/jour`),
-            VIP: text(en ? `Up to ${SPARK_DAILY[3]}/day` : `Jusqu'à ${SPARK_DAILY[3]}/jour`),
+            VIP: text(en ? `Up to ${SPARK_DAILY[4]}/day` : `Jusqu'à ${SPARK_DAILY[4]}/jour`),
           },
         },
         {

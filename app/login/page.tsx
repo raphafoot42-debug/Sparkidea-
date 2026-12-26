@@ -77,9 +77,6 @@ export default function LoginPage() {
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <AnimatedGrid intensity="intense" />
-      <div style={{ position: "absolute", top: 20, left: 20, zIndex: 2 }}>
-        <BackHomeLink en={en} />
-      </div>
       <form
         onSubmit={handleSubmit}
         className="panel"
@@ -138,19 +135,7 @@ export default function LoginPage() {
         </div>
 
         <div style={{ textAlign: "center", marginTop: 16 }}>
-          <a
-            href="/"
-            style={{
-              fontSize: 12,
-              color: "var(--muted)",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              textDecoration: "none",
-            }}
-          >
-            {en ? "← Go back" : "← Revenir en arrière"}
-          </a>
+          <BackHomeLink en={en} label={en ? "← Go back" : "← Revenir en arrière"} />
         </div>
       </form>
     </div>

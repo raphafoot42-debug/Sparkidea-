@@ -120,9 +120,6 @@ export default function SignupPage() {
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <AnimatedGrid intensity="intense" />
-      <div style={{ position: "absolute", top: 20, left: 20, zIndex: 2 }}>
-        <BackHomeLink en={en} />
-      </div>
       <form
         onSubmit={handleSubmit}
         className="panel"
@@ -195,9 +192,7 @@ export default function SignupPage() {
         </div>
 
         <div style={{ textAlign: "center", marginTop: 12 }}>
-          <Link href={backUrl} style={{ fontSize: 12, color: "var(--muted)" }}>
-            {en ? "← Go back" : "← Revenir en arrière"}
-          </Link>
+          <BackHomeLink en={en} href={backUrl} label={en ? "← Go back" : "← Revenir en arrière"} />
         </div>
       </form>
     </div>
