@@ -19,12 +19,12 @@ const NEVER_PAID_INACTIVE_DAYS = 60;
 const CANCELED_WARN_EVERY_DAYS = 60;
 const CANCELED_DELETE_AFTER_DAYS = 365;
 
-// Sécurité pour la toute première mise en ligne (26/12) : tant que cette
-// variable n'est pas définie sur Vercel, on SIMULE (on compte et on log,
-// mais on ne supprime rien ni n'envoie d'e-mail) — le temps de vérifier les
-// chiffres dans les logs Vercel avant d'activer pour de vrai. Mettre
-// RETENTION_LIVE=1 dans les variables d'environnement pour l'activer.
-const LIVE = process.env.RETENTION_LIVE === "1";
+// Actif par défaut (26/12, validé par Raphaël après la simulation) : le
+// nettoyage tourne pour de vrai chaque jour. Coupe-circuit d'urgence si
+// besoin : mettre RETENTION_LIVE=0 dans les variables d'environnement
+// Vercel remet en simulation (log seulement, rien de supprimé ni envoyé)
+// sans toucher au code.
+const LIVE = process.env.RETENTION_LIVE !== "0";
 
 function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
