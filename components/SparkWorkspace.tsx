@@ -971,18 +971,17 @@ export function SparkWorkspace({
     setConfirm({
       title: tr("Supprimer toutes tes conversations ?", "Delete all your conversations?"),
       text: tr("Cette action est définitive :", "This action is final:"),
-      list: tr(
-        [
-          `les ${convs.length} conversations de ce projet seront effacées`,
-          "tes dossiers resteront, vides",
-          "ton plan, tes actions et ta concurrence ne sont pas touchés",
-        ],
-        [
-          `the ${convs.length} conversations of this project will be erased`,
-          "your folders will remain, empty",
-          "your plan, actions and competition are not affected",
-        ]
-      ),
+      list: en
+        ? [
+            `the ${convs.length} conversations of this project will be erased`,
+            "your folders will remain, empty",
+            "your plan, actions and competition are not affected",
+          ]
+        : [
+            `les ${convs.length} conversations de ce projet seront effacées`,
+            "tes dossiers resteront, vides",
+            "ton plan, tes actions et ta concurrence ne sont pas touchés",
+          ],
       typeWord: true,
       goLabel: tr("Tout supprimer", "Delete everything"),
       onGo: async () => {
