@@ -578,7 +578,7 @@ export default function HomePage() {
           />
         </div>
 
-        <div style={{ marginTop: 24, width: "100%", maxWidth: "min(820px, 92vw)" }}>
+        <div style={{ marginTop: 24, width: "100%", maxWidth: "min(900px, 92vw)" }}>
           {!started && (
             <div
               className="panel idea-box"
@@ -623,14 +623,14 @@ export default function HomePage() {
           )}
 
           {started && (
-            <div className="panel" style={{ padding: "clamp(20px, 2.2vw, 36px)", borderRadius: 16 }}>
+            <div className="panel" style={{ padding: "clamp(22px, 2.6vw, 48px)", borderRadius: 16 }}>
               {(currentQuestion || loading) && (
-                <div style={{ fontSize: clQ(11, 0.75, 17), color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
+                <div style={{ fontSize: clQ(12, 0.95, 22), color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
                   {qaHistory.length === 0 ? t.firstQuestionHint : t.planComing}
                 </div>
               )}
               {qaHistory.map((turn, i) => (
-                <div key={i} style={{ marginBottom: 14, fontSize: clQ(13.5, 1.0, 22) }}>
+                <div key={i} style={{ marginBottom: 14, fontSize: clQ(14, 1.35, 28) }}>
                   <div style={{ color: "var(--muted)", marginBottom: 4 }}>{turn.question}</div>
                   <div style={{ color: "var(--text)" }}>→ {turn.answer}</div>
                 </div>
@@ -638,8 +638,8 @@ export default function HomePage() {
 
               {currentQuestion && !loading && (
                 <div>
-                  <div style={{ fontSize: clQ(14.5, 1.15, 25), marginBottom: 6 }}>{currentQuestion}</div>
-                  <div style={{ fontSize: clQ(11.5, 0.75, 17), color: "var(--muted)", marginBottom: 10 }}>
+                  <div style={{ fontSize: clQ(16, 1.6, 34), marginBottom: 6 }}>{currentQuestion}</div>
+                  <div style={{ fontSize: clQ(12, 0.95, 22), color: "var(--muted)", marginBottom: 10 }}>
                     {t.answerHint}
                   </div>
                   {clarityError && (
@@ -678,7 +678,7 @@ export default function HomePage() {
                         border: "1px solid rgba(var(--tint-rgb), 0.2)",
                         borderRadius: 10,
                         color: "var(--text)",
-                        fontSize: clQ(14, 1.0, 22),
+                        fontSize: clQ(15, 1.35, 28),
                         padding: "10px 12px",
                         outline: "none",
                         resize: "none",
