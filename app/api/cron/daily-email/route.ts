@@ -5,6 +5,7 @@ import { optedOutUserIds } from "@/lib/email/unsubscribe";
 import { sendEmail } from "@/lib/email/send";
 import { buildDailyDigestEmail } from "@/lib/email/daily-digest";
 import { rateLimit } from "@/lib/rate-limit";
+import { runAccountRetention } from "@/lib/account-retention";
 
 export const maxDuration = 60;
 
@@ -97,5 +98,13 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({ sent, failed, total: users.length });
+  // Nettoyage des comptes inactifs (jamais payé → 2 mois, résilié → relance
+  // puis 1 an), après l'envoi des e-mails du jour, avec son propre budget
+  // de temps pour rester largement sous maxDuration (60s).
+  const retention = await runAccountRetention(8_000).catch((err) => {
+    console.error("[cron/daily-email] Échec du nettoyage des comptes inactifs :", err);
+    return { deletedNeverPaid: 0, warned: 0, deletedCanceled: 0 };
+  });
+
+  return NextResponse.json({ sent, failed, total: users.length, retention });
 }
