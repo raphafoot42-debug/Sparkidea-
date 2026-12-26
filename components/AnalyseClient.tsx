@@ -1,6 +1,7 @@
 "use client";
 
 import { TrialUpsell } from "./TrialUpsell";
+import { useSiteLang } from "./LangProvider";
 import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,8 +44,8 @@ function sparkHref(ideaId: string, q: string): string {
   return `/dashboard/ai?idea=${encodeURIComponent(ideaId)}&q=${encodeURIComponent(q.slice(0, 400))}`;
 }
 
-function fmt(n: number, unit = ""): string {
-  return `${Math.round(n).toLocaleString("fr-FR")}${unit}`;
+function fmt(n: number, unit = "", en?: boolean): string {
+  return `${Math.round(n).toLocaleString(en ? "en-GB" : "fr-FR")}${unit}`;
 }
 
 function niceMax(m: number): number {
@@ -127,12 +128,13 @@ function LockLine({ text, plan }: { text: string; plan: string }) {
 }
 
 function SparkButton({ href }: { href: string }) {
+  const en = useSiteLang() === "en";
   return (
     <Link href={href} className="an-sparkbtn">
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden>
         <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
       </svg>
-      En parler avec Spark
+      {en ? "Talk about it with Spark" : "En parler avec Spark"}
     </Link>
   );
 }
@@ -311,6 +313,7 @@ function LinkList({ links }: { links: UsefulLink[] }) {
 }
 
 function AddQuest({ ideaId, title, detail, track, added, onAdded }: { ideaId: string; title: string; detail: string; track: Track; added: boolean; onAdded: (t: string) => void }) {
+  const en = useSiteLang() === "en";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (added) {
@@ -321,7 +324,7 @@ function AddQuest({ ideaId, title, detail, track, added, onAdded }: { ideaId: st
             <path d="M2 5.2l2 2 4-4.4" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
-        Dans tes actions
+        {en ? "In your actions" : "Dans tes actions"}
       </span>
     );
   }
@@ -335,7 +338,7 @@ function AddQuest({ ideaId, title, detail, track, added, onAdded }: { ideaId: st
         body: JSON.stringify({ ideaId, title: title.slice(0, 200), detail: detail.slice(0, 800), track }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) setErr(data?.error ?? "Impossible pour l'instant.");
+      if (!res.ok) setErr(data?.error ?? (en ? "Not possible right now." : "Impossible pour l'instant."));
       else onAdded(title.slice(0, 200));
     } finally {
       setBusy(false);
@@ -349,7 +352,7 @@ function AddQuest({ ideaId, title, detail, track, added, onAdded }: { ideaId: st
             <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </span>
-        {busy ? "Ajout…" : "Ajouter aux actions"}
+        {busy ? (en ? "Adding…" : "Ajout…") : en ? "Add to actions" : "Ajouter aux actions"}
       </button>
       {err && <span className="an-err">{err}</span>}
     </span>
@@ -366,9 +369,17 @@ const METRICS: Record<MetricKey, { title: string; unit: string; color: string }>
   perClient: { title: "Revenu par client", unit: " €", color: "#a855f7" },
   rythme: { title: "Actions faites", unit: "", color: "#22d3ee" },
 };
+const METRICS_EN: Record<MetricKey, { title: string; unit: string; color: string }> = {
+  clients: { title: "Clients", unit: "", color: "#34d399" },
+  revenue: { title: "Revenue", unit: " €", color: "#a855f7" },
+  audience: { title: "Audience", unit: "", color: "#22d3ee" },
+  perClient: { title: "Revenue per client", unit: " €", color: "#a855f7" },
+  rythme: { title: "Actions done", unit: "", color: "#22d3ee" },
+};
 type Range = "semaine" | "mois" | "an";
 const RANGE_PERIOD: Record<Range, Period> = { semaine: "day", mois: "week", an: "month" };
 const RANGE_LABEL: Record<Range, string> = { semaine: "Semaine", mois: "Mois", an: "Année" };
+const RANGE_LABEL_EN: Record<Range, string> = { semaine: "Week", mois: "Month", an: "Year" };
 
 // Ce que Spark a fait pour le client (page Actions, « Laisser Spark faire »).
 type SparkReport = {
@@ -405,6 +416,9 @@ export function AnalyseClient({
   trial?: boolean;
 }) {
   const router = useRouter();
+  const en = useSiteLang() === "en";
+  const METRICS_T = en ? METRICS_EN : METRICS;
+  const RANGE_LABEL_T = en ? RANGE_LABEL_EN : RANGE_LABEL;
   const [analysis, setAnalysis] = useState<AnalysisV2 | null>(initialAnalysis);
   const [gen, setGen] = useState<"idle" | "running" | "error">(stale ? "running" : "idle");
   const [genMsg, setGenMsg] = useState<string | null>(null);
@@ -441,7 +455,7 @@ export function AnalyseClient({
         }
         if (!res.ok || !data?.analysis) {
           setGen("error");
-          setGenMsg(data?.error ?? "Spark n'a pas pu préparer ton analyse. Réessaie dans un instant.");
+          setGenMsg(data?.error ?? (en ? "Spark couldn't prepare your analysis. Try again in a moment." : "Spark n'a pas pu préparer ton analyse. Réessaie dans un instant."));
           return;
         }
         setAnalysis(data.analysis as AnalysisV2);
@@ -450,7 +464,7 @@ export function AnalyseClient({
       } catch {
         if (!cancelled) {
           setGen("error");
-          setGenMsg("Connexion perdue. Recharge la page pour réessayer.");
+          setGenMsg(en ? "Connection lost. Reload the page to try again." : "Connexion perdue. Recharge la page pour réessayer.");
         }
       }
     }
@@ -533,9 +547,9 @@ export function AnalyseClient({
   function sourcesBlock() {
     return (
       <section>
-        <h4>Sources</h4>
-        {sources.length > 0 ? <SourceList sources={sources} /> : <p className="an-mut">Cette analyse s&apos;appuie sur ton projet, sans page web lue.</p>}
-        {level < 2 && <LockLine text="Études et chiffres du secteur" plan="Élite" />}
+        <h4>{en ? "Sources" : "Sources"}</h4>
+        {sources.length > 0 ? <SourceList sources={sources} /> : <p className="an-mut">{en ? "This analysis is based on your project, with no web page read." : "Cette analyse s'appuie sur ton projet, sans page web lue."}</p>}
+        {level < 2 && <LockLine text={en ? "Industry studies and figures" : "Études et chiffres du secteur"} plan={en ? "Élite" : "Élite"} />}
       </section>
     );
   }
@@ -544,7 +558,7 @@ export function AnalyseClient({
       return (
         <section>
           <div className="an-vip">
-            <h4>La méthode exacte</h4>
+            <h4>{en ? "The exact method" : "La méthode exacte"}</h4>
             <ul>
               {method.map((m, i) => (
                 <li key={i}>{m}</li>
@@ -557,7 +571,7 @@ export function AnalyseClient({
     if (level < 4) {
       return (
         <section className="an-thin">
-          <LockLine text="La méthode exacte, pas à pas" plan="VIP" />
+          <LockLine text={en ? "The exact method, step by step" : "La méthode exacte, pas à pas"} plan="VIP" />
         </section>
       );
     }
@@ -569,9 +583,9 @@ export function AnalyseClient({
     if (open.kind === "point") {
       const p = open.p;
       return (
-        <Drawer title={p.title} onClose={() => setOpen(null)} footer={<SparkButton href={sparkHref(ideaId, `${open.good ? "Comment profiter de ce point fort" : "Comment gérer ce risque"} : « ${p.title} ». ${p.todo}`)} />}>
+        <Drawer title={p.title} onClose={() => setOpen(null)} footer={<SparkButton href={sparkHref(ideaId, en ? `${open.good ? "How can I benefit from this strength" : "How can I manage this risk"}: "${p.title}". ${p.todo}` : `${open.good ? "Comment profiter de ce point fort" : "Comment gérer ce risque"} : « ${p.title} ». ${p.todo}`)} />}>
           <section>
-            <h4>Pourquoi</h4>
+            <h4>{en ? "Why" : "Pourquoi"}</h4>
             {p.why.map((x, i) => (
               <p key={i}>{x}</p>
             ))}
@@ -579,7 +593,7 @@ export function AnalyseClient({
           {p.todo && (
             <section>
               <div className="an-youcan">
-                <h4>Ce que tu peux faire</h4>
+                <h4>{en ? "What you can do" : "Ce que tu peux faire"}</h4>
                 <p>{p.todo}</p>
                 <div style={{ marginTop: 10 }}>
                   <AddQuest ideaId={ideaId} title={p.todo} detail={p.why.join(" ")} track="marketing" added={added.has(p.todo.slice(0, 200))} onAdded={onAdded} />
@@ -594,16 +608,16 @@ export function AnalyseClient({
     }
     const s = open.s;
     return (
-      <Drawer title={s.title} onClose={() => setOpen(null)} footer={<SparkButton href={sparkHref(ideaId, `Parlons de « ${s.title} » pour mon projet. ${s.meaning}`)} />}>
+      <Drawer title={s.title} onClose={() => setOpen(null)} footer={<SparkButton href={sparkHref(ideaId, en ? `Let's talk about "${s.title}" for my project. ${s.meaning}` : `Parlons de « ${s.title} » pour mon projet. ${s.meaning}`)} />}>
         <section>
-          <h4>En résumé</h4>
+          <h4>{en ? "Summary" : "En résumé"}</h4>
           {s.summary.map((x, i) => (
             <p key={i}>{x}</p>
           ))}
         </section>
         {s.figures.length > 0 && (
           <section>
-            <h4>Chiffres clés</h4>
+            <h4>{en ? "Key figures" : "Chiffres clés"}</h4>
             <div className="an-figs">
               {s.figures.map((f, i) => (
                 <div key={i} className="an-fig">
@@ -620,7 +634,7 @@ export function AnalyseClient({
         {s.meaning && (
           <section>
             <div className="an-youcan">
-              <h4>Ce que ça veut dire pour toi</h4>
+              <h4>{en ? "What this means for you" : "Ce que ça veut dire pour toi"}</h4>
               <p>{s.meaning}</p>
               <div style={{ marginTop: 10 }}>
                 <AddQuest ideaId={ideaId} title={s.meaning} detail={s.summary[0] ?? ""} track={SECTION_TRACK[s.key] ?? "marketing"} added={added.has(s.meaning.slice(0, 200))} onAdded={onAdded} />
@@ -631,15 +645,15 @@ export function AnalyseClient({
         {s.key === "clients" &&
           (s.template ? (
             <section>
-              <h4>Modèle à copier</h4>
+              <h4>{en ? "Template to copy" : "Modèle à copier"}</h4>
               <div className="an-crit">{s.template}</div>
               <button type="button" className="an-tlink" style={{ marginTop: 8 }} onClick={() => navigator.clipboard?.writeText(s.template).catch(() => undefined)}>
-                Copier
+                {en ? "Copy" : "Copier"}
               </button>
             </section>
           ) : level < 1 ? (
             <section className="an-thin">
-              <LockLine text="Un message prêt à envoyer" plan="Pro" />
+              <LockLine text={en ? "A message ready to send" : "Un message prêt à envoyer"} plan="Pro" />
             </section>
           ) : null)}
         {methodBlock(s.method)}
@@ -650,7 +664,7 @@ export function AnalyseClient({
 
   function zoomPop() {
     if (!zoom) return null;
-    const m = METRICS[zoom];
+    const m = METRICS_T[zoom];
     const s = seriesFor(zoomRange);
     const v = s[zoom];
     const last = v[v.length - 1] ?? 0;
@@ -666,13 +680,21 @@ export function AnalyseClient({
             <div className="an-pop-l">{m.title}</div>
             <div className="an-pop-v">{zoom === "rythme" ? fmt(delta) : fmt(last, m.unit)}</div>
             <div className="an-pop-d" style={{ color: delta > 0 ? "var(--success-text)" : "var(--muted)" }}>
-              {zoom === "rythme" ? `actions faites ${per}` : delta !== 0 ? `${delta > 0 ? "+" : ""}${fmt(delta, m.unit)} ${per}` : `Stable ${per}`}
+              {zoom === "rythme"
+                ? en
+                  ? `actions done ${per}`
+                  : `actions faites ${per}`
+                : delta !== 0
+                  ? `${delta > 0 ? "+" : ""}${fmt(delta, m.unit, en)} ${per}`
+                  : en
+                    ? `Stable ${per}`
+                    : `Stable ${per}`}
             </div>
           </div>
           <div className="an-seg">
             {(["semaine", "mois", "an"] as Range[]).map((r) => (
               <button key={r} type="button" className={r === zoomRange ? "on" : ""} onClick={() => setZoomRange(r)}>
-                {RANGE_LABEL[r]}
+                {RANGE_LABEL_T[r]}
               </button>
             ))}
           </div>
@@ -680,13 +702,13 @@ export function AnalyseClient({
         <Chart labels={s.labels} series={[{ name: m.title, vals: v, color: m.color, unit: m.unit, area: true }]} height={190} />
         <div className="an-stats">
           <div>
-            Plus haut<b>{fmt(mx, m.unit)}</b>
+            {en ? "Highest" : "Plus haut"}<b>{fmt(mx, m.unit, en)}</b>
           </div>
           <div>
-            Moyenne<b>{fmt(avg, m.unit)}</b>
+            {en ? "Average" : "Moyenne"}<b>{fmt(avg, m.unit, en)}</b>
           </div>
           <div>
-            Évolution<b>{zoom === "rythme" ? fmt(delta) : first > 0 ? `${delta >= 0 ? "+" : ""}${Math.round((delta / first) * 100)} %` : last > 0 ? "Nouveau" : "—"}</b>
+            {en ? "Change" : "Évolution"}<b>{zoom === "rythme" ? fmt(delta, "", en) : first > 0 ? `${delta >= 0 ? "+" : ""}${Math.round((delta / first) * 100)} %` : last > 0 ? (en ? "New" : "Nouveau") : "—"}</b>
           </div>
         </div>
       </Pop>
@@ -696,15 +718,19 @@ export function AnalyseClient({
   function tile(k: MetricKey, value: string, sub: ReactNode, vals: number[]) {
     return (
       <button type="button" className="an-card an-tile" onClick={() => setZoom(k)}>
-        <div className="l">{METRICS[k].title}</div>
+        <div className="l">{METRICS_T[k].title}</div>
         <div className="v">{value}</div>
         <div className="d">{sub}</div>
-        <Sparkline vals={vals} color={METRICS[k].color} />
+        <Sparkline vals={vals} color={METRICS_T[k].color} />
       </button>
     );
   }
   function deltaText(d: number, unit = "") {
-    return d > 0 ? <span style={{ color: "var(--success-text)" }}>+{fmt(d, unit)} ce mois</span> : <span>Stable ce mois</span>;
+    return d > 0 ? (
+      <span style={{ color: "var(--success-text)" }}>+{fmt(d, unit, en)} {en ? "this month" : "ce mois"}</span>
+    ) : (
+      <span>{en ? "Stable this month" : "Stable ce mois"}</span>
+    );
   }
 
   const goal = analysis?.goal ?? null;
@@ -724,7 +750,7 @@ export function AnalyseClient({
     <div className="an-page">
       <style>{CSS}</style>
 
-      <div className="an-eyebrow">Analyse</div>
+      <div className="an-eyebrow">{en ? "Analysis" : "Analyse"}</div>
       <button type="button" className="an-card an-head" onClick={() => (trial ? router.push("/pricing") : analysis && setReport(true))} disabled={!analysis}>
         <span className="an-ring">
           <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden>
@@ -737,7 +763,7 @@ export function AnalyseClient({
             <circle cx="32" cy="32" r="27" className="an-ring-bg" strokeWidth="6" fill="none" />
             <circle cx="32" cy="32" r="27" stroke="url(#an-ring-g)" strokeWidth="6" fill="none" strokeLinecap="round" strokeDasharray="169.6" strokeDashoffset={ringOffset} transform="rotate(-90 32 32)" />
           </svg>
-          <b>{score.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</b>
+          <b>{score.toLocaleString(en ? "en-GB" : "fr-FR", { maximumFractionDigits: 1 })}</b>
         </span>
         <span className="tt">
           <span className="h1">{title}</span>
@@ -745,7 +771,7 @@ export function AnalyseClient({
         </span>
         {analysis && (
           <span className="go">
-            {trial ? "Analyse complète · Starter" : "Analyse complète"}
+            {en ? (trial ? "Full analysis · Starter" : "Full analysis") : trial ? "Analyse complète · Starter" : "Analyse complète"}
             <Chev />
           </span>
         )}
@@ -754,7 +780,13 @@ export function AnalyseClient({
       {gen === "running" && (
         <div className="an-card an-gen">
           <span className="an-dot" />
-          {analysis ? "Spark met ton analyse à jour…" : "Spark prépare ton analyse. Ça prend environ une minute."}
+          {en
+            ? analysis
+              ? "Spark is updating your analysis…"
+              : "Spark is preparing your analysis. It takes about a minute."
+            : analysis
+              ? "Spark met ton analyse à jour…"
+              : "Spark prépare ton analyse. Ça prend environ une minute."}
         </div>
       )}
       {gen === "error" && <div className="an-card an-gen an-gen-err">{genMsg}</div>}
@@ -762,9 +794,9 @@ export function AnalyseClient({
       {reports.length > 0 && (
         <>
           <div className="an-h2">
-            Ce que Spark a fait pour toi
+            {en ? "What Spark did for you" : "Ce que Spark a fait pour toi"}
             <small>
-              <a href={`/dashboard/quests?idea=${ideaId}`}>Tes actions</a>
+              <a href={`/dashboard/quests?idea=${ideaId}`}>{en ? "Your actions" : "Tes actions"}</a>
             </small>
           </div>
           <div className="an-card an-rep">
@@ -772,7 +804,7 @@ export function AnalyseClient({
               <div key={r.id} className="an-rep-i">
                 <div className="an-rep-h">
                   <b>{r.title}</b>
-                  <span>{new Date(r.result.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span>
+                  <span>{new Date(r.result.at).toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "short" })}</span>
                 </div>
                 {r.result.summary && <p>{r.result.summary}</p>}
                 {r.result.items.slice(0, 3).map((it, i) => (
@@ -785,7 +817,7 @@ export function AnalyseClient({
                       )}
                       {it.sub && <small>{it.sub.slice(0, 140)}</small>}
                     </span>
-                    {it.status && <em className={it.status}>{it.status === "yes" ? "Oui" : "Non"}</em>}
+                    {it.status && <em className={it.status}>{en ? (it.status === "yes" ? "Yes" : "No") : it.status === "yes" ? "Oui" : "Non"}</em>}
                   </div>
                 ))}
                 {r.result.next && <p className="nx">{r.result.next}</p>}
@@ -799,7 +831,7 @@ export function AnalyseClient({
         <>
           <div className="an-two">
             <div className="an-card an-lst">
-              <h3>Ce qui joue pour toi</h3>
+              <h3>{en ? "What's working for you" : "Ce qui joue pour toi"}</h3>
               {analysis.forces.map((p, i) => (
                 <button type="button" key={i} className="an-item" onClick={() => setOpen({ kind: "point", p, good: true })}>
                   <span className="an-mark good">
@@ -813,7 +845,7 @@ export function AnalyseClient({
               ))}
             </div>
             <div className="an-card an-lst">
-              <h3>Ce qui peut te freiner</h3>
+              <h3>{en ? "What could hold you back" : "Ce qui peut te freiner"}</h3>
               {analysis.freins.map((p, i) => (
                 <button type="button" key={i} className="an-item" onClick={() => setOpen({ kind: "point", p, good: false })}>
                   <span className="an-mark warn">
@@ -831,7 +863,7 @@ export function AnalyseClient({
           {analysis.priority.title && (
             <div className="an-card an-prio">
               <div style={{ flex: 1, minWidth: 220 }}>
-                <div className="k">Ta priorité cette semaine</div>
+                <div className="k">{en ? "Your priority this week" : "Ta priorité cette semaine"}</div>
                 <div className="t">{analysis.priority.title}</div>
                 {analysis.priority.detail && <div className="dt">{analysis.priority.detail}</div>}
               </div>
@@ -850,35 +882,37 @@ export function AnalyseClient({
 
       {/* --- Tes chiffres --- */}
       <div className="an-h2">
-        Tes chiffres
+        {en ? "Your figures" : "Tes chiffres"}
         {checkIns.length > 0 && (
           <button type="button" className="an-tlink" onClick={() => setCheckin(true)}>
-            Mettre à jour
+            {en ? "Update" : "Mettre à jour"}
           </button>
         )}
       </div>
       {checkIns.length === 0 ? (
         <div className="an-card an-empty">
-          <div className="t">Suis ta progression</div>
-          <p>Note tes clients, ton revenu et ton audience. Spark te dira si ton travail paie.</p>
+          <div className="t">{en ? "Track your progress" : "Suis ta progression"}</div>
+          <p>{en ? "Log your clients, revenue and audience. Spark will tell you if your work is paying off." : "Note tes clients, ton revenu et ton audience. Spark te dira si ton travail paie."}</p>
           <button type="button" className="an-pill" onClick={() => setCheckin(true)}>
-            Faire mon premier check-in
+            {en ? "Do my first check-in" : "Faire mon premier check-in"}
           </button>
         </div>
       ) : (
         <>
           <div className="an-tiles">
-            {tile("clients", fmt(latest!.clients), deltaText(lastMonthDelta("clients")), weeks.clients)}
-            {tile("revenue", fmt(latest!.revenue, " €"), deltaText(lastMonthDelta("revenue"), " €"), weeks.revenue)}
-            {tile("audience", fmt(latest!.audience), deltaText(lastMonthDelta("audience")), weeks.audience)}
+            {tile("clients", fmt(latest!.clients, "", en), deltaText(lastMonthDelta("clients")), weeks.clients)}
+            {tile("revenue", fmt(latest!.revenue, " €", en), deltaText(lastMonthDelta("revenue"), " €"), weeks.revenue)}
+            {tile("audience", fmt(latest!.audience, "", en), deltaText(lastMonthDelta("audience")), weeks.audience)}
           </div>
 
           {goal && (
             <div className="an-card an-goal">
               <div className="row">
-                <span>Objectif du mois</span>
+                <span>{en ? "Goal for the month" : "Objectif du mois"}</span>
                 <span>
-                  {fmt(goalNow, goal.metric === "revenue" ? " €" : "")} sur {fmt(goal.target, goal.metric === "revenue" ? " €" : "")}
+                  {en
+                    ? `${fmt(goalNow, goal.metric === "revenue" ? " €" : "", true)} out of ${fmt(goal.target, goal.metric === "revenue" ? " €" : "", true)}`
+                    : `${fmt(goalNow, goal.metric === "revenue" ? " €" : "")} sur ${fmt(goal.target, goal.metric === "revenue" ? " €" : "")}`}
                 </span>
               </div>
               <div className="t">{goal.label}</div>
@@ -891,12 +925,12 @@ export function AnalyseClient({
           <div className="an-card an-chart">
             <div className="top">
               <div className="kpi">
-                Revenu déclaré<b>{fmt(latest!.revenue, " €")}</b>
+                {en ? "Reported revenue" : "Revenu déclaré"}<b>{fmt(latest!.revenue, " €", en)}</b>
               </div>
               <div className="an-seg">
                 {(["semaine", "mois", "an"] as Range[]).map((r) => (
                   <button key={r} type="button" className={r === range ? "on" : ""} onClick={() => setRange(r)}>
-                    {RANGE_LABEL[r]}
+                    {RANGE_LABEL_T[r]}
                   </button>
                 ))}
               </div>
@@ -904,37 +938,37 @@ export function AnalyseClient({
             <Chart
               labels={mainSeries.labels}
               series={[
-                { name: "Revenu", vals: mainSeries.revenue, color: "#a855f7", unit: " €", area: true },
-                { name: "Actions faites", vals: mainSeries.totalQuests, color: "#22d3ee", unit: "", dashed: true },
+                { name: en ? "Revenue" : "Revenu", vals: mainSeries.revenue, color: "#a855f7", unit: " €", area: true },
+                { name: en ? "Actions done" : "Actions faites", vals: mainSeries.totalQuests, color: "#22d3ee", unit: "", dashed: true },
               ]}
             />
             <div className="an-legend">
               <span>
                 <i style={{ background: "#a855f7" }} />
-                Revenu
+                {en ? "Revenue" : "Revenu"}
               </span>
               <span>
                 <i style={{ background: "#22d3ee" }} />
-                Actions faites
+                {en ? "Actions done" : "Actions faites"}
               </span>
             </div>
           </div>
 
           <div className="an-tiles two">
-            {tile("perClient", latest!.clients > 0 ? fmt(latest!.revenue / latest!.clients, " €") : "—", "par client", weeks.perClient)}
-            {tile("rythme", fmt(weeks.rythme[weeks.rythme.length - 1] ?? 0), "actions cette semaine", weeks.rythme)}
+            {tile("perClient", latest!.clients > 0 ? fmt(latest!.revenue / latest!.clients, " €", en) : "—", en ? "per client" : "par client", weeks.perClient)}
+            {tile("rythme", fmt(weeks.rythme[weeks.rythme.length - 1] ?? 0, "", en), en ? "actions this week" : "actions cette semaine", weeks.rythme)}
           </div>
           {quests.length > 0 && (
             <div className="an-card an-split">
-              <div className="l">Où va ton travail</div>
+              <div className="l">{en ? "Where your work goes" : "Où va ton travail"}</div>
               <div className="bar">
-                Technique · {doneTech} action{doneTech > 1 ? "s" : ""}
+                {en ? `Technical · ${doneTech} action${doneTech > 1 ? "s" : ""}` : `Technique · ${doneTech} action${doneTech > 1 ? "s" : ""}`}
                 <div className="tr">
                   <i style={{ width: `${(doneTech / quests.length) * 100}%`, background: "#22d3ee" }} />
                 </div>
               </div>
               <div className="bar">
-                Marketing · {doneMarketing} action{doneMarketing > 1 ? "s" : ""}
+                {en ? `Marketing · ${doneMarketing} action${doneMarketing > 1 ? "s" : ""}` : `Marketing · ${doneMarketing} action${doneMarketing > 1 ? "s" : ""}`}
                 <div className="tr">
                   <i style={{ width: `${(doneMarketing / quests.length) * 100}%`, background: "#a855f7" }} />
                 </div>
@@ -947,7 +981,7 @@ export function AnalyseClient({
         <div className="an-card an-avis">
           <span className="av" />
           <div>
-            <div className="who">L&apos;avis de Spark</div>
+            <div className="who">{en ? "Spark's opinion" : "L'avis de Spark"}</div>
             {analysis.progress.text}
           </div>
         </div>
@@ -956,23 +990,23 @@ export function AnalyseClient({
       {trial && (
         <>
           <div className="an-h2">
-            À vérifier avant d&apos;investir <small>3 tests · Starter</small>
+            {en ? "To check before you invest" : "À vérifier avant d'investir"} <small>{en ? "3 tests · Starter" : "3 tests · Starter"}</small>
           </div>
           <div className="an-card">
             {[0, 1, 2].map((i) => (
               <div key={i} className="an-hyp" aria-hidden>
                 <div className="q an-blur">
                   <span className="n">{i + 1}</span>
-                  <span style={{ flex: 1 }}>Un test simple à faire sur le terrain avant d&apos;investir</span>
+                  <span style={{ flex: 1 }}>{en ? "A simple test to run in the field before investing" : "Un test simple à faire sur le terrain avant d'investir"}</span>
                 </div>
               </div>
             ))}
             <div className="an-hint">
-              <LockLine text="Tes tests sont prêts, avec comment les faire" plan="Starter" />
+              <LockLine text={en ? "Your tests are ready, with how to run them" : "Tes tests sont prêts, avec comment les faire"} plan="Starter" />
             </div>
           </div>
 
-          <div className="an-h2">Ton projet en profondeur</div>
+          <div className="an-h2">{en ? "Your project in depth" : "Ton projet en profondeur"}</div>
           <div className="an-card">
             {SECTION_DEFS.map((d) => (
               <Link key={d.key} href="/pricing" className="an-row">
@@ -997,7 +1031,7 @@ export function AnalyseClient({
         <>
           {/* --- Tests --- */}
           <div className="an-h2">
-            À vérifier avant d&apos;investir <small>{tests.length} tests</small>
+            {en ? "To check before you invest" : "À vérifier avant d'investir"} <small>{en ? `${tests.length} tests` : `${tests.length} tests`}</small>
           </div>
           <div className="an-card">
             {tests.map((t, i) => {
@@ -1013,20 +1047,20 @@ export function AnalyseClient({
                     </span>
                   </button>
                   <div className="meta">
-                    {t.time && <span>Durée : {t.time}</span>}
-                    {t.cost && <span>Coût : {t.cost}</span>}
+                    {t.time && <span>{en ? `Time: ${t.time}` : `Durée : ${t.time}`}</span>}
+                    {t.cost && <span>{en ? `Cost: ${t.cost}` : `Coût : ${t.cost}`}</span>}
                   </div>
                   {isOpen && (
                     <div className="more">
                       {t.why && (
                         <>
-                          <h5>Pourquoi c&apos;est important</h5>
+                          <h5>{en ? "Why it matters" : "Pourquoi c'est important"}</h5>
                           {t.why}
                         </>
                       )}
                       {t.how.length > 0 && (
                         <>
-                          <h5>Comment le tester</h5>
+                          <h5>{en ? "How to test it" : "Comment le tester"}</h5>
                           <ol>
                             {t.how.map((h, k) => (
                               <li key={k}>{h}</li>
@@ -1034,11 +1068,11 @@ export function AnalyseClient({
                           </ol>
                         </>
                       )}
-                      <h5>C&apos;est validé si</h5>
+                      <h5>{en ? "It's validated if" : "C'est validé si"}</h5>
                       <div className="an-crit">{t.ok}</div>
                       {level >= 4 && t.tip && (
                         <div className="an-vip" style={{ marginTop: 12 }}>
-                          <h5 style={{ marginTop: 0 }}>L&apos;astuce qui fait la différence</h5>
+                          <h5 style={{ marginTop: 0 }}>{en ? "The tip that makes the difference" : "L'astuce qui fait la différence"}</h5>
                           {t.tip}
                         </div>
                       )}
@@ -1046,30 +1080,39 @@ export function AnalyseClient({
                   )}
                   <div className="act">
                     <div className="an-seg s">
-                      {["À tester", "Validé", "Faux"].map((label, k) => (
+                      {(en ? ["To test", "Validated", "False"] : ["À tester", "Validé", "Faux"]).map((label, k) => (
                         <button key={k} type="button" className={`${k === 1 ? "ok" : k === 2 ? "no" : ""} ${st === k ? "on" : ""}`} onClick={() => setTestStatus(i, k as 0 | 1 | 2)}>
                           {label}
                         </button>
                       ))}
                     </div>
-                    {st === 0 && <AddQuest ideaId={ideaId} title={`Tester : ${t.q}`} detail={[t.how.join(" "), `Validé si : ${t.ok}`].join(" ")} track={t.track} added={added.has(`Tester : ${t.q}`.slice(0, 200))} onAdded={onAdded} />}
+                    {st === 0 && (
+                      <AddQuest
+                        ideaId={ideaId}
+                        title={en ? `Test: ${t.q}` : `Tester : ${t.q}`}
+                        detail={[t.how.join(" "), en ? `Validated if: ${t.ok}` : `Validé si : ${t.ok}`].join(" ")}
+                        track={t.track}
+                        added={added.has(`Tester : ${t.q}`.slice(0, 200))}
+                        onAdded={onAdded}
+                      />
+                    )}
                   </div>
                 </div>
               );
             })}
             {level < 2 ? (
               <div className="an-hint">
-                <LockLine text="Plus de tests" plan="Élite" />
+                <LockLine text={en ? "More tests" : "Plus de tests"} plan="Élite" />
               </div>
             ) : level < 4 ? (
               <div className="an-hint">
-                <LockLine text="Une astuce de terrain pour chaque test" plan="VIP" />
+                <LockLine text={en ? "A field tip for each test" : "Une astuce de terrain pour chaque test"} plan="VIP" />
               </div>
             ) : null}
           </div>
 
           {/* --- Ton projet en profondeur --- */}
-          <div className="an-h2">Ton projet en profondeur</div>
+          <div className="an-h2">{en ? "Your project in depth" : "Ton projet en profondeur"}</div>
           <div className="an-card">
             {SECTION_DEFS.filter((d) => (sectionByKey.get(d.key)?.summary.length ?? 0) > 0).map((d) => (
               <button type="button" key={d.key} className="an-row" onClick={() => openSection(d.key)}>
@@ -1092,8 +1135,8 @@ export function AnalyseClient({
                 </svg>
               </span>
               <span className="tx">
-                La concurrence
-                <span className="sub">Tes concurrents autour de toi</span>
+                {en ? "The competition" : "La concurrence"}
+                <span className="sub">{en ? "Your competitors around you" : "Tes concurrents autour de toi"}</span>
               </span>
               <Chev />
             </Link>
@@ -1119,32 +1162,33 @@ export function AnalyseClient({
 
       {report && analysis && (
         <div className="an-rep" onClick={(e) => e.target === e.currentTarget && setReport(false)}>
-          <div className="an-sheet" role="dialog" aria-label="Analyse complète">
+          <div className="an-sheet" role="dialog" aria-label={en ? "Full analysis" : "Analyse complète"}>
             <div className="grab" />
             <div className="an-rep-scroll">
               <article className="an-doc">
-                <div className="k">Analyse complète</div>
+                <div className="k">{en ? "Full analysis" : "Analyse complète"}</div>
                 <h1>{title}</h1>
                 <div className="meta">
-                  Note {score.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 10 · {verdict} · mise à jour le{" "}
-                  {new Date(analysis.generatedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                  {en
+                    ? `Score ${score.toLocaleString("en-GB", { maximumFractionDigits: 1 })} out of 10 · ${verdict} · updated on ${new Date(analysis.generatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+                    : `Note ${score.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} sur 10 · ${verdict} · mise à jour le ${new Date(analysis.generatedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`}
                 </div>
                 <nav className="toc">
                   {steps.map((s, i) => (
                     <a key={i} href={`#an-s${i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`an-s${i}`)?.scrollIntoView({ behavior: "smooth" }); }}>
-                      Étape {i + 1} — {s.title}
+                      {en ? `Step ${i + 1} — ${s.title}` : `Étape ${i + 1} — ${s.title}`}
                     </a>
                   ))}
                   {(sources.length > 0 || analysis.links.length > 0) && (
                     <a href="#an-src" onClick={(e) => { e.preventDefault(); document.getElementById("an-src")?.scrollIntoView({ behavior: "smooth" }); }}>
-                      Sources et liens utiles
+                      {en ? "Sources and useful links" : "Sources et liens utiles"}
                     </a>
                   )}
                 </nav>
                 {steps.map((s, i) => (
                   <div key={i}>
                     <h2 id={`an-s${i}`}>
-                      <span>Étape {i + 1}</span>
+                      <span>{en ? `Step ${i + 1}` : `Étape ${i + 1}`}</span>
                       {s.title}
                     </h2>
                     {s.figs ? (
@@ -1172,24 +1216,24 @@ export function AnalyseClient({
                 {(sources.length > 0 || analysis.links.length > 0) && (
                   <>
                     <h2 id="an-src">
-                      <span>Pour aller plus loin</span>
-                      Sources et liens utiles
+                      <span>{en ? "To go further" : "Pour aller plus loin"}</span>
+                      {en ? "Sources and useful links" : "Sources et liens utiles"}
                     </h2>
                     {sources.length > 0 && <SourceList sources={sources} />}
                     {analysis.links.length > 0 && (
                       <>
-                        <h4 className="an-doc-h4">Liens utiles</h4>
+                        <h4 className="an-doc-h4">{en ? "Useful links" : "Liens utiles"}</h4>
                         <LinkList links={analysis.links} />
                       </>
                     )}
                   </>
                 )}
                 <div style={{ marginTop: 26 }}>
-                  <SparkButton href={sparkHref(ideaId, `J'ai lu mon analyse complète de « ${title} ». Aide-moi à passer à l'action.`)} />
+                  <SparkButton href={sparkHref(ideaId, en ? `I read my full analysis of "${title}". Help me take action.` : `J'ai lu mon analyse complète de « ${title} ». Aide-moi à passer à l'action.`)} />
                 </div>
                 <div className="credit">
-                  Analyse par Spark Idea · forfait {LEVEL_NAMES[level]}
-                  {sources.length > 0 ? ` · ${sources.length} source${sources.length > 1 ? "s" : ""}` : ""}
+                  {en ? `Analysis by Spark Idea · ${LEVEL_NAMES[level]} plan` : `Analyse par Spark Idea · forfait ${LEVEL_NAMES[level]}`}
+                  {sources.length > 0 ? (en ? ` · ${sources.length} source${sources.length > 1 ? "s" : ""}` : ` · ${sources.length} source${sources.length > 1 ? "s" : ""}`) : ""}
                 </div>
               </article>
             </div>
@@ -1201,6 +1245,7 @@ export function AnalyseClient({
 }
 
 function CheckInForm({ ideaId, initial, onDone }: { ideaId: string; initial?: CheckInIn; onDone: () => void }) {
+  const en = useSiteLang() === "en";
   const [clients, setClients] = useState(initial ? String(initial.clients) : "");
   const [revenue, setRevenue] = useState(initial ? String(initial.revenue) : "");
   const [audience, setAudience] = useState(initial ? String(initial.audience) : "");
@@ -1223,7 +1268,7 @@ function CheckInForm({ ideaId, initial, onDone }: { ideaId: string; initial?: Ch
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        setErr(data?.error ?? "Erreur lors de l'enregistrement.");
+        setErr(data?.error ?? (en ? "Error while saving." : "Erreur lors de l'enregistrement."));
         return;
       }
       onDone();
@@ -1235,22 +1280,22 @@ function CheckInForm({ ideaId, initial, onDone }: { ideaId: string; initial?: Ch
   return (
     <div>
       <div className="an-pop-l">Check-in</div>
-      <div className="an-pop-title">Où en es-tu aujourd&apos;hui ?</div>
+      <div className="an-pop-title">{en ? "Where are you today?" : "Où en es-tu aujourd'hui ?"}</div>
       <label className="an-field">
-        Clients
+        {en ? "Clients" : "Clients"}
         <input type="number" inputMode="numeric" min={0} value={clients} onChange={(e) => setClients(e.target.value)} placeholder="0" />
       </label>
       <label className="an-field">
-        Revenu du mois (€)
+        {en ? "Revenue this month (€)" : "Revenu du mois (€)"}
         <input type="number" inputMode="decimal" min={0} value={revenue} onChange={(e) => setRevenue(e.target.value)} placeholder="0" />
       </label>
       <label className="an-field last">
-        Audience
+        {en ? "Audience" : "Audience"}
         <input type="number" inputMode="numeric" min={0} value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="0" />
       </label>
       {err && <div className="an-err" style={{ marginTop: 8 }}>{err}</div>}
       <button type="button" className="an-pill wide" onClick={submit} disabled={busy}>
-        {busy ? "Enregistrement…" : "Enregistrer"}
+        {busy ? (en ? "Saving…" : "Enregistrement…") : en ? "Save" : "Enregistrer"}
       </button>
     </div>
   );
