@@ -26,6 +26,14 @@ const CRITERIA_LABELS: Record<string, string> = {
   complexite: "Complexité",
   modele_revenu: "Modèle de revenu",
 };
+const CRITERIA_LABELS_EN: Record<string, string> = {
+  probleme_resolu: "Problem solved",
+  cible: "Target",
+  concurrence: "Competition",
+  differenciation: "Differentiation",
+  complexite: "Complexity",
+  modele_revenu: "Revenue model",
+};
 
 // La police intégrée de jsPDF (Helvetica) ne connaît que l'alphabet latin de
 // base : on remplace les caractères qu'elle afficherait mal (espaces fines
@@ -40,14 +48,14 @@ function pdfSafe(text: string): string {
 }
 
 // Utilisé aussi par le menu « + » de la Carte du projet.
-export function exportSchemaPdf(schema: SchemaResult) {
+export function exportSchemaPdf(schema: SchemaResult, en?: boolean) {
   {
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 48;
     const maxWidth = pageWidth - margin * 2;
-    const today = new Date().toLocaleDateString("fr-FR");
+    const today = new Date().toLocaleDateString(en ? "en-GB" : "fr-FR");
     let y = margin;
 
     function ensureSpace(neededHeight: number) {
@@ -82,14 +90,14 @@ export function exportSchemaPdf(schema: SchemaResult) {
     doc.setFont("helvetica", "bold");
     writeParagraph(schema.projectTitle, 22, [20, 20, 20], 26);
     doc.setFont("helvetica", "normal");
-    writeParagraph(`Dossier de projet — établi le ${today}`, 10.5, [110, 110, 110], 16);
-    writeParagraph(`Note globale : ${String(schema.overallScore).replace(".", ",")}/10`, 13, [8, 145, 178], 20);
+    writeParagraph(en ? `Project file — drawn up on ${today}` : `Dossier de projet — établi le ${today}`, 10.5, [110, 110, 110], 16);
+    writeParagraph(en ? `Overall score: ${String(schema.overallScore).replace(".", ",")}/10` : `Note globale : ${String(schema.overallScore).replace(".", ",")}/10`, 13, [8, 145, 178], 20);
 
     // Analyse par critère
-    sectionTitle("ANALYSE PAR CRITÈRE");
+    sectionTitle(en ? "ANALYSIS BY CRITERION" : "ANALYSE PAR CRITÈRE");
     for (const [key, c] of Object.entries(schema.criteria)) {
       doc.setFont("helvetica", "bold");
-      writeParagraph(`${CRITERIA_LABELS[key] ?? capitalize(key.replace(/_/g, " "))} — ${c.score}/5`, 12, [30, 30, 30], 16);
+      writeParagraph(`${(en ? CRITERIA_LABELS_EN : CRITERIA_LABELS)[key] ?? capitalize(key.replace(/_/g, " "))} — ${c.score}/5`, 12, [30, 30, 30], 16);
       doc.setFont("helvetica", "normal");
       writeParagraph(c.note, 10.5, [90, 90, 90], 14);
       y += 6;
@@ -98,12 +106,22 @@ export function exportSchemaPdf(schema: SchemaResult) {
     // Plan d'action complet, dans l'ordre : à faire, opportunités, vigilance
     const order: Record<string, number> = { todo: 0, win: 1, risk: 2 };
     const nodes = [...schema.nodes].sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9));
-    sectionTitle("PLAN D'ACTION");
+    sectionTitle(en ? "ACTION PLAN" : "PLAN D'ACTION");
     let step = 0;
     for (const n of nodes) {
       const isTodo = n.type === "todo";
       if (isTodo) step += 1;
-      const tagLabel = isTodo ? `ÉTAPE ${step}` : n.type === "risk" ? "POINT DE VIGILANCE" : "OPPORTUNITÉ";
+      const tagLabel = en
+        ? isTodo
+          ? `STEP ${step}`
+          : n.type === "risk"
+            ? "WATCH POINT"
+            : "OPPORTUNITY"
+        : isTodo
+          ? `ÉTAPE ${step}`
+          : n.type === "risk"
+            ? "POINT DE VIGILANCE"
+            : "OPPORTUNITÉ";
       const tagColor: [number, number, number] =
         isTodo ? [8, 145, 178] : n.type === "risk" ? [220, 38, 38] : [22, 163, 74];
       ensureSpace(60);
@@ -122,8 +140,8 @@ export function exportSchemaPdf(schema: SchemaResult) {
     // Plan approfondi (forfaits Pro et plus), s'il a été préparé
     const deep = (schema as SchemaResult & WithDeepPlan).deep;
     if (deep) {
-      const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
-      const range = (a: number, b: number) => (a === b ? eur(a) : `${eur(a)} à ${eur(b)}`);
+      const eur = (n: number) => `${Math.round(n).toLocaleString(en ? "en-GB" : "fr-FR")} €`;
+      const range = (a: number, b: number) => (a === b ? eur(a) : en ? `${eur(a)} to ${eur(b)}` : `${eur(a)} à ${eur(b)}`);
       const writeLines = (title: string, lines: MoneyLine[], totalLabel: string) => {
         doc.setFont("helvetica", "bold");
         writeParagraph(title, 11.5, [30, 30, 30], 16);
@@ -134,39 +152,53 @@ export function exportSchemaPdf(schema: SchemaResult) {
         writeParagraph(`${totalLabel} : ${range(t.min, t.max)}`, 10.5, [8, 145, 178], 15);
         y += 6;
       };
-      sectionTitle("CHIFFRAGE (ESTIMATIONS)");
-      writeLines("Budget de départ", deep.costing.budgetDepart, "Total estimé pour démarrer");
-      writeLines("Charges mensuelles", deep.costing.chargesMensuelles, "Total estimé par mois");
+      sectionTitle(en ? "COSTING (ESTIMATES)" : "CHIFFRAGE (ESTIMATIONS)");
+      writeLines(en ? "Starting budget" : "Budget de départ", deep.costing.budgetDepart, en ? "Estimated total to start" : "Total estimé pour démarrer");
+      writeLines(en ? "Monthly costs" : "Charges mensuelles", deep.costing.chargesMensuelles, en ? "Estimated total per month" : "Total estimé par mois");
       doc.setFont("helvetica", "bold");
-      writeParagraph("Seuil de rentabilité", 11.5, [30, 30, 30], 16);
+      writeParagraph(en ? "Break-even point" : "Seuil de rentabilité", 11.5, [30, 30, 30], 16);
       doc.setFont("helvetica", "normal");
       writeParagraph(deep.costing.seuilRentabilite, 10, [80, 80, 80], 13.5);
-      writeParagraph(`Hypothèses : ${deep.costing.hypotheses.join(" ; ")}`, 9, [120, 120, 120], 12.5);
+      writeParagraph(en ? `Assumptions: ${deep.costing.hypotheses.join(" ; ")}` : `Hypothèses : ${deep.costing.hypotheses.join(" ; ")}`, 9, [120, 120, 120], 12.5);
 
       const adv = deep.advanced;
       if (adv) {
-        sectionTitle("PRÉVISIONNEL SUR 12 MOIS (ESTIMATIONS)");
+        sectionTitle(en ? "12-MONTH FORECAST (ESTIMATES)" : "PRÉVISIONNEL SUR 12 MOIS (ESTIMATIONS)");
         doc.setFont("helvetica", "normal");
         const start = (adv.apport ?? 0) - deep.costing.budgetDepart.reduce((s, l) => s + (l.min + l.max) / 2, 0);
         let cash = start;
-        if (adv.apport !== null) writeParagraph(`Apport personnel : ${eur(adv.apport)}`, 10, [80, 80, 80], 14);
+        if (adv.apport !== null) writeParagraph(en ? `Personal contribution: ${eur(adv.apport)}` : `Apport personnel : ${eur(adv.apport)}`, 10, [80, 80, 80], 14);
         for (const m of adv.previsionnel) {
           cash += m.ca - m.charges;
-          writeParagraph(`Mois ${m.mois} : chiffre d'affaires ${eur(m.ca)} · charges ${eur(m.charges)} · trésorerie ${eur(cash)}`, 9.5, [80, 80, 80], 13);
+          writeParagraph(
+            en
+              ? `Month ${m.mois}: revenue ${eur(m.ca)} · costs ${eur(m.charges)} · cash ${eur(cash)}`
+              : `Mois ${m.mois} : chiffre d'affaires ${eur(m.ca)} · charges ${eur(m.charges)} · trésorerie ${eur(cash)}`,
+            9.5,
+            [80, 80, 80],
+            13
+          );
         }
-        writeParagraph(`Hypothèses : ${adv.hypothesesPrevisionnel.join(" ; ")}`, 9, [120, 120, 120], 12.5);
+        writeParagraph(en ? `Assumptions: ${adv.hypothesesPrevisionnel.join(" ; ")}` : `Hypothèses : ${adv.hypothesesPrevisionnel.join(" ; ")}`, 9, [120, 120, 120], 12.5);
 
-        sectionTitle(`STATUT JURIDIQUE CONSEILLÉ : ${adv.statut.conseille.toUpperCase()}`);
+        sectionTitle(en ? `RECOMMENDED LEGAL STATUS: ${adv.statut.conseille.toUpperCase()}` : `STATUT JURIDIQUE CONSEILLÉ : ${adv.statut.conseille.toUpperCase()}`);
         doc.setFont("helvetica", "normal");
         writeParagraph(adv.statut.pourquoi, 10, [80, 80, 80], 13.5);
         for (const s of adv.statut.comparaison) {
-          writeParagraph(`• ${s.statut} — pour : ${s.pour} Contre : ${s.contre}`, 9.5, [90, 90, 90], 13);
+          writeParagraph(en ? `• ${s.statut} — for: ${s.pour} Against: ${s.contre}` : `• ${s.statut} — pour : ${s.pour} Contre : ${s.contre}`, 9.5, [90, 90, 90], 13);
         }
 
-        sectionTitle("DÉMARCHES, DANS L'ORDRE");
+        sectionTitle(en ? "STEPS, IN ORDER" : "DÉMARCHES, DANS L'ORDRE");
         doc.setFont("helvetica", "normal");
         adv.demarches.forEach((d, i) => {
-          writeParagraph(`${i + 1}. ${d.etape} — délai : ${d.delai} · coût : ${d.cout} · où : ${d.ou}`, 9.5, [80, 80, 80], 13);
+          writeParagraph(
+            en
+              ? `${i + 1}. ${d.etape} — time: ${d.delai} · cost: ${d.cout} · where: ${d.ou}`
+              : `${i + 1}. ${d.etape} — délai : ${d.delai} · coût : ${d.cout} · où : ${d.ou}`,
+            9.5,
+            [80, 80, 80],
+            13
+          );
         });
       }
     }
@@ -174,10 +206,12 @@ export function exportSchemaPdf(schema: SchemaResult) {
     // Concurrence réelle (annuaire officiel), si le projet en a une
     const market = (schema as SchemaResult & WithMarket).market;
     if (market && market.groups.length > 0 && !market.locked) {
-      sectionTitle(`CONCURRENCE RÉELLE AUTOUR DE ${market.city.toUpperCase()}`);
+      sectionTitle(en ? `REAL COMPETITION AROUND ${market.city.toUpperCase()}` : `CONCURRENCE RÉELLE AUTOUR DE ${market.city.toUpperCase()}`);
       doc.setFont("helvetica", "normal");
       writeParagraph(
-        `Entreprises en activité trouvées dans l'annuaire officiel des entreprises le ${new Date(market.fetchedAt).toLocaleDateString("fr-FR")}. Toutes ne sont pas forcément des concurrents directs.`,
+        en
+          ? `Businesses found in the official business register on ${new Date(market.fetchedAt).toLocaleDateString("en-GB")}. Not all are necessarily direct competitors.`
+          : `Entreprises en activité trouvées dans l'annuaire officiel des entreprises le ${new Date(market.fetchedAt).toLocaleDateString("fr-FR")}. Toutes ne sont pas forcément des concurrents directs.`,
         10,
         [110, 110, 110],
         13.5
@@ -185,24 +219,26 @@ export function exportSchemaPdf(schema: SchemaResult) {
       y += 6;
       for (const g of market.groups) {
         doc.setFont("helvetica", "bold");
-        writeParagraph(`${g.label} : ${g.total.toLocaleString("fr-FR")} au total`, 11, [30, 30, 30], 15);
+        writeParagraph(en ? `${g.label}: ${g.total.toLocaleString("en-GB")} total` : `${g.label} : ${g.total.toLocaleString("fr-FR")} au total`, 11, [30, 30, 30], 15);
         doc.setFont("helvetica", "normal");
         for (const b of g.items.slice(0, 15)) {
-          const year = b.created && /^\d{4}/.test(b.created) ? ` (ouvert en ${b.created.slice(0, 4)})` : "";
+          const year = b.created && /^\d{4}/.test(b.created) ? (en ? ` (opened in ${b.created.slice(0, 4)})` : ` (ouvert en ${b.created.slice(0, 4)})`) : "";
           writeParagraph(`• ${b.name} — ${b.address}${year}`, 9.5, [80, 80, 80], 13);
         }
         const others = g.total - Math.min(g.items.length, 15);
-        if (others > 0) writeParagraph(`… et ${others.toLocaleString("fr-FR")} autres dans l'annuaire.`, 9.5, [130, 130, 130], 13);
+        if (others > 0) writeParagraph(en ? `… and ${others.toLocaleString("en-GB")} more in the register.` : `… et ${others.toLocaleString("fr-FR")} autres dans l'annuaire.`, 9.5, [130, 130, 130], 13);
         y += 8;
       }
-      writeParagraph(`Source : ${market.source}.`, 9, [130, 130, 130], 12);
+      writeParagraph(en ? `Source: ${market.source}.` : `Source : ${market.source}.`, 9, [130, 130, 130], 12);
     }
 
     // Avertissement
-    sectionTitle("À SAVOIR");
+    sectionTitle(en ? "GOOD TO KNOW" : "À SAVOIR");
     doc.setFont("helvetica", "normal");
     writeParagraph(
-      "Les montants indiqués sont des estimations construites à partir des informations données par le porteur de projet : ils sont à confirmer par des devis et avec un expert-comptable avant tout engagement.",
+      en
+        ? "The amounts shown are estimates built from the information given by the project owner: they should be confirmed with quotes and an accountant before any commitment."
+        : "Les montants indiqués sont des estimations construites à partir des informations données par le porteur de projet : ils sont à confirmer par des devis et avec un expert-comptable avant tout engagement.",
       9.5,
       [110, 110, 110],
       13
@@ -215,7 +251,7 @@ export function exportSchemaPdf(schema: SchemaResult) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8.5);
       doc.setTextColor(150, 150, 150);
-      doc.text(pdfSafe(`${schema.projectTitle} — dossier généré avec Spark Idea le ${today}`), margin, pageHeight - 24);
+      doc.text(pdfSafe(en ? `${schema.projectTitle} — file generated with Spark Idea on ${today}` : `${schema.projectTitle} — dossier généré avec Spark Idea le ${today}`), margin, pageHeight - 24);
       doc.text(`${i} / ${pages}`, pageWidth - margin, pageHeight - 24, { align: "right" });
     }
 
@@ -224,10 +260,10 @@ export function exportSchemaPdf(schema: SchemaResult) {
 
 }
 
-export function ExportPdfButton({ schema }: { schema: SchemaResult }) {
+export function ExportPdfButton({ schema, en }: { schema: SchemaResult; en?: boolean }) {
   return (
-    <button onClick={() => exportSchemaPdf(schema)} className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
-      Télécharger en PDF
+    <button onClick={() => exportSchemaPdf(schema, en)} className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>
+      {en ? "Download as PDF" : "Télécharger en PDF"}
     </button>
   );
 }

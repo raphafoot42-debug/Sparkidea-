@@ -10,9 +10,11 @@ import { MarketPanel } from "@/components/MarketPanel";
 import type { WithMarket } from "@/lib/market-types";
 import { RefinePanel, type QaTurn, type RefineUpdate } from "@/components/RefinePanel";
 import { FreeShowcase } from "@/components/FreeShowcase";
+import { useSiteLang } from "@/components/LangProvider";
 
 export default function ResultPage() {
   const router = useRouter();
+  const en = useSiteLang() === "en";
   const [schema, setSchema] = useState<SchemaResult | null>(null);
   const [verdict, setVerdict] = useState("");
   const [rawInput, setRawInput] = useState("");
@@ -111,7 +113,7 @@ export default function ResultPage() {
   if (!schema) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>
-        Chargement...
+        {en ? "Loading..." : "Chargement..."}
       </div>
     );
   }
@@ -143,7 +145,7 @@ export default function ResultPage() {
           fontSize: narrow ? 12.5 : 13.5,
         }}
       >
-        {name ? `Inscris-toi, ${name} →` : "Inscris-toi →"}
+        {en ? (name ? `Sign up, ${name} →` : "Sign up →") : name ? `Inscris-toi, ${name} →` : "Inscris-toi →"}
       </button>
 
       {/* Affinage du plan : questions essentielles puis QCM (RefinePanel). */}
@@ -173,7 +175,7 @@ export default function ResultPage() {
           className="btn-secondary"
           style={{ borderRadius: 999, fontSize: 12.5, whiteSpace: "nowrap", pointerEvents: "auto" }}
         >
-          Lire mon plan
+          {en ? "Read my plan" : "Lire mon plan"}
         </button>
         <MarketPanel
           market={(schema as SchemaResult & WithMarket).market}
@@ -243,7 +245,7 @@ export default function ResultPage() {
                   fontWeight: 600,
                 }}
               >
-                {narrow ? "Avis" : "Avis Spark Idea"} — <AnimatedScore value={schema.overallScore} />/10
+                {en ? (narrow ? "Verdict" : "Spark Idea verdict") : narrow ? "Avis" : "Avis Spark Idea"} — <AnimatedScore value={schema.overallScore} />/10
               </span>
             </div>
             <span style={{ fontSize: 11, color: "var(--muted)" }}>{verdictOpen ? "▲" : "▼"}</span>
@@ -255,13 +257,15 @@ export default function ResultPage() {
           )}
           {verdictOpen && (
             <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 8, lineHeight: 1.5 }}>
-              Les montants sont des estimations : vérifie-les avec des devis et un expert-comptable avant de t&apos;engager.
+              {en
+                ? "These amounts are estimates: check them with quotes and an accountant before committing."
+                : "Les montants sont des estimations : vérifie-les avec des devis et un expert-comptable avant de t'engager."}
             </div>
           )}
           {verdictOpen && (
             <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 12 }}>
               <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--line)", fontWeight: 600, marginBottom: 6 }}>
-                Le forfait qu&apos;on te conseille : {recommendation.planName}
+                {en ? `The plan we recommend: ${recommendation.planName}` : `Le forfait qu'on te conseille : ${recommendation.planName}`}
               </div>
               <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--text-soft)", marginBottom: 8 }}>{recommendation.why}</div>
               <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 5, marginBottom: 12 }}>
@@ -273,12 +277,12 @@ export default function ResultPage() {
                 ))}
               </ul>
               <button type="button" onClick={handleVoirPlus} className="btn-primary" style={{ width: "100%" }}>
-                Commencer mon essai gratuit (4 jours) →
+                {en ? "Start my free trial (4 days) →" : "Commencer mon essai gratuit (4 jours) →"}
               </button>
               <div style={{ fontSize: 11, color: "var(--muted)", textAlign: "center", marginTop: 6 }}>
-                Sans carte bancaire.{" "}
+                {en ? "No credit card." : "Sans carte bancaire."}{" "}
                 <a href="/pricing" style={{ color: "var(--line)" }}>
-                  Comparer les forfaits
+                  {en ? "Compare plans" : "Comparer les forfaits"}
                 </a>
               </div>
             </div>
@@ -303,6 +307,7 @@ function scoreColor(score: number): string {
 // première étape et un rappel de ce qui est déjà prêt derrière.
 const TYPE_ORDER: Record<string, number> = { todo: 0, win: 1, risk: 2 };
 const TYPE_LABEL: Record<string, string> = { todo: "À faire", win: "Opportunité", risk: "Point de vigilance" };
+const TYPE_LABEL_EN: Record<string, string> = { todo: "To do", win: "Opportunity", risk: "Watch point" };
 const TYPE_COLOR: Record<string, string> = { todo: "var(--line)", win: "var(--success)", risk: "var(--danger)" };
 
 function PlanListView({
@@ -314,6 +319,7 @@ function PlanListView({
   onClose: () => void;
   onUnlock: () => void;
 }) {
+  const en = useSiteLang() === "en";
   const nodes = [...schema.nodes].sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9));
   const lockedCount = nodes.filter((n) => n.locked).length;
   let todoIndex = 0;
@@ -331,14 +337,16 @@ function PlanListView({
     >
       <div style={{ maxWidth: 720, margin: "0 auto" }}>
         <button type="button" onClick={onClose} className="btn-secondary" style={{ marginBottom: 22 }}>
-          ← Revenir à la carte
+          {en ? "← Back to the map" : "← Revenir à la carte"}
         </button>
         <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
-          Mon plan
+          {en ? "My plan" : "Mon plan"}
         </div>
         <h1 style={{ fontSize: 26, fontWeight: 700, marginBottom: 6 }}>{schema.projectTitle}</h1>
         <div style={{ fontSize: 13.5, color: "var(--muted)", marginBottom: 24 }}>
-          Note globale : {String(schema.overallScore).replace(".", ",")}/10 · {nodes.length} fiches
+          {en
+            ? `Overall score: ${String(schema.overallScore).replace(".", ",")}/10 · ${nodes.length} cards`
+            : `Note globale : ${String(schema.overallScore).replace(".", ",")}/10 · ${nodes.length} fiches`}
         </div>
 
         {nodes.map((n) => {
@@ -347,8 +355,8 @@ function PlanListView({
           return (
             <div key={n.id} className="panel" style={{ padding: "18px 20px", marginBottom: 12, borderLeft: `3px solid ${TYPE_COLOR[n.type] ?? "var(--border)"}` }}>
               <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: TYPE_COLOR[n.type] ?? "var(--muted)", marginBottom: 6 }}>
-                {isTodo ? `Étape ${todoIndex} · ` : ""}
-                {TYPE_LABEL[n.type] ?? ""}
+                {isTodo ? (en ? `Step ${todoIndex} · ` : `Étape ${todoIndex} · `) : ""}
+                {(en ? TYPE_LABEL_EN : TYPE_LABEL)[n.type] ?? ""}
               </div>
               <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>{n.label}</h2>
               <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 10 }}>{n.comment}</p>
@@ -359,8 +367,12 @@ function PlanListView({
                 <div style={{ fontSize: 12.5, color: "var(--line)", marginTop: 10 }}>
                   {" "}
                   {n.lockedSteps && n.lockedSteps > 0
-                    ? `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} déjà prête${n.lockedSteps > 1 ? "s" : ""}${n.lockedLinks ? ` · ${n.lockedLinks} lien${n.lockedLinks > 1 ? "s" : ""} officiel${n.lockedLinks > 1 ? "s" : ""}` : ""}`
-                    : "La suite est déjà prête"}
+                    ? en
+                      ? `${n.lockedSteps} step${n.lockedSteps > 1 ? "s" : ""} already ready${n.lockedLinks ? ` · ${n.lockedLinks} official link${n.lockedLinks > 1 ? "s" : ""}` : ""}`
+                      : `${n.lockedSteps} étape${n.lockedSteps > 1 ? "s" : ""} déjà prête${n.lockedSteps > 1 ? "s" : ""}${n.lockedLinks ? ` · ${n.lockedLinks} lien${n.lockedLinks > 1 ? "s" : ""} officiel${n.lockedLinks > 1 ? "s" : ""}` : ""}`
+                    : en
+                      ? "The rest is already ready"
+                      : "La suite est déjà prête"}
                 </div>
               )}
             </div>
@@ -369,20 +381,22 @@ function PlanListView({
 
         {lockedCount > 0 && (
           <div className="panel" style={{ padding: "20px 22px", marginTop: 18, textAlign: "center" }}>
-            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Ton plan complet est déjà prêt</div>
+            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{en ? "Your full plan is already ready" : "Ton plan complet est déjà prêt"}</div>
             <div style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, marginBottom: 14 }}>
-              Toutes les étapes détaillées de tes {lockedCount} fiches, ta carte mentale, des actions chaque jour et Spark, ton assistant
-              qui connaît ton projet. Essai gratuit de 4 jours, sans carte bancaire.
+              {en
+                ? `Every detailed step of your ${lockedCount} cards, your project map, daily actions and Spark, your assistant who knows your project. 4-day free trial, no credit card.`
+                : `Toutes les étapes détaillées de tes ${lockedCount} fiches, ta carte mentale, des actions chaque jour et Spark, ton assistant qui connaît ton projet. Essai gratuit de 4 jours, sans carte bancaire.`}
             </div>
             <button type="button" onClick={onUnlock} className="btn-primary">
-              Débloquer mon plan complet →
+              {en ? "Unlock my full plan →" : "Débloquer mon plan complet →"}
             </button>
           </div>
         )}
 
         <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 18, lineHeight: 1.6 }}>
-          Les montants sont des estimations construites à partir de tes réponses : vérifie-les avec des devis et un
-          expert-comptable avant de t&apos;engager.
+          {en
+            ? "These amounts are estimates built from your answers: check them with quotes and an accountant before committing."
+            : "Les montants sont des estimations construites à partir de tes réponses : vérifie-les avec des devis et un expert-comptable avant de t'engager."}
         </p>
       </div>
     </div>

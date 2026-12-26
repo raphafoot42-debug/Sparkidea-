@@ -871,7 +871,7 @@ export function BusinessPlanSpace({
 
       <div className="bp-dock">
         {canPdf && schema && (
-          <button className="main" onClick={() => exportSchemaPdf(schema)} title={t.pdf}>
+          <button className="main" onClick={() => exportSchemaPdf(schema, en)} title={t.pdf}>
             <Icon k="down" size={14} /><span>{t.pdf}</span>
           </button>
         )}

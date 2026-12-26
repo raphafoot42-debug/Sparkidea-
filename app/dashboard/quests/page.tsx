@@ -66,7 +66,7 @@ export default async function QuestsPage({
             padding: "80px 20px 60px",
           }}
         >
-          <GoalOnboarding ideaId={idea.id} projectTitle={schema.projectTitle} />
+          <GoalOnboarding ideaId={idea.id} projectTitle={schema.projectTitle} language={user.language} />
         </div>
       </div>
     );

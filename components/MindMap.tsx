@@ -1313,7 +1313,7 @@ export function MindMap({
                       <span>{t.share}</span>
                     </button>
                     {canPdf && (
-                      <button type="button" className="mm-it" onClick={() => { setMenu(null); exportSchemaPdf(schema); }}>
+                      <button type="button" className="mm-it" onClick={() => { setMenu(null); exportSchemaPdf(schema, lang === "en"); }}>
                         <Icon d={I.pdf} size={16} />
                         <span>{t.pdf}</span>
                       </button>
