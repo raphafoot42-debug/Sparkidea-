@@ -5,9 +5,11 @@ import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { useRouter } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useSiteLang } from "@/components/LangProvider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const en = useSiteLang() === "en";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState(""); 
   const [error, setError] = useState<string | null>(null);
@@ -26,14 +28,14 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
     } catch {
-      setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      setError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
       setLoading(false);
       return;
     }
-    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
+    const data = await res.json().catch(() => ({ error: en ? "The server isn't responding correctly, try again in a moment." : "Le serveur ne répond pas correctement, réessaie dans un instant." }));
 
     if (!res.ok) {
-      setError(data.error ?? "Une erreur est survenue.");
+      setError(data.error ?? (en ? "An error occurred." : "Une erreur est survenue."));
       setLoading(false);
       return;
     }
@@ -83,7 +85,7 @@ export default function LoginPage() {
           Spark Idea
         </div>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
-          Connexion
+          {en ? "Log in" : "Connexion"}
         </h1>
 
         <div style={{ marginBottom: 13, marginTop: 20 }}>
@@ -94,11 +96,11 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="field-input"
-            placeholder="toi@exemple.com"
+            placeholder={en ? "you@example.com" : "toi@exemple.com"}
           />
         </div>
         <div style={{ marginBottom: 13 }}>
-          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Mot de passe</label>
+          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{en ? "Password" : "Mot de passe"}</label>
           <input
             type="password"
             required
@@ -112,18 +114,18 @@ export default function LoginPage() {
         {error && <div className="error-text">{error}</div>}
 
         <button type="submit" disabled={loading} className="btn-primary" style={{ width: "100%", marginTop: 8 }}>
-          {loading ? "..." : "Se connecter"}
+          {loading ? "..." : en ? "Log in" : "Se connecter"}
         </button>
 
         <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--muted)", marginTop: 12 }}>
           <a href="/forgot-password" style={{ color: "var(--line)" }}>
-            Mot de passe oublié ?
+            {en ? "Forgot your password?" : "Mot de passe oublié ?"}
           </a>
         </div>
         <div style={{ textAlign: "center", marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
-          Pas encore de compte ?{" "}
+          {en ? "No account yet?" : "Pas encore de compte ?"}{" "}
           <a href="/signup" style={{ color: "var(--line)", fontWeight: 600, textDecoration: "none" }}>
-            Créer un compte
+            {en ? "Create an account" : "Créer un compte"}
           </a>
         </div>
 
@@ -139,7 +141,7 @@ export default function LoginPage() {
               textDecoration: "none",
             }}
           >
-            ← Revenir en arrière
+            {en ? "← Go back" : "← Revenir en arrière"}
           </a>
         </div>
       </form>

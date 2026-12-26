@@ -6,6 +6,7 @@ import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { PasswordRules } from "@/components/PasswordRules";
 import { isStrongPassword } from "@/lib/password-policy";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useSiteLang } from "@/components/LangProvider";
 
 // useSearchParams() force Next.js à bailer du rendu statique pour toute la
 // page s'il n'est pas isolé dans un <Suspense> — d'où l'erreur de build
@@ -13,7 +14,8 @@ import { BrandLogo } from "@/components/BrandLogo";
 // lit l'URL (ResetPasswordForm) du composant de page lui-même, qui se
 // contente de l'envelopper dans <Suspense>.
 function ResetPasswordForm() {
-  const router = useRouter(); 
+  const en = useSiteLang() === "en";
+  const router = useRouter();
   const searchParams = useSearchParams(); 
   const token = searchParams.get("token") ?? "";
 
@@ -33,7 +35,7 @@ function ResetPasswordForm() {
       return;
     }
     if (password !== confirm) {
-      setError("Les deux mots de passe ne correspondent pas.");
+      setError(en ? "The two passwords don't match." : "Les deux mots de passe ne correspondent pas.");
       return;
     }
 
@@ -43,11 +45,11 @@ function ResetPasswordForm() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, password }),
     });
-    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
+    const data = await res.json().catch(() => ({ error: en ? "The server isn't responding correctly, try again in a moment." : "Le serveur ne répond pas correctement, réessaie dans un instant." }));
     setLoading(false);
 
     if (!res.ok) {
-      setError(data.error ?? "Une erreur est survenue.");
+      setError(data.error ?? (en ? "An error occurred." : "Une erreur est survenue."));
       return;
     }
     setDone(true);
@@ -61,24 +63,24 @@ function ResetPasswordForm() {
           Spark Idea
         </div>
       <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
-        Nouveau mot de passe
+        {en ? "New password" : "Nouveau mot de passe"}
       </h1>
 
       {!token ? (
         <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)", marginTop: 20 }}>
-          Lien invalide.{" "}
+          {en ? "Invalid link." : "Lien invalide."}{" "}
           <a href="/forgot-password" style={{ color: "var(--line)" }}>
-            Refais une demande.
+            {en ? "Make a new request." : "Refais une demande."}
           </a>
         </p>
       ) : done ? (
         <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)", marginTop: 20 }}>
-          Mot de passe mis à jour. Redirection vers la connexion...
+          {en ? "Password updated. Redirecting to login..." : "Mot de passe mis à jour. Redirection vers la connexion..."}
         </p>
       ) : (
         <form onSubmit={handleSubmit} style={{ marginTop: 20 }}>
           <div style={{ marginBottom: 13 }}>
-            <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Nouveau mot de passe</label>
+            <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{en ? "New password" : "Nouveau mot de passe"}</label>
             <input
               type="password"
               required
@@ -88,12 +90,12 @@ function ResetPasswordForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="field-input"
-              placeholder="12 caractères minimum"
+              placeholder={en ? "12 characters minimum" : "12 caractères minimum"}
             />
-            <PasswordRules password={password} show={tried} />
+            <PasswordRules password={password} show={tried} en={en} />
           </div>
           <div style={{ marginBottom: 13 }}>
-            <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Confirme-le</label>
+            <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{en ? "Confirm it" : "Confirme-le"}</label>
             <input
               type="password"
               required
@@ -101,14 +103,14 @@ function ResetPasswordForm() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               className="field-input"
-              placeholder="Retape ton mot de passe"
+              placeholder={en ? "Retype your password" : "Retape ton mot de passe"}
             />
           </div>
 
           {error && <div className="error-text">{error}</div>}
 
           <button type="submit" disabled={loading} className="btn-primary" style={{ width: "100%", marginTop: 8 }}>
-            {loading ? "..." : "Valider"}
+            {loading ? "..." : en ? "Confirm" : "Valider"}
           </button>
         </form>
       )}

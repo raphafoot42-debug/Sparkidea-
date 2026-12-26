@@ -5,17 +5,17 @@ import { z } from "zod";
 // spécial (point, tiret, @, !…). Partagées entre le serveur (zod) et les
 // formulaires (ligne « Il manque : … » sous le champ, components/PasswordRules.tsx).
 
-export const PASSWORD_RULES: { id: string; label: string; test: (p: string) => boolean }[] = [
-  { id: "length", label: "12 caractères", test: (p) => p.length >= 12 },
-  { id: "upper", label: "une majuscule", test: (p) => /[A-Z]/.test(p) },
-  { id: "lower", label: "une minuscule", test: (p) => /[a-z]/.test(p) },
-  { id: "digit", label: "un chiffre", test: (p) => /[0-9]/.test(p) },
-  { id: "special", label: "un caractère spécial", test: (p) => /[^A-Za-z0-9]/.test(p) },
+export const PASSWORD_RULES: { id: string; label: string; labelEn: string; test: (p: string) => boolean }[] = [
+  { id: "length", label: "12 caractères", labelEn: "12 characters", test: (p) => p.length >= 12 },
+  { id: "upper", label: "une majuscule", labelEn: "an uppercase letter", test: (p) => /[A-Z]/.test(p) },
+  { id: "lower", label: "une minuscule", labelEn: "a lowercase letter", test: (p) => /[a-z]/.test(p) },
+  { id: "digit", label: "un chiffre", labelEn: "a digit", test: (p) => /[0-9]/.test(p) },
+  { id: "special", label: "un caractère spécial", labelEn: "a special character", test: (p) => /[^A-Za-z0-9]/.test(p) },
 ];
 
 /** Les règles pas encore respectées, ex. ["une majuscule", "un chiffre"]. */
-export function missingRules(p: string): string[] {
-  return PASSWORD_RULES.filter((r) => !r.test(p)).map((r) => r.label);
+export function missingRules(p: string, en?: boolean): string[] {
+  return PASSWORD_RULES.filter((r) => !r.test(p)).map((r) => (en ? r.labelEn : r.label));
 }
 
 export function isStrongPassword(p: string): boolean {

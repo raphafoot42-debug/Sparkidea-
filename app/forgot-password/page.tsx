@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useSiteLang } from "@/components/LangProvider";
 
-export default function ForgotPasswordPage() { 
+export default function ForgotPasswordPage() {
+  const en = useSiteLang() === "en";
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -20,11 +22,11 @@ export default function ForgotPasswordPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
+    const data = await res.json().catch(() => ({ error: en ? "The server isn't responding correctly, try again in a moment." : "Le serveur ne répond pas correctement, réessaie dans un instant." }));
     setLoading(false);
 
     if (!res.ok) {
-      setError(data.error ?? "Une erreur est survenue.");
+      setError(data.error ?? (en ? "An error occurred." : "Une erreur est survenue."));
       return;
     }
     // Toujours le même écran de succès, que le compte existe ou non — voir
@@ -42,17 +44,19 @@ export default function ForgotPasswordPage() {
           Spark Idea
         </div>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
-          Mot de passe oublié
+          {en ? "Forgot your password?" : "Mot de passe oublié"}
         </h1>
 
         {sent ? (
           <p style={{ textAlign: "center", fontSize: 13, color: "var(--muted)", marginTop: 20, lineHeight: 1.5 }}>
-            Si un compte existe avec cet email, un lien de réinitialisation vient d&apos;être envoyé. Vérifie aussi tes spams.
+            {en
+              ? "If an account exists with this email, a reset link was just sent. Check your spam folder too."
+              : "Si un compte existe avec cet email, un lien de réinitialisation vient d'être envoyé. Vérifie aussi tes spams."}
           </p>
         ) : (
           <form onSubmit={handleSubmit}>
             <p style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", margin: "8px 0 20px" }}>
-              On t&apos;envoie un lien pour en choisir un nouveau.
+              {en ? "We'll send you a link to choose a new one." : "On t'envoie un lien pour en choisir un nouveau."}
             </p>
             <div style={{ marginBottom: 13 }}>
               <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Email</label>
@@ -62,21 +66,21 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="field-input"
-                placeholder="toi@exemple.com"
+                placeholder={en ? "you@example.com" : "toi@exemple.com"}
               />
             </div>
 
             {error && <div className="error-text">{error}</div>}
 
             <button type="submit" disabled={loading} className="btn-primary" style={{ width: "100%", marginTop: 8 }}>
-              {loading ? "..." : "Envoyer le lien"}
+              {loading ? "..." : en ? "Send the link" : "Envoyer le lien"}
             </button>
           </form>
         )}
 
         <div style={{ textAlign: "center", marginTop: 16 }}>
           <a href="/login" style={{ fontSize: 12, color: "var(--muted)" }}>
-            ← Retour à la connexion
+            {en ? "← Back to login" : "← Retour à la connexion"}
           </a>
         </div>
       </div>

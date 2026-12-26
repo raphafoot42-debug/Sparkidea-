@@ -9,9 +9,11 @@ import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { PasswordRules } from "@/components/PasswordRules";
 import { isStrongPassword } from "@/lib/password-policy";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useSiteLang } from "@/components/LangProvider";
 
 export default function SignupPage() {
   const router = useRouter();
+  const en = useSiteLang() === "en";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -54,7 +56,7 @@ export default function SignupPage() {
       return;
     }
     if (password !== confirm) {
-      setError("Les deux mots de passe ne correspondent pas.");
+      setError(en ? "The two passwords don't match." : "Les deux mots de passe ne correspondent pas.");
       setLoading(false);
       return;
     }
@@ -67,14 +69,14 @@ export default function SignupPage() {
         body: JSON.stringify({ email, password, firstName: readPendingFirstName() }),
       });
     } catch {
-      setError("Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
+      setError(en ? "Can't reach the server, check your connection and try again." : "Impossible de contacter le serveur, vérifie ta connexion et réessaie.");
       setLoading(false);
       return;
     }
-    const data = await res.json().catch(() => ({ error: "Le serveur ne répond pas correctement, réessaie dans un instant." }));
+    const data = await res.json().catch(() => ({ error: en ? "The server isn't responding correctly, try again in a moment." : "Le serveur ne répond pas correctement, réessaie dans un instant." }));
 
     if (!res.ok) {
-      setError(data.error ?? "Une erreur est survenue.");
+      setError(data.error ?? (en ? "An error occurred." : "Une erreur est survenue."));
       setLoading(false);
       return;
     }
@@ -127,10 +129,10 @@ export default function SignupPage() {
           Spark Idea
         </div>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
-          Crée ton compte
+          {en ? "Create your account" : "Crée ton compte"}
         </h1>
         <p style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", marginBottom: 22 }}>
-          Pour sauvegarder ton idée et accéder à ton plan
+          {en ? "To save your idea and access your plan" : "Pour sauvegarder ton idée et accéder à ton plan"}
         </p>
 
         <div style={{ marginBottom: 13 }}>
@@ -141,11 +143,11 @@ export default function SignupPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="field-input"
-            placeholder="toi@exemple.com"
+            placeholder={en ? "you@example.com" : "toi@exemple.com"}
           />
         </div>
         <div style={{ marginBottom: 13 }}>
-          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Mot de passe</label>
+          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{en ? "Password" : "Mot de passe"}</label>
           <input
             type="password"
             required
@@ -155,12 +157,12 @@ export default function SignupPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="field-input"
-            placeholder="12 caractères minimum"
+            placeholder={en ? "12 characters minimum" : "12 caractères minimum"}
           />
-          <PasswordRules password={password} show={tried} />
+          <PasswordRules password={password} show={tried} en={en} />
         </div>
         <div style={{ marginBottom: 13 }}>
-          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>Confirme le mot de passe</label>
+          <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>{en ? "Confirm the password" : "Confirme le mot de passe"}</label>
           <input
             type="password"
             required
@@ -168,26 +170,26 @@ export default function SignupPage() {
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             className="field-input"
-            placeholder="Retape ton mot de passe"
+            placeholder={en ? "Retype your password" : "Retape ton mot de passe"}
           />
         </div>
 
         {error && <div className="error-text">{error}</div>}
 
         <button type="submit" disabled={loading} className="btn-primary" style={{ width: "100%", marginTop: 8 }}>
-          {loading ? "..." : "Continuer"}
+          {loading ? "..." : en ? "Continue" : "Continuer"}
         </button>
 
         <div style={{ textAlign: "center", marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
-          Déjà un compte ?{" "}
+          {en ? "Already have an account?" : "Déjà un compte ?"}{" "}
           <Link href="/login" style={{ color: "var(--line)", fontWeight: 600 }}>
-            Se connecter
+            {en ? "Log in" : "Se connecter"}
           </Link>
         </div>
 
         <div style={{ textAlign: "center", marginTop: 12 }}>
           <Link href={backUrl} style={{ fontSize: 12, color: "var(--muted)" }}>
-            ← Revenir en arrière
+            {en ? "← Go back" : "← Revenir en arrière"}
           </Link>
         </div>
       </form>
