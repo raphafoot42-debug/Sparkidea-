@@ -298,3 +298,149 @@ export const PLAN_CATALOG_EN: typeof PLAN_CATALOG = {
 export function planCatalogFor(lang: "fr" | "en"): typeof PLAN_CATALOG {
   return lang === "en" ? PLAN_CATALOG_EN : PLAN_CATALOG;
 }
+
+// ---------------------------------------------------------------------------
+// Tableau comparatif (26/12, décidé avec Raphaël, sur le modèle de
+// TradingView) : une seule grille de lignes courtes, partagée par les 3
+// forfaits — coche, tiret grisé (n'a pas), ou valeur courte — plutôt que 3
+// listes à puces qui répètent les mêmes phrases longues.
+// ---------------------------------------------------------------------------
+export type ComparisonCell = { kind: "check" } | { kind: "cross" } | { kind: "text"; value: string };
+export type ComparisonRow = { label: string; values: Record<PlanKey, ComparisonCell> };
+export type ComparisonCategory = { title: string; rows: ComparisonRow[] };
+
+const check = (): ComparisonCell => ({ kind: "check" });
+const cross = (): ComparisonCell => ({ kind: "cross" });
+const text = (value: string): ComparisonCell => ({ kind: "text", value });
+
+export function planComparisonFor(lang: "fr" | "en"): ComparisonCategory[] {
+  const en = lang === "en";
+  return [
+    {
+      title: en ? "General" : "Général",
+      rows: [
+        {
+          label: en ? "Active projects" : "Projets actifs",
+          values: { STARTER: text("1"), PRO: text(en ? "Up to 5" : "Jusqu'à 5"), STUDIO: text(en ? "Up to 15" : "Jusqu'à 15") },
+        },
+        {
+          label: en ? "Full step-by-step plan" : "Plan complet étape par étape",
+          values: { STARTER: check(), PRO: check(), STUDIO: check() },
+        },
+        {
+          label: en ? "Interactive project map" : "Carte du projet interactive",
+          values: { STARTER: check(), PRO: check(), STUDIO: check() },
+        },
+        {
+          label: en ? "Daily actions" : "Actions quotidiennes",
+          values: { STARTER: check(), PRO: check(), STUDIO: check() },
+        },
+        {
+          label: en ? "Spark's analysis of your project" : "Analyse de ton projet par Spark",
+          values: {
+            STARTER: text(en ? "Standard" : "Standard"),
+            PRO: text(en ? "Standard" : "Standard"),
+            STUDIO: text(en ? "Advanced (Opus 5.5)" : "Avancée (Opus 5.5)"),
+          },
+        },
+        {
+          label: en ? "Business plan" : "Business plan",
+          values: {
+            STARTER: text(en ? "Starting budget" : "Budget de départ"),
+            PRO: text(en ? "12-month forecast + break-even" : "Prévisionnel 12 mois + rentabilité"),
+            STUDIO: text(en ? "Full: scenarios + legal status" : "Complet : scénarios + statut juridique"),
+          },
+        },
+        {
+          label: en ? "Grants to check" : "Aides à vérifier",
+          values: { STARTER: text("3"), PRO: text("4"), STUDIO: text("6") },
+        },
+        {
+          label: en ? "PDF export for your bank" : "Export PDF pour la banque",
+          values: { STARTER: cross(), PRO: check(), STUDIO: check() },
+        },
+        {
+          label: en ? "Competitors updated" : "Concurrence mise à jour",
+          values: {
+            STARTER: text(en ? "Monthly" : "Chaque mois"),
+            PRO: text(en ? "Monthly" : "Chaque mois"),
+            STUDIO: text(en ? "Every 2 weeks" : "Toutes les 2 semaines"),
+          },
+        },
+        {
+          label: en ? "Priority news alerts" : "Alertes nouveautés en priorité",
+          values: { STARTER: cross(), PRO: check(), STUDIO: check() },
+        },
+        {
+          label: en ? "Official competitor notices (BODACC)" : "Annonces officielles concurrents (BODACC)",
+          values: { STARTER: cross(), PRO: check(), STUDIO: check() },
+        },
+        {
+          label: en ? "Competitors' weak points" : "Points faibles des concurrents",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check() },
+        },
+        {
+          label: en ? "Tracking over time (versions kept)" : "Suivi dans le temps (versions gardées)",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check() },
+        },
+        {
+          label: en ? "Official news" : "Actus officielles",
+          values: {
+            STARTER: text(en ? "Monthly" : "Chaque mois"),
+            PRO: text(en ? "Weekly" : "Chaque semaine"),
+            STUDIO: text(en ? "Daily" : "Chaque jour"),
+          },
+        },
+        {
+          label: en ? "Free action done by Spark" : "Action offerte réalisée par Spark",
+          values: {
+            STARTER: text(en ? "From time to time" : "De temps en temps"),
+            PRO: text(en ? "Monthly" : "Chaque mois"),
+            STUDIO: text(en ? "Monthly" : "Chaque mois"),
+          },
+        },
+        {
+          label: en ? "Spark handles everything for you" : "Spark prépare tout à ta place",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check() },
+        },
+        {
+          label: en ? "Priority access to new features" : "Accès prioritaire aux nouveautés",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check() },
+        },
+      ],
+    },
+    {
+      title: en ? "AI (Spark)" : "IA (Spark)",
+      rows: [
+        {
+          label: en ? "AI tokens per month" : "Tokens IA par mois",
+          values: {
+            STARTER: text(formatTokens(AI_TOKEN_LIMITS.STARTER, lang)),
+            PRO: text(formatTokens(AI_TOKEN_LIMITS.PRO, lang)),
+            STUDIO: text(formatTokens(AI_TOKEN_LIMITS.STUDIO, lang)),
+          },
+        },
+        {
+          label: en ? "Spark models" : "Modèles Spark",
+          values: {
+            STARTER: text("Haiku + Sonnet"),
+            PRO: text("Haiku + Sonnet"),
+            STUDIO: text("Haiku + Sonnet + Opus"),
+          },
+        },
+        {
+          label: en ? "Memory of your conversations" : "Mémoire de tes conversations",
+          values: {
+            STARTER: text(en ? "Standard" : "Standard"),
+            PRO: text(en ? "Longer" : "Plus longue"),
+            STUDIO: text(en ? "Longer" : "Plus longue"),
+          },
+        },
+        {
+          label: en ? "Photos, voice dictation, exporting answers" : "Photos, dictée vocale, export des réponses",
+          values: { STARTER: check(), PRO: check(), STUDIO: check() },
+        },
+      ],
+    },
+  ];
+}
