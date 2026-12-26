@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LEGAL_INFO } from "@/lib/legal-info";
+import { AnimatedGrid } from "@/components/AnimatedGrid";
 
 // Mise en page commune des pages légales (mentions légales, CGV,
 // confidentialité, cookies) : lisible, sobre, aux couleurs du site.
@@ -19,8 +20,9 @@ export function LegalLayout({
   sections: LegalSection[];
 }) {
   return (
-    <main style={{ minHeight: "100vh", background: "var(--bg)", padding: "48px 20px 32px" }}>
-      <div style={{ maxWidth: 760, margin: "0 auto" }}>
+    <main style={{ position: "relative", minHeight: "100vh", background: "var(--bg)", padding: "48px 20px 32px" }}>
+      <AnimatedGrid intensity="discrete" />
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 760, margin: "0 auto" }}>
         <Link href="/" style={{ fontSize: 13, color: "var(--muted)" }}>
           ← Retour à l&apos;accueil
         </Link>

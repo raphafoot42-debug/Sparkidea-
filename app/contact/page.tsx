@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { LEGAL_INFO } from "@/lib/legal-info";
 import { SITE_LANG_COOKIE, toSiteLang } from "@/lib/site-lang";
+import { AnimatedGrid } from "@/components/AnimatedGrid";
 
 export const metadata: Metadata = {
   title: "Contact — Spark Idea",
@@ -13,8 +14,9 @@ export default function ContactPage() {
   const en = toSiteLang(cookies().get(SITE_LANG_COOKIE)?.value) === "en";
 
   return (
-    <main style={{ minHeight: "100vh", background: "var(--bg)", padding: "48px 20px 32px" }}>
-      <div style={{ maxWidth: 620, margin: "0 auto" }}>
+    <main style={{ position: "relative", minHeight: "100vh", background: "var(--bg)", padding: "48px 20px 32px" }}>
+      <AnimatedGrid intensity="discrete" />
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 620, margin: "0 auto" }}>
         <Link href="/" style={{ fontSize: 13, color: "var(--muted)" }}>
           {en ? "← Back to home" : "← Retour à l'accueil"}
         </Link>

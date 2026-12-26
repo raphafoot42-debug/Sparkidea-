@@ -124,10 +124,13 @@ export default function SignupPage() {
         className="panel"
         style={{ position: "relative", zIndex: 2, width: 340, maxWidth: "90vw", padding: "30px 26px" }}
       >
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 14 }}>
+        <Link
+          href="/"
+          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 14, color: "var(--text)" }}
+        >
           <BrandLogo size={64} />
           Spark Idea
-        </div>
+        </Link>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
           {en ? "Create your account" : "Crée ton compte"}
         </h1>

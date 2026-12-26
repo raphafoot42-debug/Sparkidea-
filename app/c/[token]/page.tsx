@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findSharedConversation } from "@/lib/spark-workspace";
 import { SparkMarkdown } from "@/components/SparkMarkdown";
+import { AnimatedGrid } from "@/components/AnimatedGrid";
 
 // Page PUBLIQUE : une conversation avec Spark partagée par son auteur
 // (« Partager la conversation », dès Pro). Lecture seule, sans compte. Le
@@ -15,8 +16,9 @@ export default async function SharedConversationPage({ params }: { params: { tok
   if (!conv) notFound();
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "44px 18px 60px" }}>
-      <div style={{ maxWidth: 720, margin: "0 auto" }}>
+    <div style={{ position: "relative", minHeight: "100vh", background: "var(--bg)", padding: "44px 18px 60px" }}>
+      <AnimatedGrid intensity="discrete" />
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 720, margin: "0 auto" }}>
         <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
           Conversation partagée · lecture seule
         </div>

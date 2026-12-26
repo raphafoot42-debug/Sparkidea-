@@ -15,6 +15,7 @@ import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { LangSwitch, useSiteLang } from "@/components/LangProvider";
 import { homeDict, type HomeDict } from "@/lib/i18n-home";
 import { BrandLogo, BrandMark } from "@/components/BrandLogo";
+import { useIsWide } from "@/components/useIsWide";
 
 type QaTurn = { question: string; answer: string };
 
@@ -181,6 +182,10 @@ export default function HomePage() {
   const [currentQuestion, setCurrentQuestion] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [started, setStarted] = useState(false);
+  // Grand écran (26/12) : les questions de Spark restaient petites et
+  // tassées même sur un gros PC — on les agrandit et on les laisse respirer.
+  const wide = useIsWide();
+  const qScale = wide ? 1.25 : 1;
   // Compteur social réel (voir /api/stats/count) — affiché seulement s'il
   // est assez parlant (30 projets dans le mois au moins, 24/12), pour ne
   // jamais montrer un petit chiffre qui ferait douter le visiteur.
@@ -401,10 +406,31 @@ export default function HomePage() {
           borderBottom: "1px solid rgba(var(--tint-rgb), 0.06)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 600 }}>
+        <button
+          type="button"
+          onClick={() => {
+            setStarted(false);
+            setQaHistory([]);
+            setCurrentQuestion(null);
+            setAnswer("");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: "var(--text)",
+            background: "none",
+            border: "none",
+            padding: 0,
+            cursor: "pointer",
+          }}
+        >
           <BrandMark size={24} />
           Spark Idea
-        </div>
+        </button>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {/* Caché pendant les questions : changer de langue recharge la page. */}
           {!started && <LangSwitch />}
@@ -553,7 +579,7 @@ export default function HomePage() {
           />
         </div>
 
-        <div style={{ marginTop: 24, width: "100%", maxWidth: 600 }}>
+        <div style={{ marginTop: 24, width: "100%", maxWidth: wide ? 760 : 600 }}>
           {!started && (
             <div
               className="panel idea-box"
@@ -598,14 +624,14 @@ export default function HomePage() {
           )}
 
           {started && (
-            <div className="panel" style={{ padding: 20, borderRadius: 16 }}>
+            <div className="panel" style={{ padding: wide ? 28 : 20, borderRadius: 16 }}>
               {(currentQuestion || loading) && (
-                <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
+                <div style={{ fontSize: 11 * qScale, color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
                   {qaHistory.length === 0 ? t.firstQuestionHint : t.planComing}
                 </div>
               )}
               {qaHistory.map((turn, i) => (
-                <div key={i} style={{ marginBottom: 14, fontSize: 13.5 }}>
+                <div key={i} style={{ marginBottom: 14, fontSize: 13.5 * qScale }}>
                   <div style={{ color: "var(--muted)", marginBottom: 4 }}>{turn.question}</div>
                   <div style={{ color: "var(--text)" }}>→ {turn.answer}</div>
                 </div>
@@ -613,8 +639,8 @@ export default function HomePage() {
 
               {currentQuestion && !loading && (
                 <div>
-                  <div style={{ fontSize: 14.5, marginBottom: 6 }}>{currentQuestion}</div>
-                  <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>
+                  <div style={{ fontSize: 14.5 * qScale, marginBottom: 6 }}>{currentQuestion}</div>
+                  <div style={{ fontSize: 11.5 * qScale, color: "var(--muted)", marginBottom: 10 }}>
                     {t.answerHint}
                   </div>
                   {clarityError && (
@@ -653,7 +679,7 @@ export default function HomePage() {
                         border: "1px solid rgba(var(--tint-rgb), 0.2)",
                         borderRadius: 10,
                         color: "var(--text)",
-                        fontSize: 14,
+                        fontSize: 14 * qScale,
                         padding: "10px 12px",
                         outline: "none",
                         resize: "none",

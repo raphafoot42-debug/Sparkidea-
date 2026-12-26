@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 import { ExportPngButton } from "@/components/ExportPngButton";
+import { AnimatedGrid } from "@/components/AnimatedGrid";
 
 // Page PUBLIQUE (pas d'auth) — accessible à quiconque a le lien exact avec
 // le bon token, comme demandé : "un lien de partage en lecture seule".
@@ -28,8 +29,9 @@ export default async function SharePage({ params }: { params: { token: string } 
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)", padding: "50px 20px" }}>
-      <div style={{ maxWidth: 640, margin: "0 auto" }}>
+    <div style={{ position: "relative", minHeight: "100vh", background: "var(--bg)", padding: "50px 20px" }}>
+      <AnimatedGrid intensity="discrete" />
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 640, margin: "0 auto" }}>
         <div style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
           Analyse partagée — lecture seule
         </div>

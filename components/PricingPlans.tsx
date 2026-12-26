@@ -18,6 +18,7 @@ import {
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { persoPlansFor } from "@/lib/perso-plans";
 import { ANNUAL_REFUND_WINDOW_DAYS } from "@/lib/refund";
+import { useIsWide } from "@/components/useIsWide";
 
 // Une ligne qui finit par « : » (« Tout le forfait Pro, plus : ») est un
 // intitulé, pas un avantage : affichée sans coche.
@@ -43,23 +44,23 @@ function Feature({ text }: { text: string }) {
 // Une cellule du tableau comparatif (26/12, façon TradingView) : coche,
 // tiret grisé (n'a pas, mais la ligne reste visible pour montrer ce qui
 // manque), ou valeur courte en texte.
-function Cell({ cell, highlight }: { cell: ComparisonCell; highlight: boolean }) {
+function Cell({ cell, highlight, scale = 1 }: { cell: ComparisonCell; highlight: boolean; scale?: number }) {
   if (cell.kind === "check") {
     return (
-      <span aria-label="✓" style={{ color: highlight ? "var(--line)" : "var(--text-soft)", fontSize: 15, fontWeight: 600 }}>
+      <span aria-label="✓" style={{ color: highlight ? "var(--line)" : "var(--text-soft)", fontSize: 15 * scale, fontWeight: 600 }}>
         ✓
       </span>
     );
   }
   if (cell.kind === "cross") {
     return (
-      <span aria-hidden="true" style={{ color: "var(--muted)", opacity: 0.45, fontSize: 14 }}>
+      <span aria-hidden="true" style={{ color: "var(--muted)", opacity: 0.45, fontSize: 14 * scale }}>
         –
       </span>
     );
   }
   return (
-    <span style={{ fontSize: 12.5, color: highlight ? "var(--text)" : "var(--text-soft)", fontWeight: highlight ? 600 : 400, lineHeight: 1.35 }}>
+    <span style={{ fontSize: 12.5 * scale, color: highlight ? "var(--text)" : "var(--text-soft)", fontWeight: highlight ? 600 : 400, lineHeight: 1.35 }}>
       {cell.value}
     </span>
   );
@@ -94,9 +95,14 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
   }, []);
   const en = useSiteLang() === "en";
   const catalog = planCatalogFor(en ? "en" : "fr");
+  // Grand écran (26/12) : le tableau s'étale sur toute la largeur dispo au
+  // lieu de rester tassé au milieu, et le texte grandit un peu pour rester
+  // confortable à lire d'un peu plus loin.
+  const wide = useIsWide();
+  const scale = wide ? 1.2 : 1;
 
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center" }}>
+    <div style={{ width: "100%", maxWidth: wide ? 1280 : 1000, display: "flex", flexDirection: "column", alignItems: "center" }}>
       <div
         className="panel"
         style={{
@@ -122,7 +128,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                 cursor: "pointer",
                 borderRadius: 999,
                 padding: "7px 16px",
-                fontSize: 13,
+                fontSize: 13 * scale,
                 fontWeight: 500,
                 color: active ? "var(--on-accent)" : "var(--muted)",
                 background: active ? "linear-gradient(90deg, var(--line), var(--line2))" : "transparent",
@@ -134,7 +140,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
         })}
       </div>
 
-      <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 30, textAlign: "center", maxWidth: 520, lineHeight: 1.6 }}>
+      <div style={{ fontSize: 12.5 * scale, color: "var(--muted)", marginBottom: 30, textAlign: "center", maxWidth: wide ? 680 : 520, lineHeight: 1.6 }}>
         {en ? (
           <>
             {TRIAL_DURATION_DAYS}-day free trial, no credit card: your project map, your first actions, a preview of your real competition
@@ -159,7 +165,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "180px repeat(3, minmax(148px, 1fr))",
+            gridTemplateColumns: wide ? "220px repeat(3, minmax(200px, 1fr))" : "180px repeat(3, minmax(148px, 1fr))",
             minWidth: 680,
             width: "100%",
           }}
@@ -204,17 +210,17 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                   </div>
                 )}
 
-                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
-                <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 12, lineHeight: 1.4 }}>{plan.tagline}</div>
+                <div style={{ fontSize: 14 * scale, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
+                <div style={{ fontSize: 11.5 * scale, color: "var(--muted)", marginBottom: 12, lineHeight: 1.4 }}>{plan.tagline}</div>
 
-                <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>
+                <div style={{ fontSize: 28 * scale, fontWeight: 700, lineHeight: 1.1 }}>
                   {formatEuro(yearly ? price.yearly : price.monthly)}
-                  <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 400 }}>
+                  <span style={{ fontSize: 12 * scale, color: "var(--muted)", fontWeight: 400 }}>
                     {" "}
                     / {yearly ? (en ? "year" : "an") : en ? "month" : "mois"}
                   </span>
                 </div>
-                <div style={{ fontSize: 11, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 15 }}>
+                <div style={{ fontSize: 11 * scale, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 15 }}>
                   {yearly
                     ? en
                       ? `${formatEuro(yearlyPerMonth(key))} / mo`
@@ -224,7 +230,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                       : "Facturé chaque mois"}
                 </div>
                 {yearly && (
-                  <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2 }}>
+                  <div style={{ fontSize: 10.5 * scale, color: "var(--muted)", marginTop: 2 }}>
                     {en ? `Refundable ${ANNUAL_REFUND_WINDOW_DAYS} days` : `Remboursable ${ANNUAL_REFUND_WINDOW_DAYS} jours`}
                   </div>
                 )}
@@ -246,7 +252,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
           {planComparisonFor(en ? "en" : "fr").map((category) => (
             <div key={category.title} style={{ display: "contents" }}>
               <div style={{ gridColumn: "1 / -1", marginTop: 22, marginBottom: 6 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>
+                <div style={{ fontSize: 11 * scale, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>
                   {category.title}
                 </div>
               </div>
@@ -254,9 +260,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                 <div key={row.label} style={{ display: "contents" }}>
                   <div
                     style={{
-                      fontSize: 12.5,
+                      fontSize: 12.5 * scale,
                       color: "var(--text-soft)",
-                      padding: "9px 10px 9px 0",
+                      padding: wide ? "12px 10px 12px 0" : "9px 10px 9px 0",
                       borderTop: "1px solid var(--border)",
                       display: "flex",
                       alignItems: "center",
@@ -268,7 +274,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                     <div
                       key={key}
                       style={{
-                        padding: "9px 8px",
+                        padding: wide ? "12px 8px" : "9px 8px",
                         borderTop: "1px solid var(--border)",
                         display: "flex",
                         alignItems: "center",
@@ -277,7 +283,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                         background: catalog[key].highlight ? "rgba(var(--line-rgb), 0.05)" : undefined,
                       }}
                     >
-                      <Cell cell={row.values[key]} highlight={catalog[key].highlight} />
+                      <Cell cell={row.values[key]} highlight={catalog[key].highlight} scale={scale} />
                     </div>
                   ))}
                 </div>

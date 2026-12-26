@@ -10,9 +10,11 @@ import { PENDING_CUSTOM_KEY } from "@/components/CustomPlanBuilder";
 import { TRIAL_DURATION_DAYS } from "@/lib/trial";
 import { TermsConsent, TERMS_REQUIRED_MESSAGE, TERMS_REQUIRED_MESSAGE_EN } from "@/components/TermsConsent";
 import { useSiteLang } from "@/components/LangProvider";
+import { useIsWide } from "@/components/useIsWide";
 
 export default function PricingPage() {
   const en = useSiteLang() === "en";
+  const wide = useIsWide();
   const termsMessage = en ? TERMS_REQUIRED_MESSAGE_EN : TERMS_REQUIRED_MESSAGE;
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [loadingCustomEuros, setLoadingCustomEuros] = useState<number | null>(null);
@@ -379,7 +381,7 @@ export default function PricingPage() {
         />
       </div>
 
-      <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: 1000 }}>
+      <div style={{ position: "relative", zIndex: 2, width: "100%", maxWidth: wide ? 1280 : 1000 }}>
         <PricingPlans
           mode="buy"
           onChoose={(p, i) => handleChoose(p, i)}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useSiteLang } from "@/components/LangProvider";
@@ -39,10 +40,13 @@ export default function ForgotPasswordPage() {
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <AnimatedGrid intensity="discrete" />
       <div className="panel" style={{ position: "relative", zIndex: 2, width: 340, maxWidth: "90vw", padding: "30px 26px" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 14 }}>
+        <Link
+          href="/"
+          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, fontWeight: 600, fontSize: 14, color: "var(--text)" }}
+        >
           <BrandLogo size={64} />
           Spark Idea
-        </div>
+        </Link>
         <h1 style={{ textAlign: "center", fontSize: 17, fontWeight: 600, margin: "12px 0 4px" }}>
           {en ? "Forgot your password?" : "Mot de passe oublié"}
         </h1>
