@@ -41,28 +41,36 @@ function Feature({ text }: { text: string }) {
   );
 }
 
-// Une cellule du tableau comparatif (26/12, façon TradingView) : coche,
-// tiret grisé (n'a pas, mais la ligne reste visible pour montrer ce qui
-// manque), ou valeur courte en texte.
-function Cell({ cell, highlight, scale = 1 }: { cell: ComparisonCell; highlight: boolean; scale?: number }) {
-  if (cell.kind === "check") {
-    return (
-      <span aria-label="✓" style={{ color: highlight ? "var(--line)" : "var(--text-soft)", fontSize: 15 * scale, fontWeight: 600 }}>
-        ✓
-      </span>
-    );
-  }
-  if (cell.kind === "cross") {
-    return (
-      <span aria-hidden="true" style={{ color: "var(--muted)", opacity: 0.45, fontSize: 14 * scale }}>
-        –
-      </span>
-    );
-  }
+// Une ligne de carte (26/12, revu avec Raphaël) : chaque forfait garde sa
+// propre carte arrondie — la même liste de lignes partout, mais grisée dès
+// que CE forfait ne l'a pas. Plus on monte vers Élite, moins il y a de gris.
+function FeatureRow({ label, cell, scale = 1 }: { label: string; cell: ComparisonCell; scale?: number }) {
+  const has = cell.kind !== "cross";
   return (
-    <span style={{ fontSize: 12.5 * scale, color: highlight ? "var(--text)" : "var(--text-soft)", fontWeight: highlight ? 600 : 400, lineHeight: 1.35 }}>
-      {cell.value}
-    </span>
+    <li
+      style={{
+        display: "flex",
+        alignItems: "baseline",
+        gap: 8,
+        fontSize: 12.5 * scale,
+        lineHeight: 1.45,
+        color: has ? "var(--text-soft)" : "var(--muted)",
+        opacity: has ? 1 : 0.55,
+      }}
+    >
+      <span aria-hidden style={{ flex: "none", color: has ? "var(--line)" : "var(--muted)", fontWeight: 600 }}>
+        {has ? "✓" : "–"}
+      </span>
+      <span>
+        {label}
+        {cell.kind === "text" && (
+          <>
+            {" "}
+            <strong style={{ color: "var(--text)", fontWeight: 600 }}>{cell.value}</strong>
+          </>
+        )}
+      </span>
+    </li>
   );
 }
 
@@ -156,141 +164,119 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
         )}
       </div>
 
-      {/* Tableau comparatif façon TradingView (26/12) : 1 colonne d'intitulés
-          + 1 colonne par forfait, partagé par les 3 plans — plus de 3 listes
-          à puces qui répètent les mêmes longues phrases. Ce qu'un forfait
-          n'a pas reste visible, grisé, pour que le client voie ce qu'il
-          gagnerait en changeant de forfait. */}
-      <div style={{ width: "100%", overflowX: "auto" }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: wide ? "220px repeat(3, minmax(200px, 1fr))" : "180px repeat(3, minmax(148px, 1fr))",
-            minWidth: 680,
-            width: "100%",
-          }}
-        >
-          <div />
-          {ORDER.map((key) => {
-            const plan = catalog[key];
-            const price = PLAN_PRICES[key];
-            const yearly = billing === "yearly";
-            return (
-              <div
-                key={key}
-                className="panel"
-                style={{
-                  padding: "20px 14px",
-                  position: "relative",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  textAlign: "center",
-                  borderColor: plan.highlight ? "rgba(var(--line-rgb), 0.4)" : undefined,
-                  boxShadow: plan.highlight ? "0 0 30px rgba(var(--line-rgb), 0.08)" : undefined,
-                }}
-              >
-                {plan.badge && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: -11,
-                      left: "50%",
-                      transform: "translateX(-50%)",
-                      background: plan.highlight ? "linear-gradient(90deg, var(--line), var(--line2))" : "linear-gradient(90deg, var(--warning), #f97316)",
-                      color: "var(--on-accent)",
-                      fontSize: 10,
-                      fontWeight: 600,
-                      padding: "4px 10px",
-                      borderRadius: 20,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {plan.badge}
-                  </div>
-                )}
-
-                <div style={{ fontSize: 14 * scale, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
-                <div style={{ fontSize: 11.5 * scale, color: "var(--muted)", marginBottom: 12, lineHeight: 1.4 }}>{plan.tagline}</div>
-
-                <div style={{ fontSize: 28 * scale, fontWeight: 700, lineHeight: 1.1 }}>
-                  {formatEuro(yearly ? price.yearly : price.monthly)}
-                  <span style={{ fontSize: 12 * scale, color: "var(--muted)", fontWeight: 400 }}>
-                    {" "}
-                    / {yearly ? (en ? "year" : "an") : en ? "month" : "mois"}
-                  </span>
+      {/* Cartes arrondies (26/12, revu avec Raphaël) : une carte par forfait,
+          côte à côte — pas un tableau tout collé. La même liste de lignes
+          partout (même texte sur Starter, Pro, Élite), grisée dès que CE
+          forfait ne l'a pas : Élite les a toutes, Starter en a le moins.
+          Les tokens IA ont leur propre encart en bas de chaque carte. */}
+      <div style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", width: "100%" }}>
+        {ORDER.map((key) => {
+          const plan = catalog[key];
+          const price = PLAN_PRICES[key];
+          const yearly = billing === "yearly";
+          const categories = planComparisonFor(en ? "en" : "fr");
+          const general = categories.find((c) => c.title !== (en ? "AI (Spark)" : "IA (Spark)"));
+          const aiCategory = categories.find((c) => c.title === (en ? "AI (Spark)" : "IA (Spark)"));
+          return (
+            <div
+              key={key}
+              className="panel"
+              style={{
+                width: wide ? 320 : 280,
+                padding: "28px 24px",
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+                borderColor: plan.highlight ? "rgba(var(--line-rgb), 0.4)" : undefined,
+                boxShadow: plan.highlight ? "0 0 30px rgba(var(--line-rgb), 0.08)" : undefined,
+              }}
+            >
+              {plan.badge && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: -11,
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    background: plan.highlight ? "linear-gradient(90deg, var(--line), var(--line2))" : "linear-gradient(90deg, var(--warning), #f97316)",
+                    color: "var(--on-accent)",
+                    fontSize: 10,
+                    fontWeight: 600,
+                    padding: "4px 10px",
+                    borderRadius: 20,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {plan.badge}
                 </div>
-                <div style={{ fontSize: 11 * scale, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 15 }}>
-                  {yearly
-                    ? en
-                      ? `${formatEuro(yearlyPerMonth(key))} / mo`
-                      : `${formatEuro(yearlyPerMonth(key))} / mois`
-                    : en
-                      ? "Billed monthly"
-                      : "Facturé chaque mois"}
-                </div>
-                {yearly && (
-                  <div style={{ fontSize: 10.5 * scale, color: "var(--muted)", marginTop: 2 }}>
-                    {en ? `Refundable ${ANNUAL_REFUND_WINDOW_DAYS} days` : `Remboursable ${ANNUAL_REFUND_WINDOW_DAYS} jours`}
-                  </div>
-                )}
+              )}
 
-                {mode === "buy" && onChoose && (
-                  <button
-                    onClick={() => onChoose(key, billing)}
-                    disabled={loadingPlan !== null}
-                    className={plan.highlight ? "btn-primary" : "btn-secondary"}
-                    style={{ width: "100%", marginTop: 14 }}
-                  >
-                    {loadingPlan === key ? "..." : en ? "Choose" : "Choisir"}
-                  </button>
-                )}
+              <div style={{ fontSize: 14 * scale, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
+              <div style={{ fontSize: 12 * scale, color: "var(--muted)", marginBottom: 16, minHeight: 32, lineHeight: 1.4 }}>{plan.tagline}</div>
+
+              <div style={{ fontSize: 34 * scale, fontWeight: 700, lineHeight: 1.1 }}>
+                {formatEuro(yearly ? price.yearly : price.monthly)}{" "}
+                <span style={{ fontSize: 13 * scale, color: "var(--muted)", fontWeight: 400 }}>
+                  / {yearly ? (en ? "year" : "an") : en ? "month" : "mois"}
+                </span>
               </div>
-            );
-          })}
-
-          {planComparisonFor(en ? "en" : "fr").map((category) => (
-            <div key={category.title} style={{ display: "contents" }}>
-              <div style={{ gridColumn: "1 / -1", marginTop: 22, marginBottom: 6 }}>
-                <div style={{ fontSize: 11 * scale, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>
-                  {category.title}
-                </div>
+              <div style={{ fontSize: 12 * scale, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 18 }}>
+                {yearly
+                  ? en
+                    ? `i.e. ${formatEuro(yearlyPerMonth(key))} / month · ${formatEuro(yearlySavings(key))} saved`
+                    : `soit ${formatEuro(yearlyPerMonth(key))} / mois · ${formatEuro(yearlySavings(key))} économisés`
+                  : en
+                    ? "Billed monthly"
+                    : "Facturé chaque mois"}
               </div>
-              {category.rows.map((row) => (
-                <div key={row.label} style={{ display: "contents" }}>
-                  <div
-                    style={{
-                      fontSize: 12.5 * scale,
-                      color: "var(--text-soft)",
-                      padding: wide ? "12px 10px 12px 0" : "9px 10px 9px 0",
-                      borderTop: "1px solid var(--border)",
-                      display: "flex",
-                      alignItems: "center",
-                    }}
-                  >
-                    {row.label}
-                  </div>
-                  {ORDER.map((key) => (
-                    <div
-                      key={key}
-                      style={{
-                        padding: wide ? "12px 8px" : "9px 8px",
-                        borderTop: "1px solid var(--border)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        textAlign: "center",
-                        background: catalog[key].highlight ? "rgba(var(--line-rgb), 0.05)" : undefined,
-                      }}
-                    >
-                      <Cell cell={row.values[key]} highlight={catalog[key].highlight} scale={scale} />
-                    </div>
+              {yearly && (
+                <div style={{ fontSize: 11 * scale, color: "var(--muted)", marginTop: 2 }}>
+                  {en ? `Refundable within the first ${ANNUAL_REFUND_WINDOW_DAYS} days` : `Remboursable les ${ANNUAL_REFUND_WINDOW_DAYS} premiers jours`}
+                </div>
+              )}
+
+              {mode === "buy" && onChoose && (
+                <button
+                  onClick={() => onChoose(key, billing)}
+                  disabled={loadingPlan !== null}
+                  className={plan.highlight ? "btn-primary" : "btn-secondary"}
+                  style={{ width: "100%", marginTop: 18 }}
+                >
+                  {loadingPlan === key ? "..." : en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
+                </button>
+              )}
+
+              {general && (
+                <ul style={{ listStyle: "none", margin: "20px 0 0", display: "flex", flexDirection: "column", gap: 9 }}>
+                  {general.rows.map((row) => (
+                    <FeatureRow key={row.label} label={row.label} cell={row.values[key]} scale={scale} />
                   ))}
+                </ul>
+              )}
+
+              {aiCategory && (
+                <div
+                  style={{
+                    marginTop: 18,
+                    padding: "14px 14px 12px",
+                    borderRadius: 10,
+                    background: "rgba(var(--line-rgb), 0.07)",
+                    border: "1px solid rgba(var(--line-rgb), 0.18)",
+                  }}
+                >
+                  <div style={{ fontSize: 10.5 * scale, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
+                    {aiCategory.title}
+                  </div>
+                  <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
+                    {aiCategory.rows.map((row) => (
+                      <FeatureRow key={row.label} label={row.label} cell={row.values[key]} scale={scale} />
+                    ))}
+                  </ul>
                 </div>
-              ))}
+              )}
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
       {/* Formules perso (23/12) : Veille et VIP, paliers de l'abonnement sur
