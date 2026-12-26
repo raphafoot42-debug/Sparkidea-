@@ -4,7 +4,13 @@ import { cookies, headers } from "next/headers";
 import { db } from "./db";
 
 const SESSION_COOKIE = "spark_session";
-const SESSION_DURATION_DAYS = 30;
+// 180 jours (26/12, demandé par Raphaël pour l'application installable) :
+// une fois connecté, on reste connecté sur cet appareil pendant 6 mois, pour
+// ouvrir directement sur le tableau de bord au quotidien, comme une vraie
+// application. Toujours révocable : changer de mot de passe ou se
+// déconnecter partout (Paramètres > Appareils connectés) invalide le jeton
+// immédiatement, quelle que soit sa date d'expiration.
+const SESSION_DURATION_DAYS = 180;
 
 // ----------------------------------------------------------------------- 
 // Mots de passe : toujours hachés, jamais stockés ni affichés en clair.
