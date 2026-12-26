@@ -16,30 +16,9 @@ import {
   type ComparisonCell,
 } from "@/lib/plan-limits";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
-import { persoPlansFor } from "@/lib/perso-plans";
+import { persoPlansFor, persoComparisonFor } from "@/lib/perso-plans";
 import { ANNUAL_REFUND_WINDOW_DAYS } from "@/lib/refund";
 import { useIsWide } from "@/components/useIsWide";
-
-// Une ligne qui finit par « : » (« Tout le forfait Pro, plus : ») est un
-// intitulé, pas un avantage : affichée sans coche.
-function Feature({ text }: { text: string }) {
-  const heading = text.trim().endsWith(":");
-  return (
-    <li
-      style={{
-        fontSize: 13,
-        color: heading ? "var(--text)" : "var(--text-soft)",
-        fontWeight: heading ? 600 : 400,
-        paddingLeft: heading ? 0 : 18,
-        position: "relative",
-        lineHeight: 1.45,
-      }}
-    >
-      {!heading && <span style={{ position: "absolute", left: 0, color: "var(--line)" }}>✓</span>}
-      {text}
-    </li>
-  );
-}
 
 // Une ligne de carte (26/12, revu avec Raphaël) : chaque forfait garde sa
 // propre carte arrondie — la même liste de lignes partout, mais grisée dès
@@ -107,7 +86,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
   // lieu de rester tassé au milieu, et le texte grandit un peu pour rester
   // confortable à lire d'un peu plus loin.
   const wide = useIsWide();
-  const scale = wide ? 1.2 : 1;
+  const scale = wide ? 1.4 : 1;
 
   return (
     <div style={{ width: "100%", maxWidth: wide ? 1280 : 1000, display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -182,7 +161,7 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
               key={key}
               className="panel"
               style={{
-                width: wide ? 320 : 280,
+                width: wide ? 360 : 280,
                 padding: "28px 24px",
                 position: "relative",
                 display: "flex",
@@ -294,11 +273,14 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", width: "100%", marginTop: 22 }}>
         {persoPlansFor(en ? "en" : "fr").map((plan) => {
           const yearly = billing === "yearly";
+          const categories = persoComparisonFor(en ? "en" : "fr");
+          const general = categories.find((c) => c.title !== (en ? "AI (Spark)" : "IA (Spark)"));
+          const aiCategory = categories.find((c) => c.title === (en ? "AI (Spark)" : "IA (Spark)"));
           return (
             <div
               key={plan.key}
               className="panel"
-              style={{ width: 280, padding: "28px 24px", position: "relative", display: "flex", flexDirection: "column" }}
+              style={{ width: wide ? 360 : 280, padding: "28px 24px", position: "relative", display: "flex", flexDirection: "column" }}
             >
               <div
                 style={{
@@ -318,11 +300,11 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
               >
                 {en ? "Personal plan" : "Formule perso"}
               </div>
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
-              <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16, minHeight: 32, lineHeight: 1.4 }}>{plan.tagline}</div>
+              <div style={{ fontSize: 14 * scale, fontWeight: 600, marginBottom: 4 }}>{plan.name}</div>
+              <div style={{ fontSize: 12 * scale, color: "var(--muted)", marginBottom: 16, minHeight: 32, lineHeight: 1.4 }}>{plan.tagline}</div>
               <div
                 style={{
-                  fontSize: 12.5,
+                  fontSize: 12.5 * scale,
                   lineHeight: 1.5,
                   color: "var(--text-soft)",
                   background: "rgba(var(--line-rgb), 0.07)",
@@ -334,13 +316,13 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
               >
                 {plan.forWho}
               </div>
-              <div style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.1 }}>
+              <div style={{ fontSize: 34 * scale, fontWeight: 700, lineHeight: 1.1 }}>
                 {formatEuro(yearly ? plan.yearlyEuros : plan.euros)}{" "}
-                <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 400 }}>
+                <span style={{ fontSize: 13 * scale, color: "var(--muted)", fontWeight: 400 }}>
                   / {yearly ? (en ? "year" : "an") : en ? "month" : "mois"}
                 </span>
               </div>
-              <div style={{ fontSize: 12, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 18 }}>
+              <div style={{ fontSize: 12 * scale, color: yearly ? "var(--success)" : "var(--muted)", marginTop: 6, minHeight: 18 }}>
                 {yearly
                   ? en
                     ? `i.e. ${formatEuro(plan.yearlyEuros / 12)} / month · ${formatEuro(plan.euros * 12 - plan.yearlyEuros)} saved`
@@ -350,30 +332,57 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                     : "Facturé chaque mois"}
               </div>
               {yearly && (
-                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
+                <div style={{ fontSize: 11 * scale, color: "var(--muted)", marginTop: 2 }}>
                   {en
                     ? `Refundable within the first ${ANNUAL_REFUND_WINDOW_DAYS} days`
                     : `Remboursable les ${ANNUAL_REFUND_WINDOW_DAYS} premiers jours`}
                 </div>
               )}
-              <ul style={{ listStyle: "none", margin: "20px 0 22px", display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
-                {plan.features.map((f) => (
-                  <Feature key={f} text={f} />
-                ))}
-              </ul>
+
+              {/* Le bouton juste après le prix, exactement comme sur les 3
+                  autres cartes (26/12) : même position partout. */}
               {mode === "buy" && onChooseCustom ? (
                 <button
                   onClick={() => onChooseCustom(plan.euros, billing)}
                   disabled={loadingCustomEuros !== null}
                   className="btn-secondary"
-                  style={{ width: "100%" }}
+                  style={{ width: "100%", marginTop: 18 }}
                 >
                   {loadingCustomEuros === plan.euros ? "..." : en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
                 </button>
               ) : (
-                <Link href={`/sur-mesure?euros=${plan.euros}`} className="btn-secondary" style={{ display: "block", width: "100%", textAlign: "center" }}>
+                <Link href={`/sur-mesure?euros=${plan.euros}`} className="btn-secondary" style={{ display: "block", width: "100%", textAlign: "center", marginTop: 18 }}>
                   {en ? `Choose ${plan.name}` : `Choisir ${plan.name}`}
                 </Link>
+              )}
+
+              {general && (
+                <ul style={{ listStyle: "none", margin: "20px 0 0", display: "flex", flexDirection: "column", gap: 9 }}>
+                  {general.rows.map((row) => (
+                    <FeatureRow key={row.label} label={row.label} cell={row.values[plan.key]} scale={scale} />
+                  ))}
+                </ul>
+              )}
+
+              {aiCategory && (
+                <div
+                  style={{
+                    marginTop: 18,
+                    padding: "14px 14px 12px",
+                    borderRadius: 10,
+                    background: "rgba(var(--line-rgb), 0.07)",
+                    border: "1px solid rgba(var(--line-rgb), 0.18)",
+                  }}
+                >
+                  <div style={{ fontSize: 10.5 * scale, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: 8 }}>
+                    {aiCategory.title}
+                  </div>
+                  <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
+                    {aiCategory.rows.map((row) => (
+                      <FeatureRow key={row.label} label={row.label} cell={row.values[plan.key]} scale={scale} />
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
           );

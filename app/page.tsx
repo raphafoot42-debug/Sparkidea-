@@ -185,7 +185,7 @@ export default function HomePage() {
   // Grand écran (26/12) : les questions de Spark restaient petites et
   // tassées même sur un gros PC — on les agrandit et on les laisse respirer.
   const wide = useIsWide();
-  const qScale = wide ? 1.25 : 1;
+  const qScale = wide ? 1.5 : 1;
   // Compteur social réel (voir /api/stats/count) — affiché seulement s'il
   // est assez parlant (30 projets dans le mois au moins, 24/12), pour ne
   // jamais montrer un petit chiffre qui ferait douter le visiteur.

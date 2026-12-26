@@ -1,5 +1,5 @@
 import { customMaxIdeas, customTokensPerMonth, CUSTOM_ANNUAL_PAID_MONTHS } from "./custom-plan";
-import { tokensPerMonthLabel, tokensPerMonthLabelEn } from "./plan-limits";
+import { tokensPerMonthLabel, tokensPerMonthLabelEn, formatTokens, type ComparisonCell, type ComparisonCategory } from "./plan-limits";
 import { SPARK_DAILY } from "./action-types";
 
 // ---------------------------------------------------------------------------
@@ -93,4 +93,87 @@ function plans(lang: "fr" | "en"): PersoPlan[] {
 
 export function persoPlansFor(lang: "fr" | "en"): PersoPlan[] {
   return plans(lang);
+}
+
+// ---------------------------------------------------------------------------
+// Tableau comparatif Veille / VIP (26/12, revu avec Raphaël) : même traitement
+// que les 3 forfaits fixes — mêmes lignes sur les deux cartes, grisées dès
+// que Veille ne l'a pas, pour qu'on voie clairement ce que VIP a en plus. Avant,
+// les deux cartes listaient leurs avantages en vrac façon « tout coché », ce
+// qui les faisait paraître identiques alors que VIP a strictement plus.
+// ---------------------------------------------------------------------------
+export type PersoKey = "VEILLE" | "VIP";
+export type PersoComparisonRow = { label: string; values: Record<PersoKey, ComparisonCell> };
+export type PersoComparisonCategory = { title: string; rows: PersoComparisonRow[] };
+
+const check = (): ComparisonCell => ({ kind: "check" });
+const cross = (): ComparisonCell => ({ kind: "cross" });
+const text = (value: string): ComparisonCell => ({ kind: "text", value });
+
+export function persoComparisonFor(lang: "fr" | "en"): PersoComparisonCategory[] {
+  const en = lang === "en";
+  return [
+    {
+      title: en ? "General" : "Général",
+      rows: [
+        {
+          label: en ? "Projects" : "Projets",
+          values: { VEILLE: text(en ? `Up to ${customMaxIdeas(150)}` : `Jusqu'à ${customMaxIdeas(150)}`), VIP: text(en ? `Up to ${customMaxIdeas(250)}` : `Jusqu'à ${customMaxIdeas(250)}`) },
+        },
+        {
+          label: en ? "Spark can do your quests for you" : "Spark peut faire tes quêtes à ta place",
+          values: { VEILLE: text(`${SPARK_DAILY[3]}/j`), VIP: text(`${SPARK_DAILY[3]}/j`) },
+        },
+        {
+          label: en ? "Weekly automatic competition watch" : "Veille de ta concurrence chaque semaine",
+          values: { VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Watch area" : "Zone de veille",
+          values: { VEILLE: text(en ? "Your town" : "Ta ville"), VIP: text(en ? "Your whole département" : "Tout ton département") },
+        },
+        {
+          label: en ? "Email alerts without logging in" : "Alertes par e-mail sans te connecter",
+          values: { VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Business plan with local/regional grants + planned vs actual" : "Business plan avec aides locales/régionales + prévu vs réel",
+          values: { VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Grants to check" : "Aides à vérifier",
+          values: { VEILLE: text("8"), VIP: text("8") },
+        },
+        {
+          label: en ? "Priority email support (48h)" : "Support prioritaire par e-mail (48 h)",
+          values: { VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Each competitor identified by name and address" : "Chaque concurrent identifié par son nom et son adresse",
+          values: { VEILLE: cross(), VIP: check() },
+        },
+        {
+          label: en ? "\u201cHow to beat them\u201d strategy, per competitor" : "Stratégie « comment le battre », par concurrent",
+          values: { VEILLE: cross(), VIP: check() },
+        },
+        {
+          label: en ? "Official news as soon as published" : "Actus officielles dès leur publication",
+          values: { VEILLE: cross(), VIP: check() },
+        },
+        {
+          label: en ? "Spark's memory" : "Mémoire de Spark",
+          values: { VEILLE: text(en ? "Long" : "Longue"), VIP: text(en ? "Maximum" : "Maximale") },
+        },
+      ],
+    },
+    {
+      title: en ? "AI (Spark)" : "IA (Spark)",
+      rows: [
+        {
+          label: en ? "AI tokens per month" : "Tokens IA par mois",
+          values: { VEILLE: text(formatTokens(customTokensPerMonth(150), lang)), VIP: text(formatTokens(customTokensPerMonth(250), lang)) },
+        },
+      ],
+    },
+  ];
 }
