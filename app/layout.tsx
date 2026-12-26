@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
@@ -35,6 +35,10 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: siteBase(),
     title,
     description,
+    manifest: "/manifest.webmanifest",
+    // Installable comme une application (écran d'accueil du téléphone,
+    // bureau PC/Mac) : ouverture en plein écran, sans barre de navigateur.
+    appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Spark Idea" },
     openGraph: {
       type: "website",
       siteName: "Spark Idea",
@@ -45,6 +49,13 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: { card: "summary", title, description, images: [image.url] },
   };
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  const deviceTheme = cookies().get("spark_theme")?.value;
+  const user = deviceTheme ? null : await getCurrentUser().catch(() => null);
+  const theme = deviceTheme === "light" || deviceTheme === "dark" ? deviceTheme : user?.theme === "light" ? "light" : "dark";
+  return { themeColor: theme === "light" ? "#f4f5f7" : "#030407" };
 }
 
 export default async function RootLayout({
