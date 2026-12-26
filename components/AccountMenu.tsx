@@ -208,7 +208,7 @@ export function AccountFooter({
         ) : null}
         {usage && (
           <div className="af-r">
-            <span>{trial ? (en ? "Messages left" : "Messages restants") : en ? "Tokens left" : "Tokens restants"}</span>
+            <span>{trial ? (en ? "Tokens left" : "Tokens restants") : en ? "Tokens left" : "Tokens restants"}</span>
             <span>{trial ? `${usage.left} / ${usage.limit}` : `${formatShort(usage.left, lang)} · ${pct}`}</span>
           </div>
         )}
@@ -234,8 +234,8 @@ export function AccountFooter({
       {trial ? (
         <p className="af-note">
           {en
-            ? "During your trial, Spark answers 8 messages in all, whatever the model. The map, your actions, the analysis and your competition use none."
-            : "Pendant ton essai, Spark répond à 8 messages en tout, quel que soit le modèle. La carte, tes actions, l'analyse et ta concurrence n'en utilisent aucun."}
+            ? "During your trial, Spark answers with 8 tokens in all, whatever the model. The map, your actions, the analysis and your competition use none."
+            : "Pendant ton essai, Spark répond avec 8 tokens en tout, quel que soit le modèle. La carte, tes actions, l'analyse et ta concurrence n'en utilisent aucun."}
         </p>
       ) : (
         <>
@@ -303,13 +303,13 @@ export function AccountFooter({
   const tokPop = usage ? (
     <div className="af-pop" style={style} role="dialog" aria-label="Tokens">
       <div className="af-k">
-        {trial ? (en ? "Trial messages" : "Messages de l'essai") : "Tokens"}
+        {trial ? (en ? "Trial tokens" : "Tokens de l'essai") : "Tokens"}
         <b>{pct}</b>
       </div>
       <div className="af-big">
         {formatShort(usage.left, lang)}
         <small>
-          {trial ? (en ? "messages left of" : "messages restants sur") : en ? "left of" : "restants sur"} {formatShort(usage.limit, lang)}
+          {trial ? (en ? "tokens left of" : "tokens restants sur") : en ? "left of" : "restants sur"} {formatShort(usage.limit, lang)}
         </small>
       </div>
       <div className="af-gauge">
@@ -353,7 +353,7 @@ export function AccountFooter({
         <button
           className={`af-ring${pop === "tok" ? " on" : ""}`}
           onClick={() => (onRingClick ? onRingClick() : toggle("tok"))}
-          aria-label={usage ? `${formatShort(usage.left, lang)} ${trial ? (en ? "messages left" : "messages restants") : en ? "tokens left" : "tokens restants"}` : "Tokens"}
+          aria-label={usage ? `${formatShort(usage.left, lang)} ${trial ? (en ? "tokens left" : "tokens restants") : en ? "tokens left" : "tokens restants"}` : "Tokens"}
         >
           <Ring ratio={ratio} size={26} stroke={3.5} />
         </button>

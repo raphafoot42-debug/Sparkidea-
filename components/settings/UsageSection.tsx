@@ -138,20 +138,20 @@ export function UsageSection({ data, t, onBoughtSeen }: { data: SettingsData; t:
       <>
         <div className="st-cd st-pad">
           <div className="st-ub-h">
-            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{t("Messages de l'essai", "Trial messages")}</span>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{t("Tokens de l'essai", "Trial tokens")}</span>
             <b>{left}</b>
           </div>
           <div className={`st-ubar ${barClass(ratio)}`}>
             <i style={{ width: `${Math.round(ratio * 100)}%` }} />
           </div>
-          <p className="st-ub-s">{t(`${left} messages restants sur ${u.base}.`, `${left} messages left of ${u.base}.`)}</p>
+          <p className="st-ub-s">{t(`${left} tokens restants sur ${u.base}.`, `${left} tokens left of ${u.base}.`)}</p>
         </div>
         {extraTitle}
         <div className="st-cd st-pad">
           <p className="st-note" style={{ color: "var(--text-soft)" }}>
             {t(
-              `Réservés aux abonnés. Pendant l'essai, Spark a ${u.base} messages ; pour continuer, choisis ton forfait.`,
-              `For subscribers only. During the trial Spark has ${u.base} messages; to continue, choose your plan.`
+              `Réservés aux abonnés. Pendant l'essai, Spark a ${u.base} tokens ; pour continuer, choisis ton forfait.`,
+              `For subscribers only. During the trial Spark has ${u.base} tokens; to continue, choose your plan.`
             )}
           </p>
         </div>

@@ -273,7 +273,7 @@ export function UsageSheet({ usage, en, onClose, planName }: { usage: Usage; en:
 
         <div className="us-main">
           <div className="us-k">
-            {usage.trial ? (en ? "Trial messages" : "Messages de l'essai") : en ? "Tokens this month" : "Tokens du mois"}
+            {usage.trial ? (en ? "Trial tokens" : "Tokens de l'essai") : en ? "Tokens this month" : "Tokens du mois"}
             <b>
               {usedPct}
               {en ? "% used" : " % utilisés"}
@@ -282,7 +282,7 @@ export function UsageSheet({ usage, en, onClose, planName }: { usage: Usage; en:
           <div className="us-big">
             {formatShort(usage.left, lang)}
             <small>
-              {usage.trial ? (en ? "messages left of" : "messages restants sur") : en ? "left of" : "restants sur"} {formatShort(usage.limit, lang)}
+              {usage.trial ? (en ? "tokens left of" : "tokens restants sur") : en ? "left of" : "restants sur"} {formatShort(usage.limit, lang)}
             </small>
           </div>
           <div className="us-gauge">
@@ -294,8 +294,8 @@ export function UsageSheet({ usage, en, onClose, planName }: { usage: Usage; en:
           <div className="us-block">
             <p className="us-note" style={{ marginTop: 0 }}>
               {en
-                ? "During your free trial, Spark answers 8 messages in all, whichever model you choose. They are shared between Spark and the project map. The map, your actions, the analysis and your competition use none."
-                : "Pendant ton essai, Spark répond à 8 messages en tout, quel que soit le modèle choisi. Ils sont partagés entre Spark et la carte du projet. La carte, tes actions, l'analyse et ta concurrence n'en utilisent aucun."}
+                ? "During your free trial, Spark answers with 8 tokens in all, whichever model you choose. They are shared between Spark and the project map. The map, your actions, the analysis and your competition use none."
+                : "Pendant ton essai, Spark répond avec 8 tokens en tout, quel que soit le modèle choisi. Ils sont partagés entre Spark et la carte du projet. La carte, tes actions, l'analyse et ta concurrence n'en utilisent aucun."}
             </p>
           </div>
         ) : (
@@ -434,7 +434,7 @@ export function TokenMeter({ variant = "card" }: { variant?: "pill" | "bare" | "
   const shown = useAnimated(usage?.left ?? null);
   if (!usage) return null;
   const ratio = usage.limit > 0 ? usage.left / usage.limit : 0;
-  const label = usage.trial ? (en ? "messages left" : "messages restants") : en ? "tokens left" : "tokens restants";
+  const label = usage.trial ? (en ? "tokens left" : "tokens restants") : en ? "tokens left" : "tokens restants";
 
   if (variant === "inline") {
     return (

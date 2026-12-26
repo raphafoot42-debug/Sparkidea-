@@ -64,7 +64,7 @@ export function SettingsClient({ data }: { data: SettingsData }) {
       ? t("Résilié", "Canceled")
       : data.planName ?? "—";
   const usageWord = data.trial
-    ? `${left} ${t("messages restants", "messages left")}`
+    ? `${left} ${t("tokens restants", "tokens left")}`
     : left === 0
       ? t("Plus de tokens", "No tokens left")
       : `${pct(Math.round(ratio * 100), lang)} ${t("restants", "left")}`;
