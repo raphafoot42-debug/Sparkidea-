@@ -219,6 +219,7 @@ export function QuestChatClient({
   tier?: TierLevel;
   language?: string;
 }) {
+  const en = language === "en";
   const tierLevel: TierLevel = tier ?? 0;
   const allowedModes = allowedSparkModes(tierLevel);
   const [mode, setMode] = useState<SparkMode>(defaultSparkMode(tierLevel));
@@ -255,12 +256,12 @@ export function QuestChatClient({
   }
   function copyMessage(i: number, text: string) {
     if (!navigator.clipboard) {
-      flashNote(i, "Copie impossible");
+      flashNote(i, en ? "Can't copy" : "Copie impossible");
       return;
     }
     navigator.clipboard.writeText(plainText(text)).then(
-      () => flashNote(i, "Copié"),
-      () => flashNote(i, "Copie impossible")
+      () => flashNote(i, en ? "Copied" : "Copié"),
+      () => flashNote(i, en ? "Can't copy" : "Copie impossible")
     );
   }
   function downloadMessage(text: string) {
@@ -288,7 +289,7 @@ export function QuestChatClient({
   }
   function speakMessage(i: number, text: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      flashNote(i, "Lecture indisponible sur ce navigateur");
+      flashNote(i, en ? "Playback unavailable on this browser" : "Lecture indisponible sur ce navigateur");
       return;
     }
     const synth = window.speechSynthesis;
@@ -430,7 +431,7 @@ export function QuestChatClient({
     setAttachWarning(null);
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      setAttachWarning("Seules les photos sont analysées par Spark pour l'instant.");
+      setAttachWarning(en ? "Spark can only analyze photos for now." : "Seules les photos sont analysées par Spark pour l'instant.");
       return;
     }
     const reader = new FileReader();
@@ -454,7 +455,7 @@ export function QuestChatClient({
     const SpeechRecognitionCtor =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognitionCtor) {
-      setAttachWarning("La dictée vocale n'est pas disponible sur ce navigateur.");
+      setAttachWarning(en ? "Voice dictation isn't available on this browser." : "La dictée vocale n'est pas disponible sur ce navigateur.");
       return;
     }
     const recognition = new SpeechRecognitionCtor();
@@ -483,7 +484,7 @@ export function QuestChatClient({
     if (overrideText === undefined) setInput("");
     const sentAttachment = attachment;
     setAttachment(null);
-    setMessages((m) => [...m, { role: "user", text: msg || "(photo jointe)", imagePreview: sentAttachment?.previewUrl }]);
+    setMessages((m) => [...m, { role: "user", text: msg || (en ? "(attached photo)" : "(photo jointe)"), imagePreview: sentAttachment?.previewUrl }]);
 
     const res = await fetch("/api/quests/chat", {
       method: "POST",
@@ -491,7 +492,7 @@ export function QuestChatClient({
       body: JSON.stringify({
         ideaId,
         conversationId: activeConversationId ?? undefined,
-        message: msg || "Regarde cette image et aide-moi.",
+        message: msg || (en ? "Look at this image and help me." : "Regarde cette image et aide-moi."),
         mode,
         image: sentAttachment ? { base64: sentAttachment.base64, mediaType: sentAttachment.mediaType } : undefined,
       }),
@@ -500,7 +501,7 @@ export function QuestChatClient({
     setBusy(false);
 
     if (!res.ok) {
-      setError(data.error ?? "Erreur.");
+      setError(data.error ?? (en ? "Error." : "Erreur."));
       return;
     }
     // Première fois qu'on parle dans un chat flambant neuf : le serveur
@@ -509,14 +510,14 @@ export function QuestChatClient({
     if (!activeConversationId && data.conversationId) {
       setActiveConversationId(data.conversationId);
       setConversations((c) => [
-        { id: data.conversationId, title: data.conversationTitle ?? "Nouvelle conversation", updatedAt: new Date().toISOString() },
+        { id: data.conversationId, title: data.conversationTitle ?? (en ? "New conversation" : "Nouvelle conversation"), updatedAt: new Date().toISOString() },
         ...c,
       ]);
     }
     const extracted = extractCodeBlock(data.reply);
     if (extracted) {
       setArtifact({ language: extracted.language, code: extracted.code });
-      setMessages((m) => [...m, { role: "assistant", text: extracted.prose || "Voilà, c'est dans le panneau à côté →", mode: data.mode }]);
+      setMessages((m) => [...m, { role: "assistant", text: extracted.prose || (en ? "There, it's in the panel on the side →" : "Voilà, c'est dans le panneau à côté →"), mode: data.mode }]);
     } else {
       setMessages((m) => [...m, { role: "assistant", text: data.reply, mode: data.mode }]);
     }
@@ -559,7 +560,7 @@ export function QuestChatClient({
         onClick={() => {
           window.location.href = `/dashboard/ai?idea=${encodeURIComponent(ideaId)}`;
         }}
-        aria-label="Ouvrir Spark"
+        aria-label={en ? "Open Spark" : "Ouvrir Spark"}
         className="panel"
         style={{
           position: "fixed",
@@ -635,12 +636,16 @@ export function QuestChatClient({
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, position: "relative" }}>
           <span style={{ fontSize: 10, color: "var(--muted)" }}>
-            {quota.trial ? `${Math.max(0, quota.limit - quota.used)} messages restants sur ${quota.limit}` : `${formatTokensShort(quota.used)} / ${formatTokensShort(quota.limit)} tokens`}
+            {quota.trial
+              ? en
+                ? `${Math.max(0, quota.limit - quota.used)} messages left out of ${quota.limit}`
+                : `${Math.max(0, quota.limit - quota.used)} messages restants sur ${quota.limit}`
+              : `${formatTokensShort(quota.used)} / ${formatTokensShort(quota.limit)} tokens`}
           </span>
           <>
             <button
               onClick={() => setConvListOpen((v) => !v)}
-              aria-label="Historique des conversations"
+              aria-label={en ? "Conversation history" : "Historique des conversations"}
               style={{
                 background: "transparent",
                 border: "1px solid rgba(var(--tint-rgb), 0.15)",
@@ -658,7 +663,7 @@ export function QuestChatClient({
             </button>
             <button
               onClick={startNewConversation}
-              aria-label="Nouvelle conversation"
+              aria-label={en ? "New conversation" : "Nouvelle conversation"}
               style={{
                 background: "transparent",
                 border: "1px solid rgba(var(--tint-rgb), 0.15)",
@@ -690,7 +695,7 @@ export function QuestChatClient({
               >
                 {conversations.length === 0 ? (
                   <div style={{ fontSize: 12, color: "var(--muted)", padding: "8px 10px" }}>
-                    Aucune conversation pour l&apos;instant.
+                    {en ? "No conversation yet." : "Aucune conversation pour l'instant."}
                   </div>
                 ) : (
                   conversations.map((c) => (
@@ -722,7 +727,7 @@ export function QuestChatClient({
           </>
           <button
             onClick={() => setMinimized(true)}
-            aria-label="Réduire"
+            aria-label={en ? "Minimize" : "Réduire"}
             style={{
               background: "transparent",
               border: "1px solid rgba(var(--tint-rgb), 0.15)",
@@ -745,7 +750,9 @@ export function QuestChatClient({
         <div className="panel" style={{ padding: 16, marginBottom: 14, minHeight: 160, maxHeight: 300, overflowY: "auto" }}>
           {historyLoaded && messages.length === 0 && !busy && (
             <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
-              {firstName ? `Salut ${firstName} — pose` : "Pose"}-moi n&apos;importe quelle question sur ton projet, je connais déjà ton schéma et tes actions en cours.
+              {en
+                ? `${firstName ? `Hey ${firstName} — ` : ""}Ask me anything about your project, I already know your map and your current actions.`
+                : `${firstName ? `Salut ${firstName} — pose` : "Pose"}-moi n'importe quelle question sur ton projet, je connais déjà ton schéma et tes actions en cours.`}
             </p>
           )}
           {messages.map((m, i) => (
@@ -774,7 +781,7 @@ export function QuestChatClient({
                 {m.imagePreview && (
                   <img
                     src={m.imagePreview}
-                    alt="Pièce jointe"
+                    alt={en ? "Attachment" : "Pièce jointe"}
                     style={{ maxWidth: "100%", borderRadius: 8, marginBottom: m.text ? 6 : 0, display: "block" }}
                   />
                 )}
@@ -785,19 +792,19 @@ export function QuestChatClient({
                   className="spark-actions"
                   style={{ display: "flex", gap: 2, marginTop: 3, justifyContent: m.role === "user" ? "flex-end" : "flex-start", alignItems: "center", flexWrap: "wrap" }}
                 >
-                  <button type="button" className="spark-action" onClick={() => copyMessage(i, m.text)} title="Copier">
-                    <CopyIcon /> Copier
+                  <button type="button" className="spark-action" onClick={() => copyMessage(i, m.text)} title={en ? "Copy" : "Copier"}>
+                    <CopyIcon /> {en ? "Copy" : "Copier"}
                   </button>
                   {m.role === "assistant" && (
                     <>
-                      <button type="button" className="spark-action" onClick={() => speakMessage(i, m.text)} title="Écouter la réponse">
-                        <SpeakerIcon /> {speakingIndex === i ? "Arrêter" : "Écouter"}
+                      <button type="button" className="spark-action" onClick={() => speakMessage(i, m.text)} title={en ? "Listen to the reply" : "Écouter la réponse"}>
+                        <SpeakerIcon /> {speakingIndex === i ? (en ? "Stop" : "Arrêter") : en ? "Listen" : "Écouter"}
                       </button>
-                      <button type="button" className="spark-action" onClick={() => downloadMessage(m.text)} title="Télécharger la réponse">
-                        <DownloadIcon /> Télécharger
+                      <button type="button" className="spark-action" onClick={() => downloadMessage(m.text)} title={en ? "Download the reply" : "Télécharger la réponse"}>
+                        <DownloadIcon /> {en ? "Download" : "Télécharger"}
                       </button>
-                      <button type="button" className="spark-action" onClick={() => shareMessage(i, m.text)} title="Partager la réponse">
-                        <ShareIcon /> Partager
+                      <button type="button" className="spark-action" onClick={() => shareMessage(i, m.text)} title={en ? "Share the reply" : "Partager la réponse"}>
+                        <ShareIcon /> {en ? "Share" : "Partager"}
                       </button>
                       {m.mode && (
                         <span style={{ fontSize: 10, color: "var(--muted)", marginLeft: 6 }}>
@@ -823,14 +830,14 @@ export function QuestChatClient({
 
         {attachment && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <img src={attachment.previewUrl} alt="Aperçu" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>Photo prête à envoyer</span>
+            <img src={attachment.previewUrl} alt={en ? "Preview" : "Aperçu"} style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{en ? "Photo ready to send" : "Photo prête à envoyer"}</span>
             <button
               onClick={() => setAttachment(null)}
-              aria-label="Retirer la pièce jointe"
+              aria-label={en ? "Remove the attachment" : "Retirer la pièce jointe"}
               style={{ background: "transparent", border: "none", color: "var(--danger)", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontSize: 12 }}
             >
-              <CloseIcon /> Retirer
+              <CloseIcon /> {en ? "Remove" : "Retirer"}
             </button>
           </div>
         )}
@@ -845,7 +852,7 @@ export function QuestChatClient({
                 type="button"
                 onClick={() => setModeMenuOpen((o) => !o)}
                 aria-expanded={modeMenuOpen}
-                aria-label="Choisir le modèle de Spark"
+                aria-label={en ? "Choose Spark's model" : "Choisir le modèle de Spark"}
                 className="spark-model-trigger"
               >
                 <span style={{ fontWeight: 600 }}>{cur.name}</span>
@@ -861,8 +868,8 @@ export function QuestChatClient({
               <div onClick={() => setModeMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 4 }} aria-hidden />
               <div className="panel spark-model-menu">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "6px 10px 8px" }}>
-                  <span style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>Modèle de Spark</span>
-                  <span style={{ fontSize: 10.5, color: "var(--muted)" }}>Forfait {TIER_NAMES[tierLevel]}</span>
+                  <span style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>{en ? "Spark's model" : "Modèle de Spark"}</span>
+                  <span style={{ fontSize: 10.5, color: "var(--muted)" }}>{en ? `${TIER_NAMES[tierLevel]} plan` : `Forfait ${TIER_NAMES[tierLevel]}`}</span>
                 </div>
                 {SPARK_MODES.map((opt) => {
                   const allowed = allowedModes.includes(opt.id);
@@ -873,13 +880,13 @@ export function QuestChatClient({
                         <span style={{ fontSize: 13, fontWeight: 600 }}>{opt.name}</span>
                         <span className="spark-model-tag">{opt.tag}</span>
                         <span style={{ marginLeft: "auto", fontSize: 12, color: selected ? "var(--line)" : "var(--muted)" }}>
-                          {selected ? "●" : !allowed ? `Dès ${TIER_NAMES[opt.minTier]}` : ""}
+                          {selected ? "●" : !allowed ? (en ? `From ${TIER_NAMES[opt.minTier]}` : `Dès ${TIER_NAMES[opt.minTier]}`) : ""}
                         </span>
                       </div>
                       <div style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.45, marginBottom: 6 }}>{opt.description}</div>
                       <div style={{ display: "flex", gap: 14, fontSize: 10.5, color: "var(--text-soft)" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>Puissance <PowerMeter value={opt.power} /></span>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>Vitesse <PowerMeter value={opt.speed} /></span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>{en ? "Power" : "Puissance"} <PowerMeter value={opt.power} /></span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>{en ? "Speed" : "Vitesse"} <PowerMeter value={opt.speed} /></span>
                       </div>
                     </>
                   );
@@ -899,7 +906,7 @@ export function QuestChatClient({
                   );
                 })}
                 <div style={{ fontSize: 10.5, color: "var(--muted)", padding: "8px 10px 4px", borderTop: "1px solid var(--border)", marginTop: 4 }}>
-                  Chaque réponse utilise des tokens de ton forfait, selon sa longueur et le modèle choisi.
+                  {en ? "Each reply uses tokens from your plan, depending on its length and the chosen model." : "Chaque réponse utilise des tokens de ton forfait, selon sa longueur et le modèle choisi."}
                 </div>
               </div>
             </>
@@ -910,7 +917,7 @@ export function QuestChatClient({
           <button
             onClick={() => fileInputRef.current?.click()}
             className="btn-secondary"
-            aria-label="Joindre une photo"
+            aria-label={en ? "Attach a photo" : "Joindre une photo"}
             style={{ width: 34, height: 34, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
           >
             <PlusIcon />
@@ -935,13 +942,13 @@ export function QuestChatClient({
             }}
             rows={1}
             className="field-input"
-            placeholder={recording ? "Je t'écoute..." : "Pose ta question..."}
+            placeholder={en ? (recording ? "Listening..." : "Ask your question...") : recording ? "Je t'écoute..." : "Pose ta question..."}
             style={{ flex: 1, resize: "none", lineHeight: 1.4, paddingTop: 8, paddingBottom: 8, maxHeight: 120, overflowY: "auto" }}
           />
 
           <button
             onClick={toggleVoice}
-            aria-label={recording ? "Arrêter l'enregistrement" : "Dicter un message"}
+            aria-label={en ? (recording ? "Stop recording" : "Dictate a message") : recording ? "Arrêter l'enregistrement" : "Dicter un message"}
             style={{
               width: 34,
               height: 34,
@@ -974,7 +981,7 @@ export function QuestChatClient({
           <button
             onClick={() => send()}
             disabled={!canSend}
-            aria-label="Envoyer"
+            aria-label={en ? "Send" : "Envoyer"}
             className="btn-primary"
             style={{ width: 34, height: 34, padding: 0, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
           >
@@ -1048,7 +1055,7 @@ export function QuestChatClient({
               }}
               style={{ display: "flex", alignItems: "center", gap: 4, background: "transparent", border: "none", color: "var(--muted)", fontSize: 11, cursor: "pointer" }}
             >
-              <CopyIcon /> {artifactCopied ? "Copié" : "Copier"}
+              <CopyIcon /> {artifactCopied ? (en ? "Copied" : "Copié") : en ? "Copy" : "Copier"}
             </button>
             <button
               onClick={() => {
@@ -1063,11 +1070,11 @@ export function QuestChatClient({
               }}
               style={{ display: "flex", alignItems: "center", gap: 4, background: "transparent", border: "none", color: "var(--muted)", fontSize: 11, cursor: "pointer" }}
             >
-              <DownloadIcon /> Télécharger
+              <DownloadIcon /> {en ? "Download" : "Télécharger"}
             </button>
             <button
               onClick={() => setArtifact(null)}
-              aria-label="Fermer le panneau"
+              aria-label={en ? "Close the panel" : "Fermer le panneau"}
               style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", display: "flex" }}
             >
               <CloseIcon />
