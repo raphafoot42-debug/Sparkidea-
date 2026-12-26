@@ -15,7 +15,9 @@ export function AnimatedGrid({
 }: {
   intensity?: "intense" | "discrete";
 }) {
-  const opacity = intensity === "intense" ? 0.05 : 0.03;
+  // Rendue plus lumineuse le 26/12 (Raphaël trouvait le fond encore trop
+  // sombre par endroits) : 0.05→0.08 et 0.03→0.05.
+  const opacity = intensity === "intense" ? 0.08 : 0.05;
   const spacing = 50;
 
   return (

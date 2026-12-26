@@ -256,7 +256,7 @@ export default function PricingPage() {
   }, []);
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "60px 20px" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
 
       <div style={{ position: "relative", zIndex: 2, textAlign: "center", marginBottom: 26 }}>
         <h1 style={{ fontSize: 24, fontWeight: 600, marginBottom: 6 }}>{en ? "Choose your plan" : "Choisis ton forfait"}</h1>

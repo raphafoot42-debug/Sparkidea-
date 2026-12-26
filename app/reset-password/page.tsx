@@ -125,7 +125,7 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
       <Suspense fallback={null}>
         <ResetPasswordForm />
       </Suspense>

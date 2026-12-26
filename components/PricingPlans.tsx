@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSiteLang } from "@/components/LangProvider";
 import {
   planCatalogFor,
-  planComparisonFor,
   PLAN_PRICES,
   formatEuro,
   maxYearlyDiscountPercent,
@@ -16,7 +15,7 @@ import {
   type ComparisonCell,
 } from "@/lib/plan-limits";
 import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
-import { persoPlansFor, persoComparisonFor } from "@/lib/perso-plans";
+import { persoPlansFor, fullComparisonFor } from "@/lib/perso-plans";
 import { ANNUAL_REFUND_WINDOW_DAYS } from "@/lib/refund";
 import { useIsWide } from "@/components/useIsWide";
 
@@ -82,11 +81,18 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
   }, []);
   const en = useSiteLang() === "en";
   const catalog = planCatalogFor(en ? "en" : "fr");
+  // Un seul tableau de comparaison pour les 5 formules (26/12, 2e passe avec
+  // Raphaël) : Starter, Pro, Élite, Veille et VIP lisent toutes les mêmes
+  // lignes, avec le même texte — seule la case change. Calculé une fois ici
+  // plutôt que dans chaque carte.
+  const fullCategories = fullComparisonFor(en ? "en" : "fr");
+  const generalCategory = fullCategories.find((c) => c.title !== (en ? "AI (Spark)" : "IA (Spark)"));
+  const aiCategory = fullCategories.find((c) => c.title === (en ? "AI (Spark)" : "IA (Spark)"));
   // Grand écran (26/12) : le tableau s'étale sur toute la largeur dispo au
   // lieu de rester tassé au milieu, et le texte grandit un peu pour rester
   // confortable à lire d'un peu plus loin.
   const wide = useIsWide();
-  const scale = wide ? 1.4 : 1;
+  const scale = wide ? 1.55 : 1;
 
   return (
     <div style={{ width: "100%", maxWidth: wide ? 1280 : 1000, display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -153,15 +159,12 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
           const plan = catalog[key];
           const price = PLAN_PRICES[key];
           const yearly = billing === "yearly";
-          const categories = planComparisonFor(en ? "en" : "fr");
-          const general = categories.find((c) => c.title !== (en ? "AI (Spark)" : "IA (Spark)"));
-          const aiCategory = categories.find((c) => c.title === (en ? "AI (Spark)" : "IA (Spark)"));
           return (
             <div
               key={key}
               className="panel"
               style={{
-                width: wide ? 360 : 280,
+                width: wide ? 380 : 280,
                 padding: "28px 24px",
                 position: "relative",
                 display: "flex",
@@ -225,9 +228,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                 </button>
               )}
 
-              {general && (
+              {generalCategory && (
                 <ul style={{ listStyle: "none", margin: "20px 0 0", display: "flex", flexDirection: "column", gap: 9 }}>
-                  {general.rows.map((row) => (
+                  {generalCategory.rows.map((row) => (
                     <FeatureRow key={row.label} label={row.label} cell={row.values[key]} scale={scale} />
                   ))}
                 </ul>
@@ -273,14 +276,11 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center", width: "100%", marginTop: 22 }}>
         {persoPlansFor(en ? "en" : "fr").map((plan) => {
           const yearly = billing === "yearly";
-          const categories = persoComparisonFor(en ? "en" : "fr");
-          const general = categories.find((c) => c.title !== (en ? "AI (Spark)" : "IA (Spark)"));
-          const aiCategory = categories.find((c) => c.title === (en ? "AI (Spark)" : "IA (Spark)"));
           return (
             <div
               key={plan.key}
               className="panel"
-              style={{ width: wide ? 360 : 280, padding: "28px 24px", position: "relative", display: "flex", flexDirection: "column" }}
+              style={{ width: wide ? 380 : 280, padding: "28px 24px", position: "relative", display: "flex", flexDirection: "column" }}
             >
               <div
                 style={{
@@ -356,9 +356,9 @@ export function PricingPlans({ mode, onChoose, loadingPlan = null, onChooseCusto
                 </Link>
               )}
 
-              {general && (
+              {generalCategory && (
                 <ul style={{ listStyle: "none", margin: "20px 0 0", display: "flex", flexDirection: "column", gap: 9 }}>
-                  {general.rows.map((row) => (
+                  {generalCategory.rows.map((row) => (
                     <FeatureRow key={row.label} label={row.label} cell={row.values[plan.key]} scale={scale} />
                   ))}
                 </ul>

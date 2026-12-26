@@ -189,7 +189,7 @@ export default function WelcomePage() {
 
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
       <style>{CSS}</style>
       <main className="wl">
         {!s ? (

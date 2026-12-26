@@ -88,7 +88,7 @@ function UnsubscribeContent() {
 export default function UnsubscribePage() {
   return (
     <div style={{ position: "relative", minHeight: "100vh" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
       <div
         style={{
           position: "relative",

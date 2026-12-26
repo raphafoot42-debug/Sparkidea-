@@ -20,7 +20,7 @@ export default function SurMesurePage() {
         padding: "56px 20px 40px",
       }}
     >
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
 
       <div style={{ position: "relative", zIndex: 2, textAlign: "center", maxWidth: 640, marginBottom: 30 }}>
         {/* Retour à la page d'accueil, à la section des forfaits (19/12) :

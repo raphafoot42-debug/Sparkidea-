@@ -44,7 +44,7 @@ function Securiser() {
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
       <div className="panel" style={{ position: "relative", zIndex: 2, maxWidth: 400, width: "100%", padding: "32px 26px", textAlign: "center" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, marginBottom: 14, color: "var(--text)" }}>
           <BrandMark size={22} />

@@ -10,6 +10,7 @@ import { PasswordRules } from "@/components/PasswordRules";
 import { isStrongPassword } from "@/lib/password-policy";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useSiteLang } from "@/components/LangProvider";
+import { BackHomeLink } from "@/components/LegalLayout";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -118,7 +119,10 @@ export default function SignupPage() {
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
+      <div style={{ position: "absolute", top: 20, left: 20, zIndex: 2 }}>
+        <BackHomeLink en={en} />
+      </div>
       <form
         onSubmit={handleSubmit}
         className="panel"

@@ -6,6 +6,7 @@ import { PENDING_PLAN_KEY } from "@/lib/pending-plan";
 import { useRouter } from "next/navigation";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { BrandLogo } from "@/components/BrandLogo";
+import { BackHomeLink } from "@/components/LegalLayout";
 import { useSiteLang } from "@/components/LangProvider";
 
 export default function LoginPage() {
@@ -75,7 +76,10 @@ export default function LoginPage() {
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
+      <div style={{ position: "absolute", top: 20, left: 20, zIndex: 2 }}>
+        <BackHomeLink en={en} />
+      </div>
       <form
         onSubmit={handleSubmit}
         className="panel"

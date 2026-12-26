@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatedGrid } from "@/components/AnimatedGrid";
 import { BrandLogo } from "@/components/BrandLogo";
+import { BackHomeLink } from "@/components/LegalLayout";
 import { useSiteLang } from "@/components/LangProvider";
 
 export default function ForgotPasswordPage() {
@@ -38,7 +39,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <AnimatedGrid intensity="discrete" />
+      <AnimatedGrid intensity="intense" />
       <div className="panel" style={{ position: "relative", zIndex: 2, width: 340, maxWidth: "90vw", padding: "30px 26px" }}>
         <Link
           href="/"
@@ -83,9 +84,7 @@ export default function ForgotPasswordPage() {
         )}
 
         <div style={{ textAlign: "center", marginTop: 16 }}>
-          <a href="/login" style={{ fontSize: 12, color: "var(--muted)" }}>
-            {en ? "← Back to login" : "← Retour à la connexion"}
-          </a>
+          <BackHomeLink en={en} href="/login" label={en ? "← Back to login" : "← Retour à la connexion"} />
         </div>
       </div>
     </div>

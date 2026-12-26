@@ -10,14 +10,15 @@ export type LegalSection = {
   paragraphs: string[];
 };
 
-// Lien "Retour à l'accueil" (26/12, revu avec Raphaël) : avant, une simple
-// ligne grise discrète ("une ligne morte") — maintenant une pastille
-// colorée, dans les mêmes tons que le reste du site (cyan/violet), réutilisée
-// partout où ce lien apparaît (pages légales, Contact).
-export function BackHomeLink({ en = false }: { en?: boolean }) {
+// Lien "retour" coloré (26/12, revu avec Raphaël) : avant, une simple ligne
+// grise discrète ("une ligne morte") — maintenant une pastille colorée, dans
+// les mêmes tons que le reste du site (cyan/violet), réutilisée PARTOUT où
+// ce type de lien apparaît (pages légales, Contact, connexion, inscription,
+// mot de passe oublié, sécuriser le compte) — jamais plus de version grise.
+export function BackHomeLink({ en = false, href = "/", label }: { en?: boolean; href?: string; label?: string }) {
   return (
     <Link
-      href="/"
+      href={href}
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -32,7 +33,7 @@ export function BackHomeLink({ en = false }: { en?: boolean }) {
       }}
     >
       <span aria-hidden>←</span>
-      {en ? "Back to home" : "Retour à l'accueil"}
+      {label ?? (en ? "Back to home" : "Retour à l'accueil")}
     </Link>
   );
 }
