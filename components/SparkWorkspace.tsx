@@ -55,6 +55,15 @@ const NAV_ITEMS = [
   { label: "Actus & règles", href: "/dashboard/actus" },
   { label: "Spark", href: "/dashboard/ai" },
 ];
+const NAV_ITEMS_EN = [
+  { label: "Project map", href: "/dashboard" },
+  { label: "Actions", href: "/dashboard/quests" },
+  { label: "Analysis", href: "/dashboard/analyse" },
+  { label: "Competition", href: "/dashboard/concurrence" },
+  { label: "Business plan", href: "/dashboard/plan" },
+  { label: "News & rules", href: "/dashboard/actus" },
+  { label: "Spark", href: "/dashboard/ai" },
+];
 
 // --- Icônes fines (style Apple), pas d'émojis ---
 const I = {
@@ -219,9 +228,9 @@ function Icon({ d, size = 16 }: { d: React.ReactNode; size?: number }) {
 function modeInfo(m: SparkMode) {
   return SPARK_CHAT_MODES.find((x) => x.id === m) ?? SPARK_CHAT_MODES[1];
 }
-function Meter({ value }: { value: 1 | 2 | 3 }) {
+function Meter({ value, en }: { value: 1 | 2 | 3; en?: boolean }) {
   return (
-    <span className="sw-meter" aria-label={`${value} sur 3`}>
+    <span className="sw-meter" aria-label={en ? `${value} out of 3` : `${value} sur 3`}>
       {[1, 2, 3].map((n) => (
         <i key={n} className={n <= value ? "on" : ""} />
       ))}
@@ -229,10 +238,17 @@ function Meter({ value }: { value: 1 | 2 | 3 }) {
   );
 }
 
-function dateGroup(iso: string): string {
+function dateGroup(iso: string, en?: boolean): string {
   const d = new Date(iso);
   const now = new Date();
   const days = Math.floor((now.getTime() - d.getTime()) / 86400000);
+  if (en) {
+    if (d.toDateString() === now.toDateString()) return "Today";
+    if (days < 2) return "Yesterday";
+    if (days < 7) return `${days} days ago`;
+    if (days < 30) return `${Math.round(days / 7)} week${Math.round(days / 7) > 1 ? "s" : ""} ago`;
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  }
   if (d.toDateString() === now.toDateString()) return "Aujourd'hui";
   if (days < 2) return "Hier";
   if (days < 7) return `Il y a ${days} jours`;
@@ -641,11 +657,11 @@ export function SparkWorkspace({
     e.target.value = "";
     if (!file) return;
     if (!ACCEPTED.includes(file.type)) {
-      flash("Spark lit les photos (JPG, PNG, WebP, GIF).");
+      flash(tr("Spark lit les photos (JPG, PNG, WebP, GIF).", "Spark reads photos (JPG, PNG, WebP, GIF)."));
       return;
     }
     if (file.size > 5_500_000) {
-      flash("Photo trop lourde (5 Mo maximum).");
+      flash(tr("Photo trop lourde (5 Mo maximum).", "Photo too large (5 MB max)."));
       return;
     }
     const reader = new FileReader();
@@ -677,7 +693,7 @@ export function SparkWorkspace({
       setLinkUrl(null);
       setStepLabel(null);
     }
-    const shown = text || "(photo jointe)";
+    const shown = text || tr("(photo jointe)", "(attached photo)");
     setMessages((m) => {
       if (opts?.retry) return m.length && m[m.length - 1].role === "assistant" ? m.slice(0, -1) : m;
       return [...m, { role: "user", text: shown, imagePreview: sentAttachment?.previewUrl }];
@@ -692,7 +708,7 @@ export function SparkWorkspace({
         body: JSON.stringify({
           ideaId,
           conversationId: activeId ?? undefined,
-          message: text || "Regarde cette photo et aide-moi.",
+          message: text || tr("Regarde cette photo et aide-moi.", "Look at this photo and help me."),
           mode,
           style,
           deep: canDeep && deep && mode !== "rapide" ? true : undefined,
@@ -707,7 +723,7 @@ export function SparkWorkspace({
       data = await res.json().catch(() => ({}));
       ok = res.ok;
     } catch {
-      data = { error: "Connexion perdue. Vérifie internet et réessaie." };
+      data = { error: tr("Connexion perdue. Vérifie internet et réessaie.", "Connection lost. Check your internet and try again.") };
     }
     setBusy(false);
     // L'utilisateur a changé de conversation pendant la réponse : on ne
@@ -719,7 +735,7 @@ export function SparkWorkspace({
       return;
     }
     if (!ok) {
-      setError(data?.error ?? "Spark n'a pas pu répondre, réessaie.");
+      setError(data?.error ?? tr("Spark n'a pas pu répondre, réessaie.", "Spark couldn't reply, try again."));
       if (data?.conversationId) {
         // Message enregistré mais pas de réponse : « Réessayer » apparaît.
         if (!sentFor) {
@@ -740,7 +756,7 @@ export function SparkWorkspace({
     if (!activeId && data.conversationId) {
       setActiveId(data.conversationId);
       setConvs((c) => [
-        { id: data.conversationId, title: data.conversationTitle ?? "Nouvelle conversation", updatedAt: new Date().toISOString(), pinned: false, archived: false, folderId: null, shared: false },
+        { id: data.conversationId, title: data.conversationTitle ?? tr("Nouvelle conversation", "New conversation"), updatedAt: new Date().toISOString(), pinned: false, archived: false, folderId: null, shared: false },
         ...c,
       ]);
     } else if (activeId) {
@@ -766,9 +782,9 @@ export function SparkWorkspace({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
-    const data = res ? await res.json().catch(() => ({})) : { error: "Connexion perdue." };
+    const data = res ? await res.json().catch(() => ({})) : { error: tr("Connexion perdue.", "Connection lost.") };
     if (!res || !res.ok) {
-      flash(data.error ?? "Action impossible, réessaie.");
+      flash(data.error ?? tr("Action impossible, réessaie.", "Action not possible, try again."));
       return null;
     }
     return data;
@@ -779,9 +795,9 @@ export function SparkWorkspace({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ideaId, ...body }),
     }).catch(() => null);
-    const data = res ? await res.json().catch(() => ({})) : { error: "Connexion perdue." };
+    const data = res ? await res.json().catch(() => ({})) : { error: tr("Connexion perdue.", "Connection lost.") };
     if (!res || !res.ok) {
-      flash(data.error ?? "Action impossible, réessaie.");
+      flash(data.error ?? tr("Action impossible, réessaie.", "Action not possible, try again."));
       return null;
     }
     return data;
@@ -793,11 +809,11 @@ export function SparkWorkspace({
   function renameConv(c: WorkspaceConversation) {
     closeMenus();
     setPrompt({
-      title: "Renommer la conversation",
-      label: "Nouveau titre",
+      title: tr("Renommer la conversation", "Rename the conversation"),
+      label: tr("Nouveau titre", "New title"),
       value: c.title,
       max: 80,
-      goLabel: "Renommer",
+      goLabel: tr("Renommer", "Rename"),
       onGo: async (v) => {
         if (await convAction({ action: "rename", id: c.id, title: v })) patchConv(c.id, { title: v });
       },
@@ -808,19 +824,19 @@ export function SparkWorkspace({
     const d = await convAction({ action: "duplicate", id: c.id });
     if (d?.conversation) {
       setConvs((list) => [{ ...d.conversation, pinned: false, archived: false, folderId: null, shared: false }, ...list]);
-      flash("Conversation dupliquée");
+      flash(tr("Conversation dupliquée", "Conversation duplicated"));
     }
   }
   async function pinConv(c: WorkspaceConversation) {
     closeMenus();
-    if (!rights.pin && !c.pinned) return flash("Épingler est inclus dès le forfait Pro.");
+    if (!rights.pin && !c.pinned) return flash(tr("Épingler est inclus dès le forfait Pro.", "Pinning is included from the Pro plan."));
     if (await convAction({ action: "pin", id: c.id, value: !c.pinned })) patchConv(c.id, { pinned: !c.pinned });
   }
   async function archiveConv(c: WorkspaceConversation) {
     closeMenus();
     if (await convAction({ action: "archive", id: c.id, value: !c.archived })) {
       patchConv(c.id, { archived: !c.archived });
-      flash(c.archived ? "Conversation restaurée" : "Conversation archivée");
+      flash(c.archived ? tr("Conversation restaurée", "Conversation restored") : tr("Conversation archivée", "Conversation archived"));
       if (!c.archived && c.id === activeId) newConversation();
     }
   }
@@ -829,20 +845,24 @@ export function SparkWorkspace({
     if (await convAction({ action: "move", id: c.id, folderId })) {
       patchConv(c.id, { folderId });
       if (folderId) setOpenFolders((o) => ({ ...o, [folderId]: true }));
-      flash(folderId ? `Déplacée dans « ${folders.find((f) => f.id === folderId)?.name ?? "dossier"} »` : "Retirée du dossier");
+      flash(
+        folderId
+          ? tr(`Déplacée dans « ${folders.find((f) => f.id === folderId)?.name ?? "dossier"} »`, `Moved to "${folders.find((f) => f.id === folderId)?.name ?? "folder"}"`)
+          : tr("Retirée du dossier", "Removed from the folder")
+      );
     }
   }
   function deleteConv(c: WorkspaceConversation) {
     closeMenus();
     setConfirm({
-      title: "Supprimer cette conversation ?",
-      text: `« ${c.title} » sera supprimée. Tu ne pourras pas la récupérer.`,
-      goLabel: "Supprimer",
+      title: tr("Supprimer cette conversation ?", "Delete this conversation?"),
+      text: tr(`« ${c.title} » sera supprimée. Tu ne pourras pas la récupérer.`, `"${c.title}" will be deleted. You won't be able to get it back.`),
+      goLabel: tr("Supprimer", "Delete"),
       onGo: async () => {
         if (await convAction({ action: "delete", ids: [c.id] })) {
           setConvs((list) => list.filter((x) => x.id !== c.id));
           if (c.id === activeId) newConversation();
-          flash("Conversation supprimée");
+          flash(tr("Conversation supprimée", "Conversation deleted"));
         }
       },
     });
@@ -855,14 +875,14 @@ export function SparkWorkspace({
   }
   async function exportConv(c: WorkspaceConversation) {
     closeMenus();
-    if (!rights.exportConv) return flash("Exporter est inclus dès le forfait Pro.");
+    if (!rights.exportConv) return flash(tr("Exporter est inclus dès le forfait Pro.", "Exporting is included from the Pro plan."));
     const msgs = await fetchMessages(c.id);
-    const body = msgs.map((m) => `### ${m.role === "user" ? firstName || "Moi" : "Spark"}\n\n${m.text}`).join("\n\n---\n\n");
-    downloadText(`${safeFileName(c.title)}.md`, `# ${c.title}\n\nProjet : ${projectTitle}\n\n${body}\n`);
+    const body = msgs.map((m) => `### ${m.role === "user" ? firstName || tr("Moi", "Me") : "Spark"}\n\n${m.text}`).join("\n\n---\n\n");
+    downloadText(`${safeFileName(c.title)}.md`, tr(`# ${c.title}\n\nProjet : ${projectTitle}\n\n${body}\n`, `# ${c.title}\n\nProject: ${projectTitle}\n\n${body}\n`));
   }
   function summarizeConv(c: WorkspaceConversation) {
     closeMenus();
-    if (!rights.summarize) return flash("Résumer est inclus dès le forfait Pro.");
+    if (!rights.summarize) return flash(tr("Résumer est inclus dès le forfait Pro.", "Summarizing is included from the Pro plan."));
     if (c.id !== activeId) openConversation(c.id);
     // Envoyé une fois la conversation chargée (voir l'effet plus bas).
     setPendingSummary(c.id);
@@ -870,13 +890,13 @@ export function SparkWorkspace({
   useEffect(() => {
     if (pendingSummary && pendingSummary === activeId && loadedFor === activeId && !msgsLoading && !busy) {
       setPendingSummary(null);
-      send({ text: "Résume cette conversation en points clés, puis dis-moi la prochaine action concrète.", bare: true });
+      send({ text: tr("Résume cette conversation en points clés, puis dis-moi la prochaine action concrète.", "Summarize this conversation in key points, then tell me the next concrete action."), bare: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingSummary, activeId, loadedFor, msgsLoading, busy]);
   async function openShare(c: WorkspaceConversation) {
     closeMenus();
-    if (!rights.share) return flash("Partager est inclus dès le forfait Pro.");
+    if (!rights.share) return flash(tr("Partager est inclus dès le forfait Pro.", "Sharing is included from the Pro plan."));
     const d = await convAction({ action: "share", id: c.id, value: true });
     if (d) {
       if (c.id !== activeId) openConversation(c.id);
@@ -892,21 +912,25 @@ export function SparkWorkspace({
     if (await convAction({ action: "share", id: shareInfo.id, value: false })) {
       patchConv(shareInfo.id, { shared: false });
       setShareInfo({ id: shareInfo.id, token: null });
-      flash("Le lien ne marche plus");
+      flash(tr("Le lien ne marche plus", "The link no longer works"));
     }
   }
 
   function newFolder() {
     closeMenus();
     if (folders.length >= rights.maxFolders) {
-      return flash(tier < 2 ? `Ton forfait permet ${rights.maxFolders} dossiers. Plus de dossiers dès le forfait supérieur.` : `Tu as atteint ${rights.maxFolders} dossiers.`);
+      return flash(
+        tier < 2
+          ? tr(`Ton forfait permet ${rights.maxFolders} dossiers. Plus de dossiers dès le forfait supérieur.`, `Your plan allows ${rights.maxFolders} folders. More folders from the plan above.`)
+          : tr(`Tu as atteint ${rights.maxFolders} dossiers.`, `You've reached ${rights.maxFolders} folders.`)
+      );
     }
     setPrompt({
-      title: "Nouveau dossier",
-      label: "Nom du dossier",
+      title: tr("Nouveau dossier", "New folder"),
+      label: tr("Nom du dossier", "Folder name"),
       value: "",
       max: 40,
-      goLabel: "Créer",
+      goLabel: tr("Créer", "Create"),
       onGo: async (v) => {
         const d = await folderAction({ action: "create", name: v });
         if (d?.folder) {
@@ -919,11 +943,11 @@ export function SparkWorkspace({
   function renameFolder(f: WorkspaceFolder) {
     closeMenus();
     setPrompt({
-      title: "Renommer le dossier",
-      label: "Nom du dossier",
+      title: tr("Renommer le dossier", "Rename the folder"),
+      label: tr("Nom du dossier", "Folder name"),
       value: f.name,
       max: 40,
-      goLabel: "Renommer",
+      goLabel: tr("Renommer", "Rename"),
       onGo: async (v) => {
         if (await folderAction({ action: "rename", id: f.id, name: v })) setFolders((list) => list.map((x) => (x.id === f.id ? { ...x, name: v } : x)));
       },
@@ -932,9 +956,9 @@ export function SparkWorkspace({
   function deleteFolder(f: WorkspaceFolder) {
     closeMenus();
     setConfirm({
-      title: `Supprimer le dossier « ${f.name} » ?`,
-      text: "Ses conversations ne sont pas supprimées : elles reviennent dans ta liste.",
-      goLabel: "Supprimer le dossier",
+      title: tr(`Supprimer le dossier « ${f.name} » ?`, `Delete the folder "${f.name}"?`),
+      text: tr("Ses conversations ne sont pas supprimées : elles reviennent dans ta liste.", "Its conversations are not deleted: they go back into your list."),
+      goLabel: tr("Supprimer le dossier", "Delete the folder"),
       onGo: async () => {
         if (await folderAction({ action: "delete", id: f.id })) {
           setFolders((list) => list.filter((x) => x.id !== f.id));
@@ -945,21 +969,28 @@ export function SparkWorkspace({
   }
   function deleteAll() {
     setConfirm({
-      title: "Supprimer toutes tes conversations ?",
-      text: "Cette action est définitive :",
-      list: [
-        `les ${convs.length} conversations de ce projet seront effacées`,
-        "tes dossiers resteront, vides",
-        "ton plan, tes actions et ta concurrence ne sont pas touchés",
-      ],
+      title: tr("Supprimer toutes tes conversations ?", "Delete all your conversations?"),
+      text: tr("Cette action est définitive :", "This action is final:"),
+      list: tr(
+        [
+          `les ${convs.length} conversations de ce projet seront effacées`,
+          "tes dossiers resteront, vides",
+          "ton plan, tes actions et ta concurrence ne sont pas touchés",
+        ],
+        [
+          `the ${convs.length} conversations of this project will be erased`,
+          "your folders will remain, empty",
+          "your plan, actions and competition are not affected",
+        ]
+      ),
       typeWord: true,
-      goLabel: "Tout supprimer",
+      goLabel: tr("Tout supprimer", "Delete everything"),
       onGo: async () => {
         if (await convAction({ action: "deleteAll", ideaId, confirm: "SUPPRIMER" })) {
           setConvs([]);
           newConversation();
           setView("chat");
-          flash("Toutes les conversations sont supprimées");
+          flash(tr("Toutes les conversations sont supprimées", "All conversations are deleted"));
         }
       },
     });
@@ -968,9 +999,9 @@ export function SparkWorkspace({
     const ids = Object.keys(selected).filter((k) => selected[k]);
     if (!ids.length) return;
     setConfirm({
-      title: `Supprimer ${ids.length} conversation${ids.length > 1 ? "s" : ""} ?`,
-      text: "Tu ne pourras pas les récupérer.",
-      goLabel: "Supprimer",
+      title: tr(`Supprimer ${ids.length} conversation${ids.length > 1 ? "s" : ""} ?`, `Delete ${ids.length} conversation${ids.length > 1 ? "s" : ""}?`),
+      text: tr("Tu ne pourras pas les récupérer.", "You won't be able to get them back."),
+      goLabel: tr("Supprimer", "Delete"),
       onGo: async () => {
         if (await convAction({ action: "delete", ids })) {
           const gone = new Set(ids);
@@ -990,13 +1021,13 @@ export function SparkWorkspace({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ conversationId: activeId, useful, excerpt: messages[i]?.text ?? "" }),
     }).catch(() => undefined);
-    flash(useful ? "Merci, c'est noté" : "Merci, on va s'améliorer");
+    flash(useful ? tr("Merci, c'est noté", "Thanks, noted") : tr("Merci, on va s'améliorer", "Thanks, we'll improve"));
   }
   function copy(text: string) {
-    if (!navigator.clipboard) return flash("Copie impossible");
+    if (!navigator.clipboard) return flash(tr("Copie impossible", "Can't copy"));
     navigator.clipboard.writeText(plainText(text)).then(
-      () => flash("Copié"),
-      () => flash("Copie impossible")
+      () => flash(tr("Copié", "Copied")),
+      () => flash(tr("Copie impossible", "Can't copy"))
     );
   }
   async function shareAnswer(text: string) {
@@ -1022,7 +1053,7 @@ export function SparkWorkspace({
         <span className="sw-row-t">{c.title}</span>
         <button
           className="sw-row-dots"
-          aria-label="Plus d'actions"
+          aria-label={tr("Plus d'actions", "More actions")}
           onClick={(e) => {
             e.stopPropagation();
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1062,18 +1093,18 @@ export function SparkWorkspace({
       {navMode ? (
         <>
           <div className="sw-side-top">
-            <button className="sw-ib" onClick={() => setNavMode(false)} title="Revenir aux conversations">
+            <button className="sw-ib" onClick={() => setNavMode(false)} title={tr("Revenir aux conversations", "Back to conversations")}>
               <Icon d={I.back} />
             </button>
-            <span className="sw-brand">Menu</span>
+            <span className="sw-brand">{tr("Menu", "Menu")}</span>
           </div>
           <nav className="sw-nav">
             <Link href="/dashboard/ideas" prefetch={false} className="sw-nav-i">
-              Accueil
+              {tr("Accueil", "Home")}
             </Link>
             {navProjects && navProjects.length > 0 && (
               <>
-                <div className="sw-sec">Projets</div>
+                <div className="sw-sec">{tr("Projets", "Projects")}</div>
                 {navProjects.map((p) => (
                   <Link
                     key={p.id}
@@ -1089,10 +1120,10 @@ export function SparkWorkspace({
                     {p.hidden ? " · PIN" : ""}
                   </Link>
                 ))}
-                <div className="sw-sec">Ce projet</div>
+                <div className="sw-sec">{tr("Ce projet", "This project")}</div>
               </>
             )}
-            {NAV_ITEMS.filter((n) => n.href !== "/dashboard/ai").map((n) => (
+            {(en ? NAV_ITEMS_EN : NAV_ITEMS).filter((n) => n.href !== "/dashboard/ai").map((n) => (
               <Link key={n.href} href={`${n.href}${ideaQ}`} prefetch={false} className="sw-nav-i">
                 {n.label}
               </Link>
@@ -1101,19 +1132,19 @@ export function SparkWorkspace({
                 autres pages (23/12). Ici on y est déjà : retour aux discussions. */}
             {trial && (
               <Link href="/dashboard/bilan" prefetch={false} className="sw-nav-i">
-                Bilan et forfaits
+                {tr("Bilan et forfaits", "Summary and plans")}
               </Link>
             )}
             <button className="sw-spark-card" onClick={() => setNavMode(false)}>
               <BrandLogo size={44} />
               <span className="txt">
                 <b>Spark</b>
-                <small>Ton IA, elle connaît ton projet</small>
+                <small>{tr("Ton IA, elle connaît ton projet", "Your AI, it knows your project")}</small>
               </span>
               <span aria-hidden className="chev">›</span>
             </button>
             <Link href={`/dashboard/settings${ideaQ}`} prefetch={false} className="sw-nav-i muted">
-              Paramètres
+              {tr("Paramètres", "Settings")}
             </Link>
             <div className="sw-navacct">
               <AccountFooter settingsHref={`/dashboard/settings${ideaQ}`} />
@@ -1123,7 +1154,7 @@ export function SparkWorkspace({
       ) : (
         <>
           <div className="sw-side-top">
-            <button className="sw-ib" onClick={() => setNavMode(true)} title="Menu du site">
+            <button className="sw-ib" onClick={() => setNavMode(true)} title={tr("Menu du site", "Site menu")}>
               <Icon d={I.back} />
             </button>
             <span className="sw-brand" style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1131,7 +1162,7 @@ export function SparkWorkspace({
               Spark
             </span>
             <span className="sw-flex" />
-            <button className="sw-ib" onClick={toggleSide} title={isMobile ? "Fermer" : "Masquer la barre latérale (⌘B)"}>
+            <button className="sw-ib" onClick={toggleSide} title={isMobile ? tr("Fermer", "Close") : tr("Masquer la barre latérale (⌘B)", "Hide the sidebar (⌘B)")}>
               <Icon d={isMobile ? I.close : I.side} />
             </button>
           </div>
@@ -1142,12 +1173,12 @@ export function SparkWorkspace({
               <span className="sw-ni-plus">
                 <Icon d={I.plus} size={13} />
               </span>
-              Nouvelle conversation
+              {tr("Nouvelle conversation", "New conversation")}
               {!isMobile && <kbd>⌘⇧O</kbd>}
             </button>
             <label className="sw-search">
               <Icon d={I.search} size={14} />
-              <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher une conversation" />
+              <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Rechercher une conversation", "Search a conversation")} />
               {!isMobile && <kbd>⌘K</kbd>}
             </label>
             <button
@@ -1169,7 +1200,7 @@ export function SparkWorkspace({
               }}
             >
               <Icon d={I.doc} size={16} />
-              Documents
+              {tr("Documents", "Documents")}
             </button>
             <button className={`sw-ni${sideMenu?.kind === "plus" ? " on" : ""}`} onClick={(e) => {
                 e.stopPropagation();
@@ -1191,29 +1222,29 @@ export function SparkWorkspace({
 
           <div className="sw-list" ref={listRef} onScroll={syncListScroll}>
             {!listLoaded ? (
-              <div className="sw-empty-s">Chargement…</div>
+              <div className="sw-empty-s">{tr("Chargement…", "Loading…")}</div>
             ) : searching ? (
               <>
-                <div className="sw-sec">Résultats</div>
-                {searchResults.length === 0 ? <div className="sw-empty-s">Aucune conversation trouvée</div> : searchResults.map(renderRow)}
+                <div className="sw-sec">{tr("Résultats", "Results")}</div>
+                {searchResults.length === 0 ? <div className="sw-empty-s">{tr("Aucune conversation trouvée", "No conversation found")}</div> : searchResults.map(renderRow)}
               </>
             ) : (
               <>
                 {ready && pinned.length > 0 && (
                   <>
-                    <div className="sw-sec">Épinglées</div>
+                    <div className="sw-sec">{tr("Épinglées", "Pinned")}</div>
                     {pinned.map(renderRow)}
                   </>
                 )}
                 {ready && (
                   <>
                     <div className="sw-sec">
-                      Dossiers
-                      <button className="sw-sec-btn" onClick={newFolder} title="Nouveau dossier">
+                      {tr("Dossiers", "Folders")}
+                      <button className="sw-sec-btn" onClick={newFolder} title={tr("Nouveau dossier", "New folder")}>
                         <Icon d={I.plus} size={13} />
                       </button>
                     </div>
-                    {folders.length === 0 && <div className="sw-empty-s">Range tes conversations par thème.</div>}
+                    {folders.length === 0 && <div className="sw-empty-s">{tr("Range tes conversations par thème.", "Organize your conversations by topic.")}</div>}
                     {folders.map((f) => {
                       const inside = live.filter((c) => c.folderId === f.id);
                       const open = !!openFolders[f.id];
@@ -1228,7 +1259,7 @@ export function SparkWorkspace({
                             <span className="sw-count">{inside.length}</span>
                             <button
                               className="sw-row-dots"
-                              aria-label="Actions du dossier"
+                              aria-label={tr("Actions du dossier", "Folder actions")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1241,7 +1272,7 @@ export function SparkWorkspace({
                           </div>
                           {open && (
                             <div className="sw-inside">
-                              {inside.length === 0 ? <div className="sw-empty-s">Vide : utilise « ⋯ » puis « Déplacer ».</div> : inside.map(renderRow)}
+                              {inside.length === 0 ? <div className="sw-empty-s">{tr("Vide : utilise « ⋯ » puis « Déplacer ».", "Empty: use \"⋯\" then \"Move\".")}</div> : inside.map(renderRow)}
                             </div>
                           )}
                         </div>
@@ -1250,7 +1281,7 @@ export function SparkWorkspace({
                   </>
                 )}
                 <div className="sw-sec">
-                  Récentes
+                  {tr("Récentes", "Recent")}
                   <button className={`sw-sec-btn${sideMenu?.kind === "sort" ? " on" : ""}`} title={tr("Trier et afficher", "Sort and show")} onClick={(e) => {
                 e.stopPropagation();
                 const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1264,7 +1295,7 @@ export function SparkWorkspace({
                     <Icon d={I.sort} size={14} />
                   </button>
                 </div>
-                {recent.length === 0 && <div className="sw-empty-s">Pas encore de conversation.</div>}
+                {recent.length === 0 && <div className="sw-empty-s">{tr("Pas encore de conversation.", "No conversation yet.")}</div>}
                 {recent.map(renderRow)}
                 {convs.length > 0 && (
                   <button
@@ -1311,13 +1342,13 @@ export function SparkWorkspace({
       <main className="sw-main">
         <header className="sw-head">
           {(!showSide || isMobile) && (
-            <button className="sw-ib" onClick={(e) => (e.stopPropagation(), toggleSide())} title="Afficher les conversations (⌘B)">
+            <button className="sw-ib" onClick={(e) => (e.stopPropagation(), toggleSide())} title={tr("Afficher les conversations (⌘B)", "Show conversations (⌘B)")}>
               <Icon d={isMobile ? I.menu : I.side} />
             </button>
           )}
           <div className="sw-title">
-            {view === "all" ? "Toutes tes conversations" : view === "docs" ? "Documents" : active ? active.title : "Nouvelle conversation"}
-            {view === "chat" && activeFolder && <span> dans « {activeFolder.name} »</span>}
+            {view === "all" ? tr("Toutes tes conversations", "All your conversations") : view === "docs" ? tr("Documents", "Documents") : active ? active.title : tr("Nouvelle conversation", "New conversation")}
+            {view === "chat" && activeFolder && <span> {tr(`dans « ${activeFolder.name} »`, `in "${activeFolder.name}"`)}</span>}
           </div>
           <span className="sw-flex" />
           {view === "chat" && lastResearch >= 0 && rpFor === null && (
@@ -1331,7 +1362,7 @@ export function SparkWorkspace({
               className="sw-tbtn"
               onClick={(e) => {
                 e.stopPropagation();
-                if (!rights.share) return flash("Partager est inclus dès le forfait Pro.");
+                if (!rights.share) return flash(tr("Partager est inclus dès le forfait Pro.", "Sharing is included from the Pro plan."));
                 openShare(active);
               }}
             >
@@ -1348,7 +1379,7 @@ export function SparkWorkspace({
               <div className="sw-all-tools">
                 <label className="sw-search big">
                   <Icon d={I.search} size={14} />
-                  <input value={allSearch} onChange={(e) => setAllSearch(e.target.value)} placeholder="Rechercher dans toutes tes conversations" />
+                  <input value={allSearch} onChange={(e) => setAllSearch(e.target.value)} placeholder={tr("Rechercher dans toutes tes conversations", "Search all your conversations")} />
                 </label>
                 <button
                   className="sw-btn"
@@ -1357,15 +1388,15 @@ export function SparkWorkspace({
                     setSelected({});
                   }}
                 >
-                  {selecting ? "Annuler" : "Sélectionner"}
+                  {selecting ? tr("Annuler", "Cancel") : tr("Sélectionner", "Select")}
                 </button>
               </div>
               <div className="sw-chips">
                 {[
-                  { id: "all", label: "Toutes" },
-                  ...(ready && rights.pin ? [{ id: "pinned", label: "Épinglées" }] : []),
+                  { id: "all", label: tr("Toutes", "All") },
+                  ...(ready && rights.pin ? [{ id: "pinned", label: tr("Épinglées", "Pinned") }] : []),
                   ...folders.map((f) => ({ id: `f:${f.id}`, label: f.name })),
-                  ...(ready ? [{ id: "archived", label: "Archivées" }] : []),
+                  ...(ready ? [{ id: "archived", label: tr("Archivées", "Archived") }] : []),
                 ].map((ch) => (
                   <button key={ch.id} className={allFilter === ch.id ? "on" : ""} onClick={() => setAllFilter(ch.id)}>
                     {ch.label}
@@ -1387,14 +1418,14 @@ export function SparkWorkspace({
               </div>
               {selecting && (
                 <div className="sw-selbar">
-                  <span>{Object.values(selected).filter(Boolean).length} sélectionnée(s)</span>
+                  <span>{tr(`${Object.values(selected).filter(Boolean).length} sélectionnée(s)`, `${Object.values(selected).filter(Boolean).length} selected`)}</span>
                   <button className="sw-btn danger" onClick={deleteSelected}>
-                    Supprimer
+                    {tr("Supprimer", "Delete")}
                   </button>
                 </div>
               )}
               <div className="sw-all-list">
-                {allList.length === 0 && <div className="sw-empty-s pad">Aucune conversation ici.</div>}
+                {allList.length === 0 && <div className="sw-empty-s pad">{tr("Aucune conversation ici.", "No conversation here.")}</div>}
                 {allList.map((c) => (
                   <div
                     key={c.id}
@@ -1405,9 +1436,9 @@ export function SparkWorkspace({
                     <div className="sw-arow-t">
                       <b>{c.title}</b>
                       <span>
-                        {c.pinned ? "Épinglée · " : ""}
-                        {c.folderId ? `Dans « ${folders.find((f) => f.id === c.folderId)?.name ?? "dossier"} » · ` : ""}
-                        {c.archived ? "Archivée, clique pour la restaurer" : dateGroup(c.updatedAt)}
+                        {c.pinned ? tr("Épinglée · ", "Pinned · ") : ""}
+                        {c.folderId ? tr(`Dans « ${folders.find((f) => f.id === c.folderId)?.name ?? "dossier"} » · `, `In "${folders.find((f) => f.id === c.folderId)?.name ?? "folder"}" · `) : ""}
+                        {c.archived ? tr("Archivée, clique pour la restaurer", "Archived, click to restore") : dateGroup(c.updatedAt, en)}
                       </span>
                     </div>
                     {!selecting && (
@@ -1427,15 +1458,16 @@ export function SparkWorkspace({
               </div>
               {rights.keepConversations !== null && (
                 <p className="sw-note">
-                  Ton forfait garde tes {rights.keepConversations} dernières conversations. Au-delà, celles que tu n&apos;as pas ouvertes depuis 4 mois
-                  sont effacées. Range une conversation dans un dossier{rights.pin ? " ou épingle-la" : ""} pour la garder pour toujours.
+                  {en
+                    ? `Your plan keeps your last ${rights.keepConversations} conversations. Beyond that, ones you haven't opened in 4 months are erased. Put a conversation in a folder${rights.pin ? " or pin it" : ""} to keep it forever.`
+                    : `Ton forfait garde tes ${rights.keepConversations} dernières conversations. Au-delà, celles que tu n'as pas ouvertes depuis 4 mois sont effacées. Range une conversation dans un dossier${rights.pin ? " ou épingle-la" : ""} pour la garder pour toujours.`}
                 </p>
               )}
               {convs.length > 0 && (
                 <div className="sw-danger-zone">
-                  <span>Effacer toutes les conversations de ce projet</span>
+                  <span>{tr("Effacer toutes les conversations de ce projet", "Erase all conversations of this project")}</span>
                   <button className="sw-btn danger" onClick={deleteAll}>
-                    Tout supprimer
+                    {tr("Tout supprimer", "Delete everything")}
                   </button>
                 </div>
               )}
@@ -1474,40 +1506,48 @@ export function SparkWorkspace({
             <div className="sw-thread" ref={threadRef}>
               <div className="sw-thread-in">
                 {msgsLoading && messages.length === 0 ? (
-                  <div className="sw-empty-s pad">Chargement de la conversation…</div>
+                  <div className="sw-empty-s pad">{tr("Chargement de la conversation…", "Loading the conversation…")}</div>
                 ) : messages.length === 0 ? (
                   <div className="sw-hello">
                     <BrandLogo size={72} style={{ margin: "0 auto 16px" }} />
                     <h1>
                       {firstName ? (
                         <>
-                          Bonjour{" "}
+                          {tr("Bonjour", "Hello")}{" "}
                           <span className={greetName.className || undefined} style={greetName.vars as CSSProperties}>
                             {firstName}
                           </span>
-                          , on avance ?
+                          {tr(", on avance ?", ", shall we move forward?")}
                         </>
                       ) : (
-                        "On avance sur ton projet ?"
+                        tr("On avance sur ton projet ?", "Shall we move forward on your project?")
                       )}
                     </h1>
-                    <p>Spark connaît ton projet « {projectTitle} », ton plan, tes actions et les chiffres de ton marché.</p>
+                    <p>{tr(`Spark connaît ton projet « ${projectTitle} », ton plan, tes actions et les chiffres de ton marché.`, `Spark knows your project "${projectTitle}", your plan, your actions and your market figures.`)}</p>
                     {/* 25/12 : 4 petits rectangles, comme Claude. Les 3 phrases d'origine
                         sont gardées ; la 4e lance une recherche sur le web (Élite). */}
                     <div className="sw-cards">
-                      {[
-                        { ic: I.flag, k: "Prochaine étape", text: "Quelle est ma prochaine étape la plus importante ?" },
-                        { ic: I.euro, k: "Rentabilité", text: "Combien de clients par jour il me faut pour être rentable ?" },
-                        { ic: I.shield, k: "Risques", text: "Qu'est-ce qui pourrait faire échouer mon projet ?" },
-                        { ic: I.globe, k: "Recherche sur le web", text: "Trouve les aides et les financements pour mon projet", web: true },
-                      ].map((c) => (
+                      {(en
+                        ? [
+                            { ic: I.flag, k: "Next step", text: "What is my most important next step?" },
+                            { ic: I.euro, k: "Profitability", text: "How many clients a day do I need to be profitable?" },
+                            { ic: I.shield, k: "Risks", text: "What could make my project fail?" },
+                            { ic: I.globe, k: "Web search", text: "Find the grants and funding for my project", web: true },
+                          ]
+                        : [
+                            { ic: I.flag, k: "Prochaine étape", text: "Quelle est ma prochaine étape la plus importante ?" },
+                            { ic: I.euro, k: "Rentabilité", text: "Combien de clients par jour il me faut pour être rentable ?" },
+                            { ic: I.shield, k: "Risques", text: "Qu'est-ce qui pourrait faire échouer mon projet ?" },
+                            { ic: I.globe, k: "Recherche sur le web", text: "Trouve les aides et les financements pour mon projet", web: true },
+                          ]
+                      ).map((c) => (
                         <button
                           key={c.k}
                           className={`sw-card${c.web && !canWeb ? " locked" : ""}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (!c.web) return send({ text: c.text });
-                            if (!canWeb) return flash("La recherche sur le web est incluse dès le forfait Élite.");
+                            if (!canWeb) return flash(tr("La recherche sur le web est incluse dès le forfait Élite.", "Web search is included from the Élite plan."));
                             // La recherche se fait avec Opus 5.5 (ou Fable 5.2).
                             if (!sparkModeSearchesWeb(mode)) {
                               setMode("puissant");
@@ -1543,13 +1583,13 @@ export function SparkWorkspace({
                     m.role === "user" ? (
                       <div key={i} className="sw-msg user">
                         <div className="sw-bubble">
-                          {m.imagePreview && <img src={m.imagePreview} alt="Photo jointe" />}
+                          {m.imagePreview && <img src={m.imagePreview} alt={tr("Photo jointe", "Attached photo")} />}
                           {m.text}
                         </div>
                         <div className="sw-acts">
                           <button onClick={(e) => (e.stopPropagation(), copy(m.text))}>
                             <Icon d={I.copy} size={13} />
-                            Copier
+                            {tr("Copier", "Copy")}
                           </button>
                           <button
                             onClick={(e) => {
@@ -1559,7 +1599,7 @@ export function SparkWorkspace({
                             }}
                           >
                             <Icon d={I.edit} size={13} />
-                            Modifier
+                            {tr("Modifier", "Edit")}
                           </button>
                         </div>
                       </div>
@@ -1581,30 +1621,30 @@ export function SparkWorkspace({
                           <div className="sw-acts">
                             <button onClick={(e) => (e.stopPropagation(), copy(m.text))}>
                               <Icon d={I.copy} size={13} />
-                              Copier
+                              {tr("Copier", "Copy")}
                             </button>
                             {i === lastAssistant && i > 0 && messages[i - 1].role === "user" && (
                               <button
-                                title="Nouvelle réponse"
+                                title={tr("Nouvelle réponse", "New reply")}
                                 onClick={(e) => (e.stopPropagation(), send({ text: messages[i - 1].text, retry: true }))}
                                 disabled={busy}
                               >
                                 <Icon d={I.retry} size={13} />
-                                Réessayer
+                                {tr("Réessayer", "Retry")}
                               </button>
                             )}
                             <button onClick={(e) => (e.stopPropagation(), downloadText(`spark-${safeFileName(projectTitle)}.md`, m.text))}>
                               <Icon d={I.download} size={13} />
-                              Télécharger
+                              {tr("Télécharger", "Download")}
                             </button>
                             <button onClick={(e) => (e.stopPropagation(), shareAnswer(m.text))}>
                               <Icon d={I.share} size={13} />
-                              Partager
+                              {tr("Partager", "Share")}
                             </button>
-                            <button className={`thumb${rated[i] === "up" ? " on" : ""}`} title="Utile" onClick={(e) => (e.stopPropagation(), rate(i, true))}>
+                            <button className={`thumb${rated[i] === "up" ? " on" : ""}`} title={tr("Utile", "Useful")} onClick={(e) => (e.stopPropagation(), rate(i, true))}>
                               <Icon d={I.up} size={13} />
                             </button>
-                            <button className={`thumb${rated[i] === "down" ? " on" : ""}`} title="Pas utile" onClick={(e) => (e.stopPropagation(), rate(i, false))}>
+                            <button className={`thumb${rated[i] === "down" ? " on" : ""}`} title={tr("Pas utile", "Not useful")} onClick={(e) => (e.stopPropagation(), rate(i, false))}>
                               <Icon d={I.down} size={13} />
                             </button>
                             {m.mode && <span className="sw-meta">{modeInfo(m.mode).name}</span>}
@@ -1638,18 +1678,18 @@ export function SparkWorkspace({
                     {error}
                     {/tokens en plus/.test(error) ? (
                       <Link href={`/dashboard/settings${ideaQ}&section=usage`} prefetch={false}>
-                        Prendre des tokens en plus →
+                        {tr("Prendre des tokens en plus →", "Get more tokens →")}
                       </Link>
                     ) : /forfait|Limite|Choose a plan/.test(error) ? (
                       <Link href="/pricing" prefetch={false}>
-                        Voir les forfaits →
+                        {tr("Voir les forfaits →", "See the plans →")}
                       </Link>
                     ) : (
                       messages.length > 0 &&
                       messages[messages.length - 1].role === "user" &&
                       activeId && (
                         <button className="sw-btn small" onClick={(e) => (e.stopPropagation(), send({ text: messages[messages.length - 1].text, retry: true }))}>
-                          Réessayer
+                          {tr("Réessayer", "Retry")}
                         </button>
                       )
                     )}
@@ -1688,8 +1728,8 @@ export function SparkWorkspace({
                     {attachment && (
                       <span className="sw-pill">
                         <img src={attachment.previewUrl} alt="" />
-                        Photo
-                        <button onClick={() => setAttachment(null)} aria-label="Retirer">
+                        {tr("Photo", "Photo")}
+                        <button onClick={() => setAttachment(null)} aria-label={tr("Retirer", "Remove")}>
                           <Icon d={I.close} size={11} />
                         </button>
                       </span>
@@ -1698,7 +1738,7 @@ export function SparkWorkspace({
                       <span className="sw-pill">
                         <Icon d={I.link} size={12} />
                         {linkUrl.replace(/^https?:\/\//, "").slice(0, 40)}
-                        <button onClick={() => setLinkUrl(null)} aria-label="Retirer">
+                        <button onClick={() => setLinkUrl(null)} aria-label={tr("Retirer", "Remove")}>
                           <Icon d={I.close} size={11} />
                         </button>
                       </span>
@@ -1707,7 +1747,7 @@ export function SparkWorkspace({
                       <span className="sw-pill">
                         <Icon d={I.step} size={12} />
                         {stepLabel.slice(0, 40)}
-                        <button onClick={() => setStepLabel(null)} aria-label="Retirer">
+                        <button onClick={() => setStepLabel(null)} aria-label={tr("Retirer", "Remove")}>
                           <Icon d={I.close} size={11} />
                         </button>
                       </span>
@@ -1726,12 +1766,16 @@ export function SparkWorkspace({
                   }}
                   rows={1}
                   maxLength={8000}
-                  placeholder={isMobile ? "Écris à Spark…" : "Écris à Spark… (Entrée pour envoyer, Maj + Entrée pour aller à la ligne)"}
+                  placeholder={
+                    isMobile
+                      ? tr("Écris à Spark…", "Write to Spark…")
+                      : tr("Écris à Spark… (Entrée pour envoyer, Maj + Entrée pour aller à la ligne)", "Write to Spark… (Enter to send, Shift + Enter for a new line)")
+                  }
                 />
                 <div className="sw-bar">
                   <button
                     className={`sw-plus${plusOpen ? " open" : ""}`}
-                    aria-label="Ajouter"
+                    aria-label={tr("Ajouter", "Add")}
                     onClick={() => {
                       setDots(null);
                       setPanel(null);
@@ -1749,14 +1793,14 @@ export function SparkWorkspace({
                     }}
                   >
                     <Icon d={I.plug} size={13} />
-                    Connecteurs · {connectorCount}
+                    {tr("Connecteurs", "Connectors")} · {connectorCount}
                   </button>
                   <button
                     className={`sw-chip${canWeb && web ? "" : " off"}`}
                     title={tr("Recherche sur le web", "Web search")}
                     aria-pressed={canWeb && web}
                     onClick={() => {
-                      if (!canWeb) return flash("La recherche sur le web est incluse dès le forfait Élite.");
+                      if (!canWeb) return flash(tr("La recherche sur le web est incluse dès le forfait Élite.", "Web search is included from the Élite plan."));
                       const v = !web;
                       setWeb(v);
                       save(LS.web, v ? "1" : "0");
@@ -1764,7 +1808,7 @@ export function SparkWorkspace({
                       if (v && !sparkModeSearchesWeb(mode)) {
                         setMode("puissant");
                         save(LS.mode, "puissant");
-                        flash("Recherche sur le web avec Claude Opus 5.5");
+                        flash(tr("Recherche sur le web avec Claude Opus 5.5", "Web search with Claude Opus 5.5"));
                       }
                     }}
                   >
@@ -1780,7 +1824,7 @@ export function SparkWorkspace({
                       setPanel(null);
                       setModelOpen((o) => !o);
                     }}
-                    title="Choisir le modèle"
+                    title={tr("Choisir le modèle", "Choose the model")}
                     aria-expanded={modelOpen}
                   >
                     {modeInfo(mode).name.replace("Claude ", "")}
@@ -1788,11 +1832,11 @@ export function SparkWorkspace({
                     <Icon d={I.chevD} size={12} />
                   </button>
                   {canDictate && (
-                    <button className={`sw-ib${recording ? " rec" : ""}`} onClick={toggleDictation} title={recording ? "Arrêter la dictée" : "Dicter"}>
+                    <button className={`sw-ib${recording ? " rec" : ""}`} onClick={toggleDictation} title={recording ? tr("Arrêter la dictée", "Stop dictation") : tr("Dicter", "Dictate")}>
                       <Icon d={recording ? I.stop : I.mic} />
                     </button>
                   )}
-                  <button className="sw-send" disabled={busy || (!input.trim() && !attachment)} onClick={() => send()} title="Envoyer (Entrée)">
+                  <button className="sw-send" disabled={busy || (!input.trim() && !attachment)} onClick={() => send()} title={tr("Envoyer (Entrée)", "Send (Enter)")}>
                     <Icon d={I.send} />
                   </button>
                 </div>
@@ -1802,65 +1846,65 @@ export function SparkWorkspace({
                     <button className="sw-mi" onClick={() => (closeMenus(), fileRef.current?.click())}>
                       <Icon d={I.photo} />
                       <span className="txt">
-                        Ajouter une photo<small>Devis, local, facture, capture d&apos;écran</small>
+                        {tr("Ajouter une photo", "Add a photo")}<small>{tr("Devis, local, facture, capture d'écran", "Quote, premises, invoice, screenshot")}</small>
                       </span>
                     </button>
                     {canCamera && (
                       <button className="sw-mi" onClick={() => (closeMenus(), cameraRef.current?.click())}>
                         <Icon d={I.camera} />
-                        <span className="txt">Prendre une photo</span>
+                        <span className="txt">{tr("Prendre une photo", "Take a photo")}</span>
                       </button>
                     )}
-                    <button className="sw-mi" onClick={() => (rights.readLink ? setPanel(panel === "link" ? null : "link") : flash("Ajouter un lien est inclus dès le forfait Pro."))}>
+                    <button className="sw-mi" onClick={() => (rights.readLink ? setPanel(panel === "link" ? null : "link") : flash(tr("Ajouter un lien est inclus dès le forfait Pro.", "Adding a link is included from the Pro plan.")))}>
                       <Icon d={I.link} />
                       <span className="txt">
-                        Ajouter un lien<small>Spark lit la page : annonce, article, site</small>
+                        {tr("Ajouter un lien", "Add a link")}<small>{tr("Spark lit la page : annonce, article, site", "Spark reads the page: listing, article, site")}</small>
                       </span>
                       {rights.readLink ? <Icon d={I.chevR} size={12} /> : <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
                     </button>
                     <button className="sw-mi" onClick={() => setPanel(panel === "step" ? null : "step")} disabled={steps.length === 0}>
                       <Icon d={I.step} />
                       <span className="txt">
-                        Parler d&apos;une étape de mon plan<small>Spark se concentre sur cette étape</small>
+                        {tr("Parler d'une étape de mon plan", "Talk about a step of my plan")}<small>{tr("Spark se concentre sur cette étape", "Spark focuses on this step")}</small>
                       </span>
                       <Icon d={I.chevR} size={12} />
                     </button>
                     <div className="sw-sep" />
                     <button className="sw-mi" onClick={() => setPanel(panel === "model" ? null : "model")}>
                       <Icon d={I.spark} />
-                      <span className="txt">Modèle</span>
+                      <span className="txt">{tr("Modèle", "Model")}</span>
                       <span className="sw-r">{modeInfo(mode).name.replace("Claude ", "")}</span>
                       <Icon d={I.chevR} size={12} />
                     </button>
                     <button className="sw-mi" onClick={() => setPanel(panel === "conn" ? null : "conn")}>
                       <Icon d={I.plug} />
-                      <span className="txt">Connecteurs</span>
-                      <span className="sw-r">{connectorCount} actif{connectorCount > 1 ? "s" : ""}</span>
+                      <span className="txt">{tr("Connecteurs", "Connectors")}</span>
+                      <span className="sw-r">{tr(`${connectorCount} actif${connectorCount > 1 ? "s" : ""}`, `${connectorCount} active`)}</span>
                       <Icon d={I.chevR} size={12} />
                     </button>
                     <button className="sw-mi" onClick={() => setPanel(panel === "style" ? null : "style")}>
                       <Icon d={I.lines} />
-                      <span className="txt">Style de réponse</span>
-                      <span className="sw-r">{style === "concis" ? "Concis" : "Détaillé"}</span>
+                      <span className="txt">{tr("Style de réponse", "Reply style")}</span>
+                      <span className="sw-r">{style === "concis" ? tr("Concis", "Concise") : tr("Détaillé", "Detailed")}</span>
                       <Icon d={I.chevR} size={12} />
                     </button>
                     <button className="sw-mi" onClick={() => setPanel(panel === "voice" ? null : "voice")}>
                       <Icon d={I.speaker} />
                       <span className="txt">
-                        Lecture à voix haute<small>Spark lit chaque réponse tout seul</small>
+                        {tr("Lecture à voix haute", "Read aloud")}<small>{tr("Spark lit chaque réponse tout seul", "Spark reads every reply on its own")}</small>
                       </span>
-                      <span className="sw-r">{readAloud ? "Activée" : "Désactivée"}</span>
+                      <span className="sw-r">{readAloud ? tr("Activée", "On") : tr("Désactivée", "Off")}</span>
                       <Icon d={I.chevR} size={12} />
                     </button>
                     <div className="sw-sep" />
                     <button
                       className="sw-mi"
                       disabled={!active}
-                      onClick={() => (active ? (rights.share ? openShare(active) : flash("Partager est inclus dès le forfait Pro.")) : undefined)}
+                      onClick={() => (active ? (rights.share ? openShare(active) : flash(tr("Partager est inclus dès le forfait Pro.", "Sharing is included from the Pro plan."))) : undefined)}
                     >
                       <Icon d={I.share} />
                       <span className="txt">
-                        Partager la conversation{!active && <small>Envoie d&apos;abord un message</small>}
+                        {tr("Partager la conversation", "Share the conversation")}{!active && <small>{tr("Envoie d'abord un message", "Send a message first")}</small>}
                       </span>
                       {rights.share ? <Icon d={I.chevR} size={12} /> : <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
                     </button>
@@ -1869,7 +1913,7 @@ export function SparkWorkspace({
 
                 {modelOpen && (
                   <div className="sw-menu sw-modelmenu" role="menu">
-                    <div className="sw-mh">Modèle de Spark</div>
+                    <div className="sw-mh">{tr("Modèle de Spark", "Spark's model")}</div>
                     {SPARK_CHAT_MODES.map((m) => {
                       const ok = allowedModes.includes(m.id);
                       return (
@@ -1879,7 +1923,7 @@ export function SparkWorkspace({
                           aria-checked={mode === m.id}
                           className={`sw-mo${mode === m.id ? " on" : ""}${ok ? "" : " locked"}`}
                           onClick={() => {
-                            if (!ok) return flash(`${m.name} est inclus dès le forfait ${m.minTier >= 3 ? "VIP" : "Élite"}.`);
+                            if (!ok) return flash(tr(`${m.name} est inclus dès le forfait ${m.minTier >= 3 ? "VIP" : "Élite"}.`, `${m.name} is included from the ${m.minTier >= 3 ? "VIP" : "Élite"} plan.`));
                             setMode(m.id);
                             save(LS.mode, m.id);
                             // La recherche sur le web se fait avec Opus 5.5 ou Fable 5.2.
@@ -1914,7 +1958,7 @@ export function SparkWorkspace({
                       aria-checked={canDeep && deep}
                       className={`sw-mo${canDeep ? "" : " locked"}`}
                       onClick={() => {
-                        if (!canDeep) return flash("La réflexion approfondie est incluse dès le forfait Élite.");
+                        if (!canDeep) return flash(tr("La réflexion approfondie est incluse dès le forfait Élite.", "Extended thinking is included from the Élite plan."));
                         const v = !deep;
                         setDeep(v);
                         save(LS.deep, v ? "1" : "0");
@@ -1944,14 +1988,14 @@ export function SparkWorkspace({
                   <div className="sw-menu sw-panel">
                     {panel === "link" && (
                       <>
-                        <div className="sw-mh">Ajouter un lien</div>
+                        <div className="sw-mh">{tr("Ajouter un lien", "Add a link")}</div>
                         <div className="sw-pbody">
                           <form
                             className="sw-field"
                             onSubmit={(e) => {
                               e.preventDefault();
                               const v = linkDraft.trim();
-                              if (!/^https?:\/\/\S+\.\S+/.test(v)) return flash("Colle un lien complet, qui commence par https://");
+                              if (!/^https?:\/\/\S+\.\S+/.test(v)) return flash(tr("Colle un lien complet, qui commence par https://", "Paste a full link, starting with https://"));
                               setLinkUrl(v);
                               setLinkDraft("");
                               closeMenus();
@@ -1959,16 +2003,16 @@ export function SparkWorkspace({
                             }}
                           >
                             <input value={linkDraft} onChange={(e) => setLinkDraft(e.target.value)} placeholder="https://…" autoFocus />
-                            <button className="sw-btn blue">Ajouter</button>
+                            <button className="sw-btn blue">{tr("Ajouter", "Add")}</button>
                           </form>
-                          <p>Spark ouvre la page, lit son texte et s&apos;en sert pour répondre à ton prochain message.</p>
-                          <p className="muted">Exemples : l&apos;annonce d&apos;un local, un article sur une nouvelle loi, le site d&apos;un concurrent. Pages publiques uniquement.</p>
+                          <p>{tr("Spark ouvre la page, lit son texte et s'en sert pour répondre à ton prochain message.", "Spark opens the page, reads its text and uses it to answer your next message.")}</p>
+                          <p className="muted">{tr("Exemples : l'annonce d'un local, un article sur une nouvelle loi, le site d'un concurrent. Pages publiques uniquement.", "Examples: a listing for a space, an article about a new law, a competitor's site. Public pages only.")}</p>
                         </div>
                       </>
                     )}
                     {panel === "step" && (
                       <>
-                        <div className="sw-mh">Parler d&apos;une étape de mon plan</div>
+                        <div className="sw-mh">{tr("Parler d'une étape de mon plan", "Talk about a step of my plan")}</div>
                         <div className="sw-pbody tight">
                           {steps.map((s, k) => (
                             <button
@@ -1984,13 +2028,13 @@ export function SparkWorkspace({
                               {s}
                             </button>
                           ))}
-                          <p className="muted">Spark se concentre sur l&apos;étape choisie et t&apos;aide à la terminer.</p>
+                          <p className="muted">{tr("Spark se concentre sur l'étape choisie et t'aide à la terminer.", "Spark focuses on the chosen step and helps you finish it.")}</p>
                         </div>
                       </>
                     )}
                     {panel === "model" && (
                       <>
-                        <div className="sw-mh">Modèle de Spark</div>
+                        <div className="sw-mh">{tr("Modèle de Spark", "Spark's model")}</div>
                         <div className="sw-pbody tight">
                           {SPARK_CHAT_MODES.map((m) => {
                             const ok = allowedModes.includes(m.id);
@@ -1999,7 +2043,7 @@ export function SparkWorkspace({
                                 key={m.id}
                                 className={`sw-opt${mode === m.id ? " on" : ""}${ok ? "" : " locked"}`}
                                 onClick={() => {
-                                  if (!ok) return flash(`${m.name} est inclus dès le forfait ${m.minTier >= 3 ? "VIP" : "Élite"}.`);
+                                  if (!ok) return flash(tr(`${m.name} est inclus dès le forfait ${m.minTier >= 3 ? "VIP" : "Élite"}.`, `${m.name} is included from the ${m.minTier >= 3 ? "VIP" : "Élite"} plan.`));
                                   setMode(m.id);
                                   save(LS.mode, m.id);
                                   if (web && !sparkModeSearchesWeb(m.id)) {
@@ -2011,11 +2055,11 @@ export function SparkWorkspace({
                                 <span className="dot" />
                                 <span className="txt">
                                   <b>
-                                    {m.name} · {m.tag}
+                                    {m.name} · {en ? m.tagEn : m.tag}
                                   </b>
-                                  <small>{m.description}</small>
+                                  <small>{en ? m.descriptionEn : m.description}</small>
                                   <span className="sw-gauges">
-                                    Puissance <Meter value={m.power} /> Vitesse <Meter value={m.speed} />
+                                    {tr("Puissance", "Power")} <Meter value={m.power} en={en} /> {tr("Vitesse", "Speed")} <Meter value={m.speed} en={en} />
                                   </span>
                                 </span>
                                 {!ok && (
@@ -2027,21 +2071,28 @@ export function SparkWorkspace({
                               </button>
                             );
                           })}
-                          <p className="muted">Chaque réponse utilise des tokens de ton forfait, selon sa longueur et le modèle choisi.</p>
+                          <p className="muted">{tr("Chaque réponse utilise des tokens de ton forfait, selon sa longueur et le modèle choisi.", "Each reply uses tokens from your plan, depending on its length and the chosen model.")}</p>
                         </div>
                       </>
                     )}
                     {panel === "conn" && (
                       <>
-                        <div className="sw-mh">Sources officielles · gratuites</div>
+                        <div className="sw-mh">{tr("Sources officielles · gratuites", "Official sources · free")}</div>
                         <div className="sw-pbody tight">
                           {(
-                            [
-                              { key: "marche", name: "Chiffres de ton marché", desc: "INSEE et annuaire des entreprises", min: 0 },
-                              { key: "bodacc", name: "Annonces officielles", desc: "BODACC : ventes, difficultés chez tes concurrents", min: 2 },
-                              { key: "actus", name: "Règles et aides", desc: "service-public.fr", min: 3 },
-                              { key: "concurrents", name: "Concurrents par leur nom", desc: "Noms et adresses de ta liste", min: 3 },
-                            ] as const
+                            en
+                              ? [
+                                  { key: "marche", name: "Your market figures", desc: "INSEE and business register", min: 0 },
+                                  { key: "bodacc", name: "Official notices", desc: "BODACC: sales, difficulties among your competitors", min: 2 },
+                                  { key: "actus", name: "Rules and grants", desc: "service-public.fr", min: 3 },
+                                  { key: "concurrents", name: "Competitors by name", desc: "Names and addresses from your list", min: 3 },
+                                ] as const
+                              : [
+                                  { key: "marche", name: "Chiffres de ton marché", desc: "INSEE et annuaire des entreprises", min: 0 },
+                                  { key: "bodacc", name: "Annonces officielles", desc: "BODACC : ventes, difficultés chez tes concurrents", min: 2 },
+                                  { key: "actus", name: "Règles et aides", desc: "service-public.fr", min: 3 },
+                                  { key: "concurrents", name: "Concurrents par leur nom", desc: "Noms et adresses de ta liste", min: 3 },
+                                ] as const
                           ).map((c) => {
                             const ok = tier >= c.min;
                             const on = ok && sources[c.key];
@@ -2054,7 +2105,7 @@ export function SparkWorkspace({
                                 {ok ? (
                                   <button
                                     className={`sw-tg${on ? " on" : ""}`}
-                                    aria-label={on ? "Couper" : "Activer"}
+                                    aria-label={on ? tr("Couper", "Turn off") : tr("Activer", "Turn on")}
                                     onClick={() => {
                                       const next = { ...sources, [c.key]: !sources[c.key] };
                                       setSources(next);
@@ -2070,28 +2121,33 @@ export function SparkWorkspace({
                               </div>
                             );
                           })}
-                          <div className="sw-mh sub">Tes comptes</div>
+                          <div className="sw-mh sub">{tr("Tes comptes", "Your accounts")}</div>
                           {["Google Agenda", "Google Drive"].map((n) => (
                             <div key={n} className="sw-conn locked">
                               <span className="txt">
                                 <b>{n}</b>
                               </span>
-                              <span className="sw-soon">Bientôt</span>
+                              <span className="sw-soon">{tr("Bientôt", "Coming soon")}</span>
                             </div>
                           ))}
-                          <p className="muted">Couper une source donne une réponse plus courte et plus rapide.</p>
+                          <p className="muted">{tr("Couper une source donne une réponse plus courte et plus rapide.", "Turning off a source gives a shorter, faster reply.")}</p>
                         </div>
                       </>
                     )}
                     {panel === "style" && (
                       <>
-                        <div className="sw-mh">Style de réponse</div>
+                        <div className="sw-mh">{tr("Style de réponse", "Reply style")}</div>
                         <div className="sw-pbody tight">
                           {(
-                            [
-                              { id: "concis", name: "Concis", desc: "L'essentiel en quelques lignes. Idéal pour une question rapide." },
-                              { id: "detaille", name: "Détaillé", desc: "Explications complètes, calculs étape par étape, prochaines actions." },
-                            ] as const
+                            en
+                              ? [
+                                  { id: "concis", name: "Concise", desc: "The essentials in a few lines. Ideal for a quick question." },
+                                  { id: "detaille", name: "Detailed", desc: "Full explanations, step-by-step calculations, next actions." },
+                                ] as const
+                              : [
+                                  { id: "concis", name: "Concis", desc: "L'essentiel en quelques lignes. Idéal pour une question rapide." },
+                                  { id: "detaille", name: "Détaillé", desc: "Explications complètes, calculs étape par étape, prochaines actions." },
+                                ] as const
                           ).map((o) => (
                             <button
                               key={o.id}
@@ -2113,11 +2169,11 @@ export function SparkWorkspace({
                     )}
                     {panel === "voice" && (
                       <>
-                        <div className="sw-mh">Lecture à voix haute</div>
+                        <div className="sw-mh">{tr("Lecture à voix haute", "Read aloud")}</div>
                         <div className="sw-pbody">
                           <div className="sw-conn">
                             <span className="txt">
-                              <b>Lire les réponses automatiquement</b>
+                              <b>{tr("Lire les réponses automatiquement", "Read replies automatically")}</b>
                             </span>
                             <button
                               className={`sw-tg${readAloud ? " on" : ""}`}
@@ -2129,45 +2185,52 @@ export function SparkWorkspace({
                               }}
                             />
                           </div>
-                          <p>Quand c&apos;est activé, Spark lit chacune de ses réponses à voix haute dès qu&apos;elle arrive. Pratique quand tu as les mains prises.</p>
+                          <p>{tr("Quand c'est activé, Spark lit chacune de ses réponses à voix haute dès qu'elle arrive. Pratique quand tu as les mains prises.", "When this is on, Spark reads each of its replies aloud as soon as it arrives. Handy when your hands are busy.")}</p>
                           <div className="sw-seg">
-                            {[
-                              { v: 0.85, l: "Lente" },
-                              { v: 1, l: "Normale" },
-                              { v: 1.2, l: "Rapide" },
-                            ].map((r) => (
+                            {(en
+                              ? [
+                                  { v: 0.85, l: "Slow" },
+                                  { v: 1, l: "Normal" },
+                                  { v: 1.2, l: "Fast" },
+                                ]
+                              : [
+                                  { v: 0.85, l: "Lente" },
+                                  { v: 1, l: "Normale" },
+                                  { v: 1.2, l: "Rapide" },
+                                ]
+                            ).map((r) => (
                               <button key={r.l} className={voiceRate === r.v ? "on" : ""} onClick={() => setVoiceRate(r.v)}>
                                 {r.l}
                               </button>
                             ))}
                           </div>
-                          <p className="muted">La voix est celle de ton appareil. Gratuit : rien ne compte dans tes messages.</p>
+                          <p className="muted">{tr("La voix est celle de ton appareil. Gratuit : rien ne compte dans tes messages.", "The voice is your device's own. Free: nothing counts against your messages.")}</p>
                         </div>
                       </>
                     )}
                     {panel === "share" && (
                       <>
-                        <div className="sw-mh">Partager la conversation</div>
+                        <div className="sw-mh">{tr("Partager la conversation", "Share the conversation")}</div>
                         <div className="sw-pbody">
                           {shareInfo?.token ? (
                             <>
-                              <p>La personne qui ouvre ce lien lit la conversation, sans compte et sans pouvoir écrire.</p>
+                              <p>{tr("La personne qui ouvre ce lien lit la conversation, sans compte et sans pouvoir écrire.", "Anyone who opens this link reads the conversation, with no account and no ability to write.")}</p>
                               <div className="sw-field">
                                 <input value={shareUrl} readOnly onFocus={(e) => e.currentTarget.select()} />
-                                <button className="sw-btn blue" onClick={() => navigator.clipboard?.writeText(shareUrl).then(() => flash("Lien copié"))}>
-                                  Copier
+                                <button className="sw-btn blue" onClick={() => navigator.clipboard?.writeText(shareUrl).then(() => flash(tr("Lien copié", "Link copied")))}>
+                                  {tr("Copier", "Copy")}
                                 </button>
                               </div>
                               <button className="sw-btn danger small" onClick={stopShare}>
-                                Désactiver le lien
+                                {tr("Désactiver le lien", "Disable the link")}
                               </button>
                             </>
                           ) : (
                             <>
-                              <p>Le lien est désactivé.</p>
+                              <p>{tr("Le lien est désactivé.", "The link is disabled.")}</p>
                               {active && (
                                 <button className="sw-btn blue" onClick={() => openShare(active)}>
-                                  Créer un lien
+                                  {tr("Créer un lien", "Create a link")}
                                 </button>
                               )}
                             </>
@@ -2183,7 +2246,7 @@ export function SparkWorkspace({
                   <Icon d={I.map} size={11} />
                   {projectTitle}
                 </span>
-                <span className="sw-hint">Spark peut se tromper : vérifie les chiffres importants.</span>
+                <span className="sw-hint">{tr("Spark peut se tromper : vérifie les chiffres importants.", "Spark can make mistakes: check important figures.")}</span>
               </div>
             </div>
           </>
@@ -2410,7 +2473,7 @@ export function SparkWorkspace({
                 </>
               )}
               <div className="sw-rp-k" style={{ marginTop: 14 }}>
-                Sources
+                {tr("Sources", "Sources")}
               </div>
               {messages[rpFor].research!.sources.length === 0 && <p className="sw-rp-note">{tr("Aucune page trouvée pour cette réponse.", "No page found for this answer.")}</p>}
               {messages[rpFor].research!.sources.map((src, k) => {
@@ -2453,23 +2516,23 @@ export function SparkWorkspace({
         <div className="sw-menu sw-dots" style={{ left: Math.max(8, dots.x), top: Math.max(8, dots.y) }} onClick={(e) => e.stopPropagation()}>
           <button className="sw-mi" onClick={() => renameConv(dotsConv)}>
             <Icon d={I.edit} />
-            <span className="txt">Renommer</span>
+            <span className="txt">{tr("Renommer", "Rename")}</span>
           </button>
           {ready && (
             <button className="sw-mi" onClick={() => pinConv(dotsConv)}>
               <Icon d={I.pin} />
-              <span className="txt">{dotsConv.pinned ? "Désépingler" : "Épingler"}</span>
+              <span className="txt">{dotsConv.pinned ? tr("Désépingler", "Unpin") : tr("Épingler", "Pin")}</span>
               {!rights.pin && <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
             </button>
           )}
           <button className="sw-mi" onClick={() => duplicateConv(dotsConv)}>
             <Icon d={I.dup} />
-            <span className="txt">Dupliquer</span>
+            <span className="txt">{tr("Dupliquer", "Duplicate")}</span>
           </button>
           {ready && (
             <button className="sw-mi" onClick={() => setDots({ ...dots, sub: !dots.sub })}>
               <Icon d={I.folder} />
-              <span className="txt">Déplacer vers un dossier</span>
+              <span className="txt">{tr("Déplacer vers un dossier", "Move to a folder")}</span>
               <Icon d={I.chevR} size={12} />
             </button>
           )}
@@ -2478,7 +2541,7 @@ export function SparkWorkspace({
               {folders.length === 0 && (
                 <button className="sw-mi" onClick={newFolder}>
                   <Icon d={I.plus} />
-                  <span className="txt">Créer un dossier</span>
+                  <span className="txt">{tr("Créer un dossier", "Create a folder")}</span>
                 </button>
               )}
               {folders.map((f) => (
@@ -2489,7 +2552,7 @@ export function SparkWorkspace({
               ))}
               {dotsConv.folderId && (
                 <button className="sw-mi" onClick={() => moveConv(dotsConv, null)}>
-                  <span className="txt">Retirer du dossier</span>
+                  <span className="txt">{tr("Retirer du dossier", "Remove from the folder")}</span>
                 </button>
               )}
             </div>
@@ -2498,32 +2561,32 @@ export function SparkWorkspace({
           {ready && (
             <button className="sw-mi" onClick={() => openShare(dotsConv)}>
               <Icon d={I.share} />
-              <span className="txt">Partager</span>
+              <span className="txt">{tr("Partager", "Share")}</span>
               {!rights.share && <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
             </button>
           )}
           <button className="sw-mi" onClick={() => exportConv(dotsConv)}>
             <Icon d={I.download} />
-            <span className="txt">Exporter (texte)</span>
+            <span className="txt">{tr("Exporter (texte)", "Export (text)")}</span>
             {!rights.exportConv && <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
           </button>
           <button className="sw-mi" onClick={() => summarizeConv(dotsConv)}>
             <Icon d={I.summary} />
             <span className="txt">
-              Résumer<small>Utilise des tokens</small>
+              {tr("Résumer", "Summarize")}<small>{tr("Utilise des tokens", "Uses tokens")}</small>
             </span>
             {!rights.summarize && <span className="sw-lock"><Icon d={I.lock} size={11} />Pro</span>}
           </button>
           {ready && (
             <button className="sw-mi" onClick={() => archiveConv(dotsConv)}>
               <Icon d={I.archive} />
-              <span className="txt">{dotsConv.archived ? "Restaurer" : "Archiver"}</span>
+              <span className="txt">{dotsConv.archived ? tr("Restaurer", "Restore") : tr("Archiver", "Archive")}</span>
             </button>
           )}
           <div className="sw-sep" />
           <button className="sw-mi danger" onClick={() => deleteConv(dotsConv)}>
             <Icon d={I.trash} />
-            <span className="txt">Supprimer</span>
+            <span className="txt">{tr("Supprimer", "Delete")}</span>
           </button>
         </div>
       )}
@@ -2538,11 +2601,11 @@ export function SparkWorkspace({
               <>
                 <button className="sw-mi" onClick={() => renameFolder(f)}>
                   <Icon d={I.edit} />
-                  <span className="txt">Renommer</span>
+                  <span className="txt">{tr("Renommer", "Rename")}</span>
                 </button>
                 <button className="sw-mi danger" onClick={() => deleteFolder(f)}>
                   <Icon d={I.trash} />
-                  <span className="txt">Supprimer le dossier</span>
+                  <span className="txt">{tr("Supprimer le dossier", "Delete the folder")}</span>
                 </button>
               </>
             );
@@ -2566,14 +2629,14 @@ export function SparkWorkspace({
             {confirm.typeWord && (
               <>
                 <label>
-                  Pour confirmer, tape <b>SUPPRIMER</b>
+                  {tr("Pour confirmer, tape", "To confirm, type")} <b>SUPPRIMER</b>
                 </label>
                 <input value={confirmWord} onChange={(e) => setConfirmWord(e.target.value)} autoFocus autoComplete="off" />
               </>
             )}
             <div className="sw-mbtns">
               <button className="sw-btn" onClick={() => (setConfirm(null), setConfirmWord(""))}>
-                Annuler
+                {tr("Annuler", "Cancel")}
               </button>
               <button
                 className="sw-btn solid-red"
@@ -2612,7 +2675,7 @@ export function SparkWorkspace({
             <input value={prompt.value} maxLength={prompt.max} onChange={(e) => setPrompt({ ...prompt, value: e.target.value })} autoFocus />
             <div className="sw-mbtns">
               <button type="button" className="sw-btn" onClick={() => setPrompt(null)}>
-                Annuler
+                {tr("Annuler", "Cancel")}
               </button>
               <button className="sw-btn blue" disabled={!prompt.value.trim()}>
                 {prompt.goLabel}
