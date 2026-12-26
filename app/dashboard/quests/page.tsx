@@ -17,7 +17,7 @@ import { giftFor, sparkCanDo } from "@/lib/action-types";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth } from "@/lib/usage";
 import { extraTokensThisMonth } from "@/lib/token-packs";
-import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
 
 export default async function QuestsPage({
@@ -99,9 +99,9 @@ export default async function QuestsPage({
   const isTrial = user.subscriptionStatus === "TRIAL";
   // Essai : 8 messages en tout (lib/trial-messages.ts), pas des tokens.
   // Abonné : forfait + tokens en plus achetés ce mois-ci (lib/token-packs.ts).
-  const aiMessageLimit = isTrial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user) + (await extraTokensThisMonth(user.id));
+  const aiMessageLimit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user) + (await extraTokensThisMonth(user.id));
   const aiUsedThisMonth = isTrial
-    ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id))
+    ? Math.min(TRIAL_TOKEN_LIMIT, user.trialMessagesUsed)
     : await countAiTokensThisMonth(user.id);
 
   return (

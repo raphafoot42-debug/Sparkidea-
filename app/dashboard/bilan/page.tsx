@@ -2,9 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { hasDashboardAccess, TRIAL_DURATION_MS } from "@/lib/trial";
+import { hasDashboardAccess, TRIAL_DURATION_MS, TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import { requireProjectOpen } from "@/lib/project-lock";
-import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
 import { TRIAL_OPEN_STEPS } from "@/lib/trial-map";
 import { rankCompetitors } from "@/lib/market-threat";
 import { CRITERIA, type SchemaResult } from "@/lib/ai/schema-generator";
@@ -103,7 +102,7 @@ export default async function BilanPage({ searchParams }: { searchParams: { idea
   const total = market?.groups.find((g) => !g.wide)?.total ?? 0;
   const top = rankCompetitors(market).slice(0, 3);
   const actions = await db.quest.count({ where: { ideaId: idea.id, status: "DONE" } });
-  const msgsLeft = Math.max(0, TRIAL_MESSAGE_LIMIT - (await trialMessagesUsedCount(user.id)));
+  const msgsLeft = Math.max(0, TRIAL_TOKEN_LIMIT - user.trialMessagesUsed);
   const endDate = user.trialStartedAt
     ? new Date(user.trialStartedAt.getTime() + TRIAL_DURATION_MS).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", {
         weekday: "long",
@@ -150,7 +149,7 @@ export default async function BilanPage({ searchParams }: { searchParams: { idea
             <span>{t.actions}</span>
           </div>
           <div className="bl-card bl-tile">
-            <b>{msgsLeft}</b>
+            <b>{msgsLeft.toLocaleString(lang === "en" ? "en-GB" : "fr-FR")}</b>
             <span>{t.msgs}</span>
             <small>{t.msgsSub}</small>
           </div>

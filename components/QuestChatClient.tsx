@@ -638,8 +638,8 @@ export function QuestChatClient({
           <span style={{ fontSize: 10, color: "var(--muted)" }}>
             {quota.trial
               ? en
-                ? `${Math.max(0, quota.limit - quota.used)} tokens left out of ${quota.limit}`
-                : `${Math.max(0, quota.limit - quota.used)} tokens restants sur ${quota.limit}`
+                ? `${formatTokensShort(Math.max(0, quota.limit - quota.used))} tokens left out of ${formatTokensShort(quota.limit)}`
+                : `${formatTokensShort(Math.max(0, quota.limit - quota.used))} tokens restants sur ${formatTokensShort(quota.limit)}`
               : `${formatTokensShort(quota.used)} / ${formatTokensShort(quota.limit)} tokens`}
           </span>
           <>

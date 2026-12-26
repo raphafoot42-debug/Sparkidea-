@@ -53,7 +53,7 @@ export function TrialBanner({ trialStartedAt, messagesLeft }: Props) {
     >
       <span style={{ color: "var(--muted)" }}>
         {en ? "Free trial" : "Essai gratuit"} · <strong style={{ color: urgent ? "var(--danger)" : "var(--text)" }}>{timeLabel}</strong>{" "}
-        {en ? "left" : "restants"} · <strong style={{ color: "var(--text)" }}>{messagesLeft}</strong>{" "}
+        {en ? "left" : "restants"} · <strong style={{ color: "var(--text)" }}>{messagesLeft.toLocaleString(en ? "en-GB" : "fr-FR")}</strong>{" "}
         {en ? "tokens left with Spark" : "tokens restants avec Spark"}
       </span>
       <Link href="/pricing" className="btn-secondary" style={{ borderRadius: 20, fontSize: 12.5 }}>

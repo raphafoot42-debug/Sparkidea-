@@ -3,7 +3,7 @@ import { requireProjectOpen } from "@/lib/project-lock";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hasDashboardAccess } from "@/lib/trial";
-import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { countAiTokensThisMonth } from "@/lib/usage";
 import { extraTokensThisMonth } from "@/lib/token-packs";
@@ -50,8 +50,8 @@ export default async function SparkPage({ searchParams }: { searchParams: { idea
   const isTrial = user.subscriptionStatus === "TRIAL";
   // Essai : 8 messages en tout, partagés avec la carte du projet.
   // Abonné : forfait + tokens en plus achetés ce mois-ci (lib/token-packs.ts).
-  const limit = isTrial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user) + (await extraTokensThisMonth(user.id));
-  const used = isTrial ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id)) : await countAiTokensThisMonth(user.id);
+  const limit = isTrial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user) + (await extraTokensThisMonth(user.id));
+  const used = isTrial ? Math.min(TRIAL_TOKEN_LIMIT, user.trialMessagesUsed) : await countAiTokensThisMonth(user.id);
   const level = tierLevelFor(user);
   // Couleurs du prénom et du rond choisies dans Paramètres (26/12).
   const profile = await getProfile(user.id);

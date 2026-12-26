@@ -10,7 +10,7 @@ import { type HistoryProject } from "@/components/ProjectsHistory";
 import { HomeClient, type HomeNews, type HomeToday } from "@/components/HomeClient";
 import { weatherForVisitor } from "@/lib/weather";
 import { hasDashboardAccess, trialMsRemaining, TRIAL_DURATION_MS } from "@/lib/trial";
-import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import type { NewsFeed } from "@/lib/news-types";
 import { getOwnerNames } from "@/lib/project-owner";
 import type { SchemaResult } from "@/lib/ai/schema-generator";
@@ -128,7 +128,7 @@ export default async function IdeasPage({
       }
     }
     const actions = visibleIds.length ? await db.quest.count({ where: { ideaId: { in: visibleIds }, status: "DONE" } }) : 0;
-    const messagesLeft = Math.max(0, TRIAL_MESSAGE_LIMIT - (await trialMessagesUsedCount(user.id)));
+    const messagesLeft = Math.max(0, TRIAL_TOKEN_LIMIT - user.trialMessagesUsed);
     const endsAt = new Date(user.trialStartedAt.getTime() + TRIAL_DURATION_MS).toISOString();
     trialStats = { steps, competitors, city, actions, messagesLeft, endsAt };
   }

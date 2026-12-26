@@ -412,7 +412,7 @@ export function HomeClient({
                     [trialStats.messagesLeft, t.trialStatMsg],
                   ].map(([v, l]) => (
                     <span key={String(l)}>
-                      <b>{v}</b>
+                      <b>{typeof v === "number" ? v.toLocaleString(locale) : v}</b>
                       <small>{l}</small>
                     </span>
                   ))}

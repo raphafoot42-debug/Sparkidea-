@@ -209,7 +209,7 @@ export function AccountFooter({
         {usage && (
           <div className="af-r">
             <span>{trial ? (en ? "Tokens left" : "Tokens restants") : en ? "Tokens left" : "Tokens restants"}</span>
-            <span>{trial ? `${usage.left} / ${usage.limit}` : `${formatShort(usage.left, lang)} · ${pct}`}</span>
+            <span>{trial ? `${formatShort(usage.left, lang)} / ${formatShort(usage.limit, lang)}` : `${formatShort(usage.left, lang)} · ${pct}`}</span>
           </div>
         )}
         {info && (

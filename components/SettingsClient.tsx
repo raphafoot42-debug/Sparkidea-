@@ -6,7 +6,7 @@ import { AccountFooter } from "@/components/AccountMenu";
 import { DevicesSettings } from "@/components/DevicesSettings";
 import { getSettingsDict } from "@/lib/i18n";
 import { PROFILE_CSS } from "@/lib/profile-options";
-import { Avatar, Icon, NameText, ST_CSS, closeTopmost, errorOf, makeT, pct, postJson, type Lang, type SectionId, type SettingsData } from "./settings/shared";
+import { Avatar, Icon, NameText, ST_CSS, closeTopmost, errorOf, makeT, num, pct, postJson, type Lang, type SectionId, type SettingsData } from "./settings/shared";
 import { GeneralSection, type Me, type ProfileChanges } from "./settings/GeneralSection";
 import { AccountSection } from "./settings/AccountSection";
 import { PlanSection } from "./settings/PlanSection";
@@ -64,7 +64,7 @@ export function SettingsClient({ data }: { data: SettingsData }) {
       ? t("Résilié", "Canceled")
       : data.planName ?? "—";
   const usageWord = data.trial
-    ? `${left} ${t("tokens restants", "tokens left")}`
+    ? `${num(left, lang)} ${t("tokens restants", "tokens left")}`
     : left === 0
       ? t("Plus de tokens", "No tokens left")
       : `${pct(Math.round(ratio * 100), lang)} ${t("restants", "left")}`;

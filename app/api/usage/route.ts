@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { getLockedIds, getOpenedIds } from "@/lib/project-lock";
 import { tokenLimitFor } from "@/lib/entitlements";
 import { extraTokensThisMonth } from "@/lib/token-packs";
-import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import { tierLevelFor } from "@/lib/plan-rights";
 
 // Compteur de tokens du menu (23/12, demandé par Raphaël : « il faut qu'il
@@ -21,12 +21,15 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Non connecté." }, { status: 401 });
   }
   const trial = user.subscriptionStatus === "TRIAL";
-  // Essai : on compte des messages (8 en tout), pas des tokens.
+  // Essai : affiché en tokens (le vrai plafond de coût, User.trialMessagesUsed,
+  // qui malgré son nom compte des tokens — voir lib/trial.ts), pour rester
+  // cohérent avec l'affichage des forfaits payants, même si c'est encore les
+  // 8 messages (lib/trial-messages.ts) qui limitent réellement l'essai.
   // Abonné : forfait + tokens en plus achetés ce mois-ci (26/12).
-  const base = trial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
+  const base = trial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
   const extra = trial ? 0 : await extraTokensThisMonth(user.id);
   const limit = base + extra;
-  const used = trial ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id)) : await countAiTokensThisMonth(user.id);
+  const used = trial ? Math.min(TRIAL_TOKEN_LIMIT, user.trialMessagesUsed) : await countAiTokensThisMonth(user.id);
   const now = new Date();
   const resetsAt = trial ? null : new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
   const level = tierLevelFor(user);

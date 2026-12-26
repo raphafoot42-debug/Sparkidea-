@@ -14,7 +14,7 @@ import { PLAN_PRICES, toPlanKey, yearlySavings } from "@/lib/plan-limits";
 import { customChargeCents, tierFor } from "@/lib/custom-plan";
 import { maxIdeasFor, tokenLimitFor } from "@/lib/entitlements";
 import { aiTokensByProject, countAiTokensThisMonth } from "@/lib/usage";
-import { TRIAL_MESSAGE_LIMIT, trialMessagesUsedCount } from "@/lib/trial-messages";
+import { TRIAL_TOKEN_LIMIT } from "@/lib/trial";
 import { extraTokensThisMonth, fulfillTokenSession, packsSpentThisMonthCents, packsThisMonth, tokenPacksReady } from "@/lib/token-packs";
 import { applyCardFromSession } from "@/lib/billing";
 import { getProfile } from "@/lib/profile";
@@ -123,9 +123,9 @@ export default async function SettingsPage({
   // --- Tokens du mois ------------------------------------------------------------
   // Essai : on compte des messages (8 en tout). Abonné : forfait + tokens en
   // plus achetés ce mois-ci (après le retour de Stripe ci-dessus).
-  const base = trial ? TRIAL_MESSAGE_LIMIT : tokenLimitFor(user);
+  const base = trial ? TRIAL_TOKEN_LIMIT : tokenLimitFor(user);
   const extra = trial ? 0 : await extraTokensThisMonth(user.id);
-  const used = trial ? Math.min(TRIAL_MESSAGE_LIMIT, await trialMessagesUsedCount(user.id)) : await countAiTokensThisMonth(user.id);
+  const used = trial ? Math.min(TRIAL_TOKEN_LIMIT, user.trialMessagesUsed) : await countAiTokensThisMonth(user.id);
   const now = new Date();
   const resetsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString();

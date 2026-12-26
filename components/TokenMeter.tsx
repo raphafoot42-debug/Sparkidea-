@@ -492,7 +492,7 @@ export function TokenMeter({ variant = "card" }: { variant?: "pill" | "bare" | "
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: 12, color: "var(--muted)" }}>
             <span>{usage.trial ? (en ? "Free trial" : "Essai gratuit") : "Tokens"}</span>
-            <span>{usage.trial ? `${usage.left} / ${usage.limit}` : `${Math.round(ratio * 100)} %`}</span>
+            <span>{usage.trial ? `${formatShort(usage.left, lng)} / ${formatShort(usage.limit, lng)}` : `${Math.round(ratio * 100)} %`}</span>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
             {formatShort(shown ?? usage.left, lng)} <span style={{ fontWeight: 400, fontSize: 12.5, color: "var(--muted)" }}>{label}</span>
