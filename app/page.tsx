@@ -15,7 +15,6 @@ import { TRIAL_DURATION_DAYS, TRIAL_MESSAGE_LIMIT } from "@/lib/trial";
 import { LangSwitch, useSiteLang } from "@/components/LangProvider";
 import { homeDict, type HomeDict } from "@/lib/i18n-home";
 import { BrandLogo, BrandMark } from "@/components/BrandLogo";
-import { useIsWide } from "@/components/useIsWide";
 
 type QaTurn = { question: string; answer: string };
 
@@ -182,10 +181,10 @@ export default function HomePage() {
   const [currentQuestion, setCurrentQuestion] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [started, setStarted] = useState(false);
-  // Grand écran (26/12) : les questions de Spark restaient petites et
-  // tassées même sur un gros PC — on les agrandit et on les laisse respirer.
-  const wide = useIsWide();
-  const qScale = wide ? 1.5 : 1;
+  // Grand écran (26/12, 2e passe) : les questions de Spark restaient petites
+  // et tassées même sur un gros PC. clamp() suit la largeur de l'écran en
+  // continu — plus de palier qui saute, le texte grandit à mesure.
+  const clQ = (min: number, vw: number, max: number) => `clamp(${min}px, ${vw}vw, ${max}px)`;
   // Compteur social réel (voir /api/stats/count) — affiché seulement s'il
   // est assez parlant (30 projets dans le mois au moins, 24/12), pour ne
   // jamais montrer un petit chiffre qui ferait douter le visiteur.
@@ -579,7 +578,7 @@ export default function HomePage() {
           />
         </div>
 
-        <div style={{ marginTop: 24, width: "100%", maxWidth: wide ? 760 : 600 }}>
+        <div style={{ marginTop: 24, width: "100%", maxWidth: "min(820px, 92vw)" }}>
           {!started && (
             <div
               className="panel idea-box"
@@ -624,14 +623,14 @@ export default function HomePage() {
           )}
 
           {started && (
-            <div className="panel" style={{ padding: wide ? 28 : 20, borderRadius: 16 }}>
+            <div className="panel" style={{ padding: "clamp(20px, 2.2vw, 36px)", borderRadius: 16 }}>
               {(currentQuestion || loading) && (
-                <div style={{ fontSize: 11 * qScale, color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
+                <div style={{ fontSize: clQ(11, 0.6, 15), color: "var(--muted)", marginBottom: 14, letterSpacing: "0.04em" }}>
                   {qaHistory.length === 0 ? t.firstQuestionHint : t.planComing}
                 </div>
               )}
               {qaHistory.map((turn, i) => (
-                <div key={i} style={{ marginBottom: 14, fontSize: 13.5 * qScale }}>
+                <div key={i} style={{ marginBottom: 14, fontSize: clQ(13.5, 0.8, 19) }}>
                   <div style={{ color: "var(--muted)", marginBottom: 4 }}>{turn.question}</div>
                   <div style={{ color: "var(--text)" }}>→ {turn.answer}</div>
                 </div>
@@ -639,8 +638,8 @@ export default function HomePage() {
 
               {currentQuestion && !loading && (
                 <div>
-                  <div style={{ fontSize: 14.5 * qScale, marginBottom: 6 }}>{currentQuestion}</div>
-                  <div style={{ fontSize: 11.5 * qScale, color: "var(--muted)", marginBottom: 10 }}>
+                  <div style={{ fontSize: clQ(14.5, 0.9, 21), marginBottom: 6 }}>{currentQuestion}</div>
+                  <div style={{ fontSize: clQ(11.5, 0.6, 15), color: "var(--muted)", marginBottom: 10 }}>
                     {t.answerHint}
                   </div>
                   {clarityError && (
@@ -679,7 +678,7 @@ export default function HomePage() {
                         border: "1px solid rgba(var(--tint-rgb), 0.2)",
                         borderRadius: 10,
                         color: "var(--text)",
-                        fontSize: 14 * qScale,
+                        fontSize: clQ(14, 0.8, 19),
                         padding: "10px 12px",
                         outline: "none",
                         resize: "none",
@@ -1066,7 +1065,7 @@ export default function HomePage() {
             }}
           />
         </div>
-        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+        <div style={{ maxWidth: "min(1760px, 96vw)", margin: "0 auto" }}>
           {/* 26/12, décidé avec Raphaël : achat direct depuis l'accueil (pas
               de redirection vers /pricing qui obligerait à recliquer
               "Choisir" une deuxième fois) — handleChoosePricing /
