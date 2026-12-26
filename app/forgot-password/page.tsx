@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
         )}
 
         <div style={{ textAlign: "center", marginTop: 16 }}>
-          <BackHomeLink en={en} href="/login" label={en ? "← Back to login" : "← Retour à la connexion"} />
+          <BackHomeLink en={en} href="/login" label={en ? "Back to login" : "Retour à la connexion"} />
         </div>
       </div>
     </div>

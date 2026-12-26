@@ -135,7 +135,7 @@ export default function LoginPage() {
         </div>
 
         <div style={{ textAlign: "center", marginTop: 16 }}>
-          <BackHomeLink en={en} label={en ? "← Go back" : "← Revenir en arrière"} />
+          <BackHomeLink en={en} label={en ? "Go back" : "Revenir en arrière"} />
         </div>
       </form>
     </div>

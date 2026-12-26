@@ -192,7 +192,7 @@ export default function SignupPage() {
         </div>
 
         <div style={{ textAlign: "center", marginTop: 12 }}>
-          <BackHomeLink en={en} href={backUrl} label={en ? "← Go back" : "← Revenir en arrière"} />
+          <BackHomeLink en={en} href={backUrl} label={en ? "Go back" : "Revenir en arrière"} />
         </div>
       </form>
     </div>
