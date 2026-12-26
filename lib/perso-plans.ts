@@ -1,5 +1,5 @@
 import { customMaxIdeas, customTokensPerMonth, CUSTOM_ANNUAL_PAID_MONTHS } from "./custom-plan";
-import { tokensPerMonthLabel, tokensPerMonthLabelEn, formatTokens, type ComparisonCell, type ComparisonCategory } from "./plan-limits";
+import { tokensPerMonthLabel, tokensPerMonthLabelEn, formatTokens, AI_TOKEN_LIMITS, type ComparisonCell, type PlanKey } from "./plan-limits";
 import { SPARK_DAILY } from "./action-types";
 
 // ---------------------------------------------------------------------------
@@ -96,73 +96,154 @@ export function persoPlansFor(lang: "fr" | "en"): PersoPlan[] {
 }
 
 // ---------------------------------------------------------------------------
-// Tableau comparatif Veille / VIP (26/12, revu avec Raphaël) : même traitement
-// que les 3 forfaits fixes — mêmes lignes sur les deux cartes, grisées dès
-// que Veille ne l'a pas, pour qu'on voie clairement ce que VIP a en plus. Avant,
-// les deux cartes listaient leurs avantages en vrac façon « tout coché », ce
-// qui les faisait paraître identiques alors que VIP a strictement plus.
+// Tableau comparatif UNIQUE sur les 5 formules (26/12, revu avec Raphaël,
+// deuxième passe) : Starter, Pro, Élite, Veille, VIP lisent toutes les mêmes
+// lignes, avec le même texte — seule la case change (coche, tiret grisé, ou
+// valeur). Le gris diminue en montant en gamme ; VIP n'a jamais de gris.
+// Avant : un tableau pour les 3 forfaits fixes et un autre, séparé, pour
+// Veille/VIP — ça cassait l'alignement des hauteurs de carte et donnait
+// l'impression que Veille et VIP avaient "tout" alors qu'ils ont des paliers
+// différents eux aussi.
 // ---------------------------------------------------------------------------
-export type PersoKey = "VEILLE" | "VIP";
-export type PersoComparisonRow = { label: string; values: Record<PersoKey, ComparisonCell> };
-export type PersoComparisonCategory = { title: string; rows: PersoComparisonRow[] };
+export type FullPlanKey = PlanKey | "VEILLE" | "VIP";
+export type FullComparisonRow = { label: string; values: Record<FullPlanKey, ComparisonCell> };
+export type FullComparisonCategory = { title: string; rows: FullComparisonRow[] };
 
 const check = (): ComparisonCell => ({ kind: "check" });
 const cross = (): ComparisonCell => ({ kind: "cross" });
 const text = (value: string): ComparisonCell => ({ kind: "text", value });
 
-export function persoComparisonFor(lang: "fr" | "en"): PersoComparisonCategory[] {
+export function fullComparisonFor(lang: "fr" | "en"): FullComparisonCategory[] {
   const en = lang === "en";
   return [
     {
       title: en ? "General" : "Général",
       rows: [
         {
-          label: en ? "Projects" : "Projets",
-          values: { VEILLE: text(en ? `Up to ${customMaxIdeas(150)}` : `Jusqu'à ${customMaxIdeas(150)}`), VIP: text(en ? `Up to ${customMaxIdeas(250)}` : `Jusqu'à ${customMaxIdeas(250)}`) },
+          label: en ? "Active projects" : "Projets actifs",
+          values: {
+            STARTER: text("1"),
+            PRO: text(en ? "Up to 5" : "Jusqu'à 5"),
+            STUDIO: text(en ? "Up to 15" : "Jusqu'à 15"),
+            VEILLE: text(en ? `Up to ${customMaxIdeas(150)}` : `Jusqu'à ${customMaxIdeas(150)}`),
+            VIP: text(en ? `Up to ${customMaxIdeas(250)}` : `Jusqu'à ${customMaxIdeas(250)}`),
+          },
         },
         {
-          label: en ? "Spark can do your quests for you" : "Spark peut faire tes quêtes à ta place",
-          values: { VEILLE: text(`${SPARK_DAILY[3]}/j`), VIP: text(`${SPARK_DAILY[3]}/j`) },
+          label: en ? "Full step-by-step plan" : "Plan complet étape par étape",
+          values: { STARTER: check(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
         },
         {
-          label: en ? "Weekly automatic competition watch" : "Veille de ta concurrence chaque semaine",
-          values: { VEILLE: check(), VIP: check() },
+          label: en ? "Interactive project map" : "Carte du projet interactive",
+          values: { STARTER: check(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
         },
         {
-          label: en ? "Watch area" : "Zone de veille",
-          values: { VEILLE: text(en ? "Your town" : "Ta ville"), VIP: text(en ? "Your whole département" : "Tout ton département") },
+          label: en ? "Daily actions" : "Actions quotidiennes",
+          values: { STARTER: check(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
         },
         {
-          label: en ? "Email alerts without logging in" : "Alertes par e-mail sans te connecter",
-          values: { VEILLE: check(), VIP: check() },
+          label: en ? "Spark's analysis of your project" : "Analyse de ton projet par Spark",
+          values: {
+            STARTER: text("Standard"),
+            PRO: text("Standard"),
+            STUDIO: text(en ? "Advanced (Opus 5.5)" : "Avancée (Opus 5.5)"),
+            VEILLE: text(en ? "Advanced (Opus 5.5)" : "Avancée (Opus 5.5)"),
+            VIP: text(en ? "Advanced (Opus 5.5)" : "Avancée (Opus 5.5)"),
+          },
         },
         {
-          label: en ? "Business plan with local/regional grants + planned vs actual" : "Business plan avec aides locales/régionales + prévu vs réel",
-          values: { VEILLE: check(), VIP: check() },
+          label: en ? "Business plan" : "Business plan",
+          values: {
+            STARTER: text(en ? "Starting budget" : "Budget de départ"),
+            PRO: text(en ? "12-month forecast + break-even" : "Prévisionnel 12 mois + rentabilité"),
+            STUDIO: text(en ? "Full: scenarios + legal status" : "Complet : scénarios + statut juridique"),
+            VEILLE: text(en ? "Full + local/regional grants" : "Complet + aides locales/régionales"),
+            VIP: text(en ? "Full + local/regional grants" : "Complet + aides locales/régionales"),
+          },
         },
         {
           label: en ? "Grants to check" : "Aides à vérifier",
-          values: { VEILLE: text("8"), VIP: text("8") },
+          values: { STARTER: text("3"), PRO: text("4"), STUDIO: text("6"), VEILLE: text("8"), VIP: text("8") },
         },
         {
-          label: en ? "Priority email support (48h)" : "Support prioritaire par e-mail (48 h)",
-          values: { VEILLE: check(), VIP: check() },
+          label: en ? "PDF export for your bank" : "Export PDF pour la banque",
+          values: { STARTER: cross(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Competitors updated" : "Concurrence mise à jour",
+          values: {
+            STARTER: text(en ? "Monthly" : "Chaque mois"),
+            PRO: text(en ? "Monthly" : "Chaque mois"),
+            STUDIO: text(en ? "Every 2 weeks" : "Toutes les 2 semaines"),
+            VEILLE: text(en ? "Every week, automatic" : "Chaque semaine, automatique"),
+            VIP: text(en ? "Every week, automatic" : "Chaque semaine, automatique"),
+          },
+        },
+        {
+          label: en ? "Watch area" : "Zone de veille",
+          values: {
+            STARTER: cross(),
+            PRO: cross(),
+            STUDIO: cross(),
+            VEILLE: text(en ? "Your town" : "Ta ville"),
+            VIP: text(en ? "Your whole département" : "Tout ton département"),
+          },
+        },
+        {
+          label: en ? "Priority news alerts (in your space)" : "Alertes nouveautés en priorité (dans ton espace)",
+          values: { STARTER: cross(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Email alerts, even without logging in" : "Alertes par e-mail, même sans te connecter",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: cross(), VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Official competitor notices (BODACC)" : "Annonces officielles concurrents (BODACC)",
+          values: { STARTER: cross(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
         },
         {
           label: en ? "Each competitor identified by name and address" : "Chaque concurrent identifié par son nom et son adresse",
-          values: { VEILLE: cross(), VIP: check() },
+          values: { STARTER: cross(), PRO: cross(), STUDIO: cross(), VEILLE: cross(), VIP: check() },
         },
         {
           label: en ? "\u201cHow to beat them\u201d strategy, per competitor" : "Stratégie « comment le battre », par concurrent",
-          values: { VEILLE: cross(), VIP: check() },
+          values: { STARTER: cross(), PRO: cross(), STUDIO: cross(), VEILLE: cross(), VIP: check() },
         },
         {
-          label: en ? "Official news as soon as published" : "Actus officielles dès leur publication",
-          values: { VEILLE: cross(), VIP: check() },
+          label: en ? "Competitors' weak points" : "Points faibles des concurrents",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check(), VEILLE: check(), VIP: check() },
         },
         {
-          label: en ? "Spark's memory" : "Mémoire de Spark",
-          values: { VEILLE: text(en ? "Long" : "Longue"), VIP: text(en ? "Maximum" : "Maximale") },
+          label: en ? "Tracking over time (versions kept)" : "Suivi dans le temps (versions gardées)",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check(), VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Official news" : "Actus officielles",
+          values: {
+            STARTER: text(en ? "Monthly" : "Chaque mois"),
+            PRO: text(en ? "Weekly" : "Chaque semaine"),
+            STUDIO: text(en ? "Daily" : "Chaque jour"),
+            VEILLE: text(en ? "Daily" : "Chaque jour"),
+            VIP: text(en ? "As soon as published, before everyone" : "Dès leur publication, avant tout le monde"),
+          },
+        },
+        {
+          label: en ? "Actions done for you by Spark" : "Actions réalisées pour toi par Spark",
+          values: {
+            STARTER: text(en ? "From time to time" : "De temps en temps"),
+            PRO: text(en ? "Monthly" : "Chaque mois"),
+            STUDIO: text(en ? "Monthly" : "Chaque mois"),
+            VEILLE: text(en ? `Up to ${SPARK_DAILY[3]}/day` : `Jusqu'à ${SPARK_DAILY[3]}/jour`),
+            VIP: text(en ? `Up to ${SPARK_DAILY[3]}/day` : `Jusqu'à ${SPARK_DAILY[3]}/jour`),
+          },
+        },
+        {
+          label: en ? "Priority access to new features" : "Accès prioritaire aux nouveautés",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: check(), VEILLE: check(), VIP: check() },
+        },
+        {
+          label: en ? "Priority email support (48h)" : "Support prioritaire par e-mail (48 h)",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: cross(), VEILLE: check(), VIP: check() },
         },
       ],
     },
@@ -171,7 +252,37 @@ export function persoComparisonFor(lang: "fr" | "en"): PersoComparisonCategory[]
       rows: [
         {
           label: en ? "AI tokens per month" : "Tokens IA par mois",
-          values: { VEILLE: text(formatTokens(customTokensPerMonth(150), lang)), VIP: text(formatTokens(customTokensPerMonth(250), lang)) },
+          values: {
+            STARTER: text(formatTokens(AI_TOKEN_LIMITS.STARTER, lang)),
+            PRO: text(formatTokens(AI_TOKEN_LIMITS.PRO, lang)),
+            STUDIO: text(formatTokens(AI_TOKEN_LIMITS.STUDIO, lang)),
+            VEILLE: text(formatTokens(customTokensPerMonth(150), lang)),
+            VIP: text(formatTokens(customTokensPerMonth(250), lang)),
+          },
+        },
+        {
+          label: en ? "Spark models" : "Modèles Spark",
+          values: {
+            STARTER: text("Haiku + Sonnet"),
+            PRO: text("Haiku + Sonnet"),
+            STUDIO: text("Haiku + Sonnet + Opus"),
+            VEILLE: text("Haiku + Sonnet + Opus"),
+            VIP: text("Haiku + Sonnet + Opus"),
+          },
+        },
+        {
+          label: en ? "Spark's memory" : "Mémoire de Spark",
+          values: {
+            STARTER: text("Standard"),
+            PRO: text(en ? "Longer" : "Plus longue"),
+            STUDIO: text(en ? "Longer" : "Plus longue"),
+            VEILLE: text(en ? "Longer" : "Plus longue"),
+            VIP: text(en ? "Maximum" : "Maximale"),
+          },
+        },
+        {
+          label: en ? "Photos, voice dictation, exporting answers" : "Photos, dictée vocale, export des réponses",
+          values: { STARTER: check(), PRO: check(), STUDIO: check(), VEILLE: check(), VIP: check() },
         },
       ],
     },
