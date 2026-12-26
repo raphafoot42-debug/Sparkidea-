@@ -267,8 +267,15 @@ export function fullComparisonFor(lang: "fr" | "en"): FullComparisonCategory[] {
             PRO: text("Haiku + Sonnet"),
             STUDIO: text("Haiku + Sonnet + Opus"),
             VEILLE: text("Haiku + Sonnet + Opus"),
-            VIP: text("Haiku + Sonnet + Opus"),
+            VIP: text("Haiku + Sonnet + Opus + Fable"),
           },
+        },
+        {
+          // Réel, pas juste marketing : Claude Fable 5.2 (minTier 3 dans
+          // lib/plan-rights.ts) n'est débloqué qu'à partir de VIP — Veille
+          // reste au même niveau que Élite sur ce point précis.
+          label: en ? "Access to the most advanced model (Fable 5.2)" : "Accès au modèle le plus avancé (Fable 5.2)",
+          values: { STARTER: cross(), PRO: cross(), STUDIO: cross(), VEILLE: cross(), VIP: check() },
         },
         {
           label: en ? "Spark's memory" : "Mémoire de Spark",

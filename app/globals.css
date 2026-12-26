@@ -94,7 +94,7 @@ textarea {
 .panel {
   background: rgba(var(--panel-rgb), 0.78);
   backdrop-filter: blur(10px);
-  border: 1px solid var(--border);
+  border: none;
   border-radius: 14px;
 }
 
