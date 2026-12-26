@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSiteLang } from "./LangProvider";
 
 // Bouton « Donner mon avis » du tableau de bord (14/12, demandé par Raphaël) :
 // le client met une note de 1 à 5 étoiles et écrit ce qu'il veut (ce qui lui
@@ -9,8 +10,10 @@ import { useState } from "react";
 // zIndex 19 : sous le chat des actions sur mobile (21), qui doit rester devant.
 
 const LABELS = ["", "Très déçu", "Déçu", "Correct", "Bien", "Excellent"];
+const LABELS_EN = ["", "Very disappointed", "Disappointed", "OK", "Good", "Excellent"];
 
 export function FeedbackWidget() {
+  const en = useSiteLang() === "en";
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
@@ -31,7 +34,7 @@ export function FeedbackWidget() {
 
   async function send() {
     if (rating < 1) {
-      setError("Choisis d'abord une note.");
+      setError(en ? "Choose a rating first." : "Choisis d'abord une note.");
       return;
     }
     setSending(true);
@@ -44,23 +47,24 @@ export function FeedbackWidget() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "L'envoi n'a pas marché. Réessaie dans un moment.");
+        setError(data.error ?? (en ? "Sending failed. Try again in a moment." : "L'envoi n'a pas marché. Réessaie dans un moment."));
       } else {
         setSent(true);
       }
     } catch {
-      setError("Impossible de contacter le serveur, vérifie ta connexion.");
+      setError(en ? "Can't reach the server, check your connection." : "Impossible de contacter le serveur, vérifie ta connexion.");
     }
     setSending(false);
   }
 
   const shown = hover || rating;
+  const labels = en ? LABELS_EN : LABELS;
 
   return (
     <>
       <button
         onClick={() => (open ? close() : setOpen(true))}
-        aria-label="Donner mon avis sur Spark Idea"
+        aria-label={en ? "Give my feedback on Spark Idea" : "Donner mon avis sur Spark Idea"}
         style={{
           position: "fixed",
           left: 14,
@@ -80,14 +84,14 @@ export function FeedbackWidget() {
           boxShadow: "0 6px 20px rgba(0,0,0,0.25)",
         }}
       >
-        <span style={{ color: "var(--warning)" }}>★</span> Donner mon avis
+        <span style={{ color: "var(--warning)" }}>★</span> {en ? "Give feedback" : "Donner mon avis"}
       </button>
 
       {open && (
         <div
           className="panel"
           role="dialog"
-          aria-label="Ton avis sur Spark Idea"
+          aria-label={en ? "Your feedback on Spark Idea" : "Ton avis sur Spark Idea"}
           style={{
             position: "fixed",
             left: 14,
@@ -99,10 +103,10 @@ export function FeedbackWidget() {
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>{sent ? "Merci pour ton avis !" : "Ton avis sur Spark Idea"}</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>{sent ? (en ? "Thanks for your feedback!" : "Merci pour ton avis !") : en ? "Your feedback on Spark Idea" : "Ton avis sur Spark Idea"}</div>
             <button
               onClick={close}
-              aria-label="Fermer"
+              aria-label={en ? "Close" : "Fermer"}
               style={{ background: "none", border: "none", color: "var(--muted)", fontSize: 18, cursor: "pointer", lineHeight: 1 }}
             >
               ×
@@ -111,12 +115,12 @@ export function FeedbackWidget() {
 
           {sent ? (
             <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.55, marginTop: 10 }}>
-              On lit chaque avis pour améliorer le site. Tu peux en renvoyer un autre quand tu veux.
+              {en ? "We read every bit of feedback to improve the site. Feel free to send another one anytime." : "On lit chaque avis pour améliorer le site. Tu peux en renvoyer un autre quand tu veux."}
             </p>
           ) : (
             <>
               <p style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.5, marginTop: 6 }}>
-                Ce qui te plaît, ce qui bloque, ce qui manque : tout nous aide à améliorer le site.
+                {en ? "What you like, what's blocking you, what's missing: it all helps us improve the site." : "Ce qui te plaît, ce qui bloque, ce qui manque : tout nous aide à améliorer le site."}
               </p>
 
               <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 14 }} onMouseLeave={() => setHover(0)}>
@@ -125,7 +129,7 @@ export function FeedbackWidget() {
                     key={n}
                     onClick={() => setRating(n)}
                     onMouseEnter={() => setHover(n)}
-                    aria-label={`${n} étoile${n > 1 ? "s" : ""}`}
+                    aria-label={en ? `${n} star${n > 1 ? "s" : ""}` : `${n} étoile${n > 1 ? "s" : ""}`}
                     aria-pressed={rating === n}
                     style={{
                       background: "none",
@@ -141,7 +145,7 @@ export function FeedbackWidget() {
                     ★
                   </button>
                 ))}
-                <span style={{ fontSize: 12.5, color: "var(--muted)", marginLeft: 8 }}>{LABELS[shown]}</span>
+                <span style={{ fontSize: 12.5, color: "var(--muted)", marginLeft: 8 }}>{labels[shown]}</span>
               </div>
 
               <textarea
@@ -150,7 +154,7 @@ export function FeedbackWidget() {
                 maxLength={2000}
                 rows={4}
                 className="field-input"
-                placeholder="Écris ce que tu veux (facultatif)…"
+                placeholder={en ? "Write whatever you want (optional)…" : "Écris ce que tu veux (facultatif)…"}
                 style={{ marginTop: 14, width: "100%", resize: "vertical", fontFamily: "inherit" }}
               />
 
@@ -161,7 +165,7 @@ export function FeedbackWidget() {
               )}
 
               <button className="btn-primary" onClick={send} disabled={sending || rating < 1} style={{ marginTop: 12, width: "100%" }}>
-                {sending ? "Envoi..." : "Envoyer mon avis"}
+                {sending ? (en ? "Sending..." : "Envoi...") : en ? "Send my feedback" : "Envoyer mon avis"}
               </button>
             </>
           )}

@@ -46,7 +46,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
     try {
       await fn();
     } catch (e) {
-      setError(errMsg(e));
+      setError(errMsg(e, en));
     } finally {
       setBusy(false);
     }
@@ -145,7 +145,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
             <p style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "center", marginBottom: 8, lineHeight: 1.6 }}>
               <strong style={{ color: "var(--text)" }}>{projectTitle}</strong>
             </p>
-            <PinInput value={pin} onChange={setPin} autoFocus />
+            <PinInput value={pin} onChange={setPin} placeholder={en ? "PIN code" : "Code PIN"} autoFocus />
             {error && <Notice kind="error">{error}</Notice>}
             <button type="submit" className="btn-primary" disabled={busy}>
               {busy ? "…" : en ? "Continue" : "Continuer"}
@@ -183,7 +183,7 @@ export function ProjectLockDialog({ mode, ideaId, projectTitle, onClose, onUnloc
             <p style={{ fontSize: 12.5, color: "var(--muted)", textAlign: "center", marginBottom: 8, lineHeight: 1.6 }}>
               {en ? "Code sent to" : "Code envoyé à"} <strong style={{ color: "var(--text)" }}>{sentTo}</strong>.
             </p>
-            <EmailCodeInput value={code} onChange={setCode} />
+            <EmailCodeInput value={code} onChange={setCode} en={en} />
             <PinInput value={newPin} onChange={setNewPin} placeholder={en ? "New PIN code" : "Nouveau code PIN"} />
             <PinInput value={newPin2} onChange={setNewPin2} placeholder={en ? "Confirm the PIN code" : "Confirme le code PIN"} />
             {error && <Notice kind="error">{error}</Notice>}

@@ -81,7 +81,7 @@ export function ProjectSettings({ ideaId, title, owner, locked, opened, recovery
     try {
       await fn();
     } catch (e) {
-      setError(errMsg(e));
+      setError(errMsg(e, lang === "en"));
     } finally {
       setBusy(false);
     }

@@ -4,19 +4,19 @@ import type { CSSProperties, ReactNode } from "react";
 
 // Petits éléments partagés du code PIN (Historique + Paramètres).
 
-export async function callPin(body: Record<string, unknown>): Promise<{ sentTo?: string; recoveryEmail?: string }> {
+export async function callPin(body: Record<string, unknown>, en?: boolean): Promise<{ sentTo?: string; recoveryEmail?: string }> {
   const res = await fetch("/api/projects/lock", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Erreur, réessaie.");
+  if (!res.ok) throw new Error(data.error ?? (en ? "Error, try again." : "Erreur, réessaie."));
   return data;
 }
 
-export function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : "Erreur, réessaie.";
+export function errMsg(e: unknown, en?: boolean): string {
+  return e instanceof Error ? e.message : en ? "Error, try again." : "Erreur, réessaie.";
 }
 
 const big: CSSProperties = { textAlign: "center", fontSize: 18, letterSpacing: 8 };
@@ -51,7 +51,8 @@ export function PinInput({
 }
 
 /** Champ du code à 6 chiffres reçu par e-mail (visible). */
-export function EmailCodeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function EmailCodeInput({ value, onChange, en }: { value: string; onChange: (v: string) => void; en?: boolean }) {
+  const label = en ? "Code received by email" : "Code reçu par e-mail";
   return (
     <input
       inputMode="numeric"
@@ -60,10 +61,10 @@ export function EmailCodeInput({ value, onChange }: { value: string; onChange: (
       value={value}
       autoFocus
       onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-      placeholder="Code reçu par e-mail"
+      placeholder={label}
       className="field-input"
       style={big}
-      aria-label="Code reçu par e-mail"
+      aria-label={label}
     />
   );
 }
